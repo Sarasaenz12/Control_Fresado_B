@@ -80,6 +80,9 @@ jobs:
   seguridad:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lista los commits del PR
     steps:
       - uses: actions/checkout@v4
         with:
