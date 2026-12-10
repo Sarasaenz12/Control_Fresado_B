@@ -1,0 +1,25 @@
+# dependencias y compilado
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# entorno y secretos
+.env
+.env.*
+!.env.example
+
+# datos reales: nunca al repositorio
+*.xlsx
+*.xls
+*.csv
+uploads/
+backups/
+*.dump
+
+# editor y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

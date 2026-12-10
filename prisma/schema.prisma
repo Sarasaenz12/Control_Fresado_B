@@ -1,0 +1,27 @@
+// Esquema base de Vantia. El modelo de datos completo (discos, órdenes, ingresos,
+// periodos de uso, etc.) se construye módulo por módulo; ver los issues del repo.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  ADMIN // Camila
+  TECNICO // Edgar
+}
+
+model Usuario {
+  id           String   @id @default(uuid())
+  correo       String   @unique
+  nombre       String
+  rol          Rol
+  passwordHash String
+  activo       Boolean  @default(true)
+  creadoEn     DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
