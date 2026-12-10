@@ -7,6 +7,21 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['**/*.spec.ts'],
+    include: ['src/**/*.spec.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'lcov'],
+      include: ['src/**/*.ts'],
+      // Arranque, cableado de Nest y puntos de entrada no aportan lógica que medir.
+      exclude: [
+        'src/**/*.spec.ts',
+        'src/main.ts',
+        'src/**/index.ts',
+        'src/**/*.module.ts',
+        'src/prisma/**',
+      ],
+      // Umbral mínimo; sube a medida que entra la lógica de negocio (domain/ debería rondar 90 %+).
+      thresholds: { lines: 80, functions: 80, branches: 70, statements: 80 },
+    },
   },
 });
