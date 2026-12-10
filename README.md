@@ -40,6 +40,7 @@ npm run start:dev           # http://localhost:3000/api/health
 
 ## Documentación
 
+- `docs/arquitectura.md` — carpetas, módulos y reglas de dependencias
 - `docs/dominio.md` — reglas del dominio resumidas
 - Issues del repositorio — un hito por módulo
 - Nunca subir datos reales (pacientes, clínicas, Excel o PDF de Camila): `.gitignore` los excluye.
