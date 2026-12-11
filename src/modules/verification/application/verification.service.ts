@@ -10,6 +10,7 @@ import {
   type Area,
 } from '../domain/verification.js';
 import { DiscDirectory, OrderDirectory } from './directories.js';
+import { ReprocessRepository } from './reprocess-repository.js';
 import {
   VerificationRepository,
   type VerificationRecord,
@@ -51,6 +52,7 @@ const toView = (v: VerificationRecord): VerificationView => ({
 export class VerificationService {
   constructor(
     private readonly verifications: VerificationRepository,
+    private readonly reprocesses: ReprocessRepository,
     private readonly orders: OrderDirectory,
     private readonly discs: DiscDirectory,
     private readonly now: () => Date = () => new Date(),
@@ -106,8 +108,11 @@ export class VerificationService {
    */
   async status(orderId: string): Promise<OrderAssessment> {
     const order = await this.requireOrder(orderId);
-    const verified = await this.verifications.listByOrder(orderId);
-    return assessOrder(order.procedures, verified);
+    const [verified, reprocessed] = await Promise.all([
+      this.verifications.listByOrder(orderId),
+      this.reprocesses.listByOrder(orderId),
+    ]);
+    return assessOrder(order.procedures, verified, reprocessed);
   }
 
   private async requireOrder(orderId: string) {

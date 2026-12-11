@@ -33,6 +33,7 @@ model User {
   areaChanges          AreaChange[]
   orderDocuments       OrderDocument[]
   verifications        Verification[]
+  reprocesses          Reprocess[]
   burnedNumbers        BurnedNumber[]
 }
 
@@ -156,6 +157,7 @@ model Disc {
   intake        Intake         @relation(fields: [intakeId], references: [id])
   uses          DiscUse[]
   verifications Verification[]
+  reprocesses   Reprocess[]
   burned        BurnedNumber[]
 
   /// Un número no se reutiliza jamás: la restricción cubre también a los retirados (nunca se borran filas).
@@ -256,6 +258,7 @@ model Order {
   areaChanges   AreaChange[]
   documents     OrderDocument[]
   verifications Verification[]
+  reprocesses   Reprocess[]
 
   @@index([area])
   @@index([receivedAt])
@@ -272,6 +275,7 @@ model OrderProcedure {
   order         Order                 @relation(fields: [orderId], references: [id])
   changes       AuthorizationChange[]
   verifications Verification[]
+  reprocesses   Reprocess[]
 
   @@index([orderId])
   @@index([authorization])
@@ -368,13 +372,40 @@ model Verification {
   verifiedById String
   verifiedAt   DateTime   @default(now())
 
-  order      Order          @relation(fields: [orderId], references: [id])
-  procedure  OrderProcedure @relation(fields: [procedureId], references: [id])
-  disc       Disc           @relation(fields: [discId], references: [id])
-  verifiedBy User           @relation(fields: [verifiedById], references: [id])
+  order       Order          @relation(fields: [orderId], references: [id])
+  procedure   OrderProcedure @relation(fields: [procedureId], references: [id])
+  disc        Disc           @relation(fields: [discId], references: [id])
+  verifiedBy  User           @relation(fields: [verifiedById], references: [id])
+  reprocesses Reprocess[]
 
   /// Un procedimiento se confirma una sola vez por disco (el doble clic no cuenta dos veces).
   @@unique([procedureId, discId])
   @@index([orderId])
+  @@index([discId])
+}
+
+/// Reproceso: se rehízo una pieza ya verificada (con motivo). El fresado original **no se toca**: el reproceso lo
+/// enlaza (`originalVerificationId`) y suma a la trazabilidad y a las piezas físicas, **no** a las válidas, así que
+/// la misma pieza no se cuenta dos veces en el consolidado.
+model Reprocess {
+  id                     String   @id @default(uuid())
+  orderId                String
+  procedureId            String
+  originalVerificationId String
+  /// Disco con el que se rehízo (puede ser otro distinto al original).
+  discId                 String
+  pieces                 Int
+  reason                 String
+  createdById            String
+  createdAt              DateTime @default(now())
+
+  order                Order          @relation(fields: [orderId], references: [id])
+  procedure            OrderProcedure @relation(fields: [procedureId], references: [id])
+  originalVerification Verification   @relation(fields: [originalVerificationId], references: [id])
+  disc                 Disc           @relation(fields: [discId], references: [id])
+  createdBy            User           @relation(fields: [createdById], references: [id])
+
+  @@index([orderId])
+  @@index([originalVerificationId])
   @@index([discId])
 }

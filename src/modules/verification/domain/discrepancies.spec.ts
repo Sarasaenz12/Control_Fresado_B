@@ -121,6 +121,7 @@ describe('assessOrder — progress', () => {
       [done('a', 2)],
     );
     expect(r.progress).toEqual({
+      physical: 2,
       requested: 6,
       valid: 2,
       verifiedLines: 1,
@@ -133,5 +134,30 @@ describe('assessOrder — progress', () => {
     expect(assessOrder([proc('x', 1, 'REJECTED')], []).progress.percent).toBe(
       100,
     );
+  });
+});
+
+describe('assessOrder — reprocesses never count twice', () => {
+  const reprocess = (procedureId: string, pieces: number) => ({
+    procedureId,
+    pieces,
+  });
+
+  it('a reprocess adds to the physical pieces but not to the valid ones, and does not create a discrepancy', () => {
+    const r = assessOrder([proc('a', 3)], [done('a', 3)], [reprocess('a', 1)]);
+    expect(r.lines[0]).toMatchObject({
+      valid: 3,
+      reprocessed: 1,
+      status: 'VERIFIED',
+      discrepancy: null,
+    });
+    expect(r.progress).toMatchObject({ valid: 3, physical: 4 });
+    expect(r.status).toBe('COMPLETE');
+  });
+
+  it('without reprocesses the physical pieces equal the valid ones', () => {
+    const r = assessOrder([proc('a', 3)], [done('a', 2)]);
+    expect(r.lines[0].reprocessed).toBe(0);
+    expect(r.progress.physical).toBe(2);
   });
 });

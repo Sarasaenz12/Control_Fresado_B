@@ -1,0 +1,155 @@
+import { ReprocessService } from './reprocess.service.js';
+import { VerificationService } from './verification.service.js';
+import {
+  InMemoryDiscDirectory,
+  InMemoryOrderDirectory,
+  InMemoryReprocesses,
+  InMemoryVerifications,
+} from './testing/in-memory-verifications.js';
+
+const NOW = new Date('2026-12-11T15:00:00Z');
+
+const setup = async () => {
+  const verifications = new InMemoryVerifications();
+  const reprocesses = new InMemoryReprocesses();
+  const orders = new InMemoryOrderDirectory([
+    {
+      id: 'o1',
+      area: 'LAB',
+      procedures: [
+        {
+          id: 'crown',
+          workType: 'Corona',
+          pieces: 3,
+          authorization: 'AUTHORIZED',
+        },
+        {
+          id: 'quote',
+          workType: 'Apoyo',
+          pieces: 1,
+          authorization: 'PENDING_QUOTE',
+        },
+      ],
+    },
+  ]);
+  const discs = new InMemoryDiscDirectory([
+    { id: 'd1', series: 'NUMERIC', everDelivered: true },
+    { id: 'd2', series: 'PM', everDelivered: true },
+    { id: 'fresh', series: null, everDelivered: false },
+  ]);
+  const verification = new VerificationService(
+    verifications,
+    reprocesses,
+    orders,
+    discs,
+    () => NOW,
+  );
+  const original = await verification.verify(
+    'o1',
+    'crown',
+    { discId: 'd1', pieces: 3 },
+    'camila',
+  );
+  const service = new ReprocessService(
+    reprocesses,
+    verifications,
+    orders,
+    discs,
+    () => NOW,
+  );
+  const input = {
+    originalVerificationId: original.id,
+    discId: 'd2',
+    pieces: 1,
+    reason: 'Fresa rota en la pieza',
+  };
+  return { service, verification, verifications, reprocesses, original, input };
+};
+
+describe('ReprocessService.register', () => {
+  it('records the reprocess with its reason, linked to the order, procedure, original milling and disc', async () => {
+    const { service, original, input } = await setup();
+    const view = await service.register('o1', 'crown', input, 'camila');
+    expect(view).toMatchObject({
+      orderId: 'o1',
+      procedureId: 'crown',
+      originalVerificationId: original.id,
+      discId: 'd2',
+      pieces: 1,
+      reason: 'Fresa rota en la pieza',
+      createdById: 'camila',
+      createdAt: NOW.toISOString(),
+    });
+    expect(await service.list('o1')).toHaveLength(1);
+  });
+
+  it('keeps the original milling untouched', async () => {
+    const { service, verifications, original, input } = await setup();
+    await service.register('o1', 'crown', input, 'camila');
+    expect(verifications.rows).toEqual([
+      expect.objectContaining({ id: original.id, pieces: 3, discId: 'd1' }),
+    ]);
+  });
+
+  it('never counts the same piece twice: valid pieces stay, physical pieces grow', async () => {
+    const { service, verification, input } = await setup();
+    await service.register('o1', 'crown', input, 'camila');
+    const status = await verification.status('o1');
+    expect(status.lines[0]).toMatchObject({
+      valid: 3,
+      reprocessed: 1,
+      status: 'VERIFIED',
+    });
+    expect(status.progress).toMatchObject({ valid: 3, physical: 4 });
+  });
+
+  it('requires a reason', async () => {
+    const { service, reprocesses, input } = await setup();
+    for (const reason of ['', '  ', 'ab']) {
+      await expect(
+        service.register('o1', 'crown', { ...input, reason }, 'c'),
+      ).rejects.toMatchObject({ code: 'REPROCESS_REASON_REQUIRED' });
+    }
+    expect(reprocesses.rows).toHaveLength(0);
+  });
+
+  it('refuses an original milling that belongs to another procedure or does not exist', async () => {
+    const { service, input } = await setup();
+    await expect(
+      service.register('o1', 'quote', input, 'c'),
+    ).rejects.toMatchObject({ code: 'VERIFICATION_NOT_FOUND' });
+    await expect(
+      service.register(
+        'o1',
+        'crown',
+        { ...input, originalVerificationId: 'nope' },
+        'c',
+      ),
+    ).rejects.toMatchObject({ code: 'VERIFICATION_NOT_FOUND' });
+  });
+
+  it('refuses a disc never delivered, and unknown order, procedure or disc', async () => {
+    const { service, input } = await setup();
+    await expect(
+      service.register('o1', 'crown', { ...input, discId: 'fresh' }, 'c'),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_DELIVERED' });
+    await expect(
+      service.register('o1', 'crown', { ...input, discId: 'nope' }, 'c'),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_FOUND' });
+    await expect(
+      service.register('nope', 'crown', input, 'c'),
+    ).rejects.toMatchObject({ code: 'ORDER_NOT_FOUND' });
+    await expect(
+      service.register('o1', 'nope', input, 'c'),
+    ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_FOUND' });
+  });
+});
+
+describe('ReprocessService.list', () => {
+  it('404 for an unknown order', async () => {
+    const { service } = await setup();
+    await expect(service.list('nope')).rejects.toMatchObject({
+      code: 'ORDER_NOT_FOUND',
+    });
+  });
+});
