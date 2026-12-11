@@ -1,63 +1,23 @@
-import { INestApplication, Logger } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import bcrypt from 'bcryptjs';
-import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { cleanDatabase } from './helpers/database.js';
+import type request from 'supertest';
+import { keysOf, startE2eApp } from './helpers/e2e-app.js';
 
-const PASSWORD = 'e2e-Password-1';
 const BASE = '/api/inventory/catalogs';
 
 describe('Catalogs (e2e)', () => {
-  let app: INestApplication;
-  let prisma: PrismaService;
-  let adminToken: string;
-  let techToken: string;
-
-  const api = () => request(app.getHttpServer());
-  const asAdmin = (req: request.Test) =>
-    req.set('Authorization', `Bearer ${adminToken}`);
-  const login = (email: string) =>
-    api().post('/api/auth/login').send({ email, password: PASSWORD });
+  let e2e: Awaited<ReturnType<typeof startE2eApp>>;
+  const api = () => e2e.api();
+  const asAdmin = (req: request.Test) => e2e.asAdmin(req);
 
   beforeAll(async () => {
-    Logger.overrideLogger(false);
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
-    prisma = app.get(PrismaService);
-    await cleanDatabase(prisma);
-    const passwordHash = await bcrypt.hash(PASSWORD, 4);
-    await prisma.user.createMany({
-      data: [
-        { email: 'admin@test.lab', name: 'Admin', role: 'ADMIN', passwordHash },
-        {
-          email: 'tech@test.lab',
-          name: 'Tech',
-          role: 'TECHNICIAN',
-          passwordHash,
-        },
-      ],
-    });
-    adminToken = (await login('admin@test.lab')).body.accessToken as string;
-    techToken = (await login('tech@test.lab')).body.accessToken as string;
+    e2e = await startE2eApp();
   });
-
-  afterAll(async () => {
-    await cleanDatabase(prisma);
-    await app.close();
-  });
+  afterAll(() => e2e.close());
 
   it('is closed to anonymous (401) and to technicians (403)', async () => {
     await api().get(`${BASE}/brands`).expect(401);
     await api()
       .get(`${BASE}/brands`)
-      .set('Authorization', `Bearer ${techToken}`)
+      .set('Authorization', `Bearer ${e2e.techToken}`)
       .expect(403);
   });
 
@@ -65,7 +25,7 @@ describe('Catalogs (e2e)', () => {
     const res = await asAdmin(api().post(`${BASE}/brands`))
       .send({ name: '  Aidite ' })
       .expect(201);
-    expect(Object.keys(res.body).sort()).toEqual(['active', 'id', 'name']);
+    expect(keysOf(res.body)).toEqual(['active', 'id', 'name']);
     expect(res.body).toMatchObject({ name: 'Aidite', active: true });
   });
 

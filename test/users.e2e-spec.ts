@@ -1,69 +1,27 @@
-import { INestApplication, Logger } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import bcrypt from 'bcryptjs';
-import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { cleanDatabase } from './helpers/database.js';
-
-const PASSWORD = 'e2e-Password-1';
+import type request from 'supertest';
+import { keysOf, startE2eApp } from './helpers/e2e-app.js';
 
 describe('Users admin (e2e)', () => {
-  let app: INestApplication;
-  let prisma: PrismaService;
-  let adminToken: string;
-  let techToken: string;
-
-  const api = () => request(app.getHttpServer());
-  const asAdmin = (req: request.Test) =>
-    req.set('Authorization', `Bearer ${adminToken}`);
-  const login = (email: string, password: string) =>
-    api().post('/api/auth/login').send({ email, password });
+  let e2e: Awaited<ReturnType<typeof startE2eApp>>;
+  const api = () => e2e.api();
+  const asAdmin = (req: request.Test) => e2e.asAdmin(req);
+  const login = (email: string, password: string) => e2e.login(email, password);
 
   beforeAll(async () => {
-    Logger.overrideLogger(false);
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
-    prisma = app.get(PrismaService);
-    await cleanDatabase(prisma);
-    const passwordHash = await bcrypt.hash(PASSWORD, 4);
-    await prisma.user.createMany({
-      data: [
-        { email: 'admin@test.lab', name: 'Admin', role: 'ADMIN', passwordHash },
-        {
-          email: 'tech@test.lab',
-          name: 'Tech',
-          role: 'TECHNICIAN',
-          passwordHash,
-        },
-      ],
-    });
-    adminToken = (await login('admin@test.lab', PASSWORD)).body
-      .accessToken as string;
-    techToken = (await login('tech@test.lab', PASSWORD)).body
-      .accessToken as string;
+    e2e = await startE2eApp();
   });
-
-  afterAll(async () => {
-    await cleanDatabase(prisma);
-    await app.close();
-  });
+  afterAll(() => e2e.close());
 
   describe('access control', () => {
     it('is closed to anonymous (401) and to technicians (403)', async () => {
       await api().get('/api/users').expect(401);
       await api()
         .get('/api/users')
-        .set('Authorization', `Bearer ${techToken}`)
+        .set('Authorization', `Bearer ${e2e.techToken}`)
         .expect(403);
       await api()
         .post('/api/users')
-        .set('Authorization', `Bearer ${techToken}`)
+        .set('Authorization', `Bearer ${e2e.techToken}`)
         .send({
           email: 'x@test.lab',
           name: 'X',
@@ -93,7 +51,7 @@ describe('Users admin (e2e)', () => {
         active: true,
       });
       expect(JSON.stringify(res.body)).not.toMatch(/password/i);
-      expect(Object.keys(res.body).sort()).toEqual([
+      expect(keysOf(res.body)).toEqual([
         'active',
         'email',
         'id',
@@ -181,7 +139,7 @@ describe('Users admin (e2e)', () => {
   });
 
   it('refuses to deactivate the only active admin (422 LAST_ADMIN)', async () => {
-    const admin = await prisma.user.findUniqueOrThrow({
+    const admin = await e2e.prisma.user.findUniqueOrThrow({
       where: { email: 'admin@test.lab' },
     });
     const res = await asAdmin(api().patch(`/api/users/${admin.id}`))

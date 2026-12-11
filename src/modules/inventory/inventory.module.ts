@@ -1,14 +1,25 @@
 import { Module } from '@nestjs/common';
 import { CatalogRepository } from './application/catalog-repository.js';
 import { CatalogsService } from './application/catalogs.service.js';
+import { ReferenceRepository } from './application/reference-repository.js';
+import { ReferencesService } from './application/references.service.js';
+import { PrismaReferenceRepository } from './infrastructure/prisma-reference-repository.js';
 import { PrismaCatalogRepository } from './infrastructure/prisma-catalog-repository.js';
 import { CatalogsController } from './inventory.controller.js';
+import { ReferencesController } from './references.controller.js';
 
 /** Módulo Inventory. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
-  controllers: [CatalogsController],
+  controllers: [CatalogsController, ReferencesController],
   providers: [
     { provide: CatalogRepository, useClass: PrismaCatalogRepository },
+    { provide: ReferenceRepository, useClass: PrismaReferenceRepository },
+    {
+      provide: ReferencesService,
+      inject: [ReferenceRepository, CatalogRepository],
+      useFactory: (refs: ReferenceRepository, catalogs: CatalogRepository) =>
+        new ReferencesService(refs, catalogs),
+    },
     {
       provide: CatalogsService,
       inject: [CatalogRepository],

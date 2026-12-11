@@ -43,5 +43,34 @@ model CatalogItem {
   key    String
   active Boolean     @default(true)
 
+  asMaterial DiscReference[] @relation("ReferenceMaterial")
+  asBrand    DiscReference[] @relation("ReferenceBrand")
+  asDiscType DiscReference[] @relation("ReferenceDiscType")
+  asColor    DiscReference[] @relation("ReferenceColor")
+
   @@unique([kind, key])
+}
+
+/// Referencia comercial: material + marca + tipo + diámetro + altura + color. La combinación es única.
+model DiscReference {
+  id         String  @id @default(uuid())
+  materialId String
+  brandId    String
+  discTypeId String
+  colorId    String
+  /// Milímetros.
+  diameter   Int
+  height     Int
+  /// Stock mínimo opcional (el aviso vive solo en la app).
+  minStock   Int?
+  /// Código del catálogo del proveedor, opcional.
+  code       String?
+  active     Boolean @default(true)
+
+  material CatalogItem @relation("ReferenceMaterial", fields: [materialId], references: [id])
+  brand    CatalogItem @relation("ReferenceBrand", fields: [brandId], references: [id])
+  discType CatalogItem @relation("ReferenceDiscType", fields: [discTypeId], references: [id])
+  color    CatalogItem @relation("ReferenceColor", fields: [colorId], references: [id])
+
+  @@unique([materialId, brandId, discTypeId, colorId, diameter, height])
 }
