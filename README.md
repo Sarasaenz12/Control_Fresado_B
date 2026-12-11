@@ -59,5 +59,6 @@ npm run start:dev           # http://localhost:3000/api/health
 - `docs/usuarios.md` — administración de usuarios y sus reglas
 - `docs/inventario.md` — catálogos, referencias, proveedores, ingresos, existencias, adjuntos e importación
 - `docs/discos.md` — discos y numeración por series (`#`, `PM##`, `J##`)
+- `docs/ordenes.md` — órdenes y procedimientos: modelo, autorización, consulta con filtros
 - Issues del repositorio — un hito por módulo
 - Nunca subir datos reales (pacientes, clínicas, Excel o PDF de Camila): `.gitignore` los excluye.
