@@ -2,12 +2,16 @@ import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { OrderRecord } from '../../domain/order.js';
 import {
   OrderRepository,
+  type AuthorizationChangeInput,
   type NewOrder,
   type OrderFilter,
 } from '../order-repository.js';
 
 /** Repositorio en memoria para las pruebas del servicio. */
 export class InMemoryOrders extends OrderRepository {
+  /** Rastro de los cambios de autorización. */
+  readonly changes: AuthorizationChangeInput[] = [];
+
   constructor(private readonly rows: OrderRecord[] = []) {
     super();
   }
@@ -63,5 +67,24 @@ export class InMemoryOrders extends OrderRepository {
     };
     this.rows.push(created);
     return Promise.resolve({ ...created });
+  }
+
+  changeAuthorization(input: AuthorizationChangeInput) {
+    const order = this.rows.find((o) => o.id === input.orderId)!;
+    const procedure = order.procedures.find((p) => p.id === input.procedureId)!;
+    if (procedure.authorization !== input.from) {
+      return Promise.reject(
+        new Conflict(
+          'La autorización cambió; intenta de nuevo.',
+          'AUTHORIZATION_CHANGED',
+        ),
+      );
+    }
+    procedure.authorization = input.to;
+    this.changes.push(input);
+    return Promise.resolve({
+      ...order,
+      procedures: order.procedures.map((p) => ({ ...p })),
+    });
   }
 }

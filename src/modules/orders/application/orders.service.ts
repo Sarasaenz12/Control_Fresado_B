@@ -6,6 +6,7 @@ import { normalizeOrderNumber } from '../domain/order-number.js';
 import {
   countablePieces,
   hasPendingQuote,
+  type Authorization,
   type OrderArea,
   type OrderPriority,
   type OrderRecord,
@@ -102,5 +103,43 @@ export class OrdersService {
     const order = await this.orders.findById(id);
     if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
     return toView(order);
+  }
+
+  /**
+   * Solo Camila decide si un procedimiento está autorizado, pendiente de cotización o rechazado. Los demás
+   * procedimientos de la orden no se tocan y siguen avanzando. Se puede revertir (nada se borra) y cada cambio
+   * deja su rastro (de qué a qué, quién, cuándo). El estado de pago no interviene.
+   */
+  async setAuthorization(
+    orderId: string,
+    procedureId: string,
+    to: Authorization,
+    changedById: string,
+  ): Promise<OrderView> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    const procedure = order.procedures.find((p) => p.id === procedureId);
+    if (!procedure) {
+      throw new NotFound(
+        'El procedimiento no existe en esa orden.',
+        'PROCEDURE_NOT_FOUND',
+      );
+    }
+    if (procedure.authorization === to) {
+      throw new BusinessRuleViolation(
+        'El procedimiento ya tiene ese estado.',
+        'AUTHORIZATION_UNCHANGED',
+      );
+    }
+    return toView(
+      await this.orders.changeAuthorization({
+        orderId,
+        procedureId,
+        from: procedure.authorization,
+        to,
+        changedById,
+        at: this.now(),
+      }),
+    );
   }
 }

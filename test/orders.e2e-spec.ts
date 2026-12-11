@@ -230,4 +230,133 @@ describe('Orders (e2e)', () => {
         .expect(403);
     });
   });
+
+  describe('authorization per procedure', () => {
+    const decide = (
+      orderId: string,
+      procedureId: string,
+      authorization: string,
+    ) =>
+      e2e
+        .asAdmin(
+          api().put(
+            `${ORDERS}/${orderId}/procedures/${procedureId}/authorization`,
+          ),
+        )
+        .send({ authorization });
+    const fresh = async (number: string) => {
+      const order = await e2e.prisma.order.create({
+        data: {
+          number,
+          client: 'Cliente Autoriza',
+          area: 'LAB',
+          paymentStatus: 'PAID',
+          procedures: {
+            create: [
+              { workType: 'Corona', pieces: 2 },
+              { workType: 'Puente', pieces: 3 },
+            ],
+          },
+        },
+        include: { procedures: { orderBy: { workType: 'asc' } } },
+      });
+      return { order, bridge: order.procedures[1], crown: order.procedures[0] };
+    };
+
+    it('crown goes on, bridge waits for a quote; who and when are recorded', async () => {
+      const { order, bridge, crown } = await fresh('00051');
+      const res = await decide(order.id, bridge.id, 'PENDING_QUOTE').expect(
+        200,
+      );
+      expect(res.body.pendingQuote).toBe(true);
+      const states = Object.fromEntries(
+        res.body.procedures.map((p: { id: string; authorization: string }) => [
+          p.id,
+          p.authorization,
+        ]),
+      );
+      expect(states[bridge.id]).toBe('PENDING_QUOTE');
+      expect(states[crown.id]).toBe('AUTHORIZED');
+      const trail = await e2e.prisma.authorizationChange.findMany({
+        where: { procedureId: bridge.id },
+        include: { changedBy: true },
+      });
+      expect(trail).toHaveLength(1);
+      expect(trail[0]).toMatchObject({
+        fromStatus: 'AUTHORIZED',
+        toStatus: 'PENDING_QUOTE',
+      });
+      expect(trail[0].changedBy.email).toBe('admin@test.lab');
+      expect(trail[0].changedAt).toBeInstanceOf(Date);
+    });
+
+    it('reject takes it out of the count, revert brings it back, and the payment status never moves', async () => {
+      const { order, bridge } = await fresh('00052');
+      expect(
+        (await decide(order.id, bridge.id, 'REJECTED').expect(200)).body
+          .countablePieces,
+      ).toBe(2);
+      const back = await decide(order.id, bridge.id, 'AUTHORIZED').expect(200);
+      expect(back.body.countablePieces).toBe(5);
+      expect(back.body.paymentStatus).toBe('PAID');
+      expect(
+        await e2e.prisma.authorizationChange.count({
+          where: { procedureId: bridge.id },
+        }),
+      ).toBe(2);
+    });
+
+    it('refuses a no-op (422), an unknown order or procedure (404), a bad value (400) and technicians (403)', async () => {
+      const { order, bridge } = await fresh('00053');
+      expect(
+        (await decide(order.id, bridge.id, 'AUTHORIZED').expect(422)).body.code,
+      ).toBe('AUTHORIZATION_UNCHANGED');
+      await decide(
+        '123e4567-e89b-12d3-a456-426614174000',
+        bridge.id,
+        'REJECTED',
+      ).expect(404);
+      expect(
+        (
+          await decide(
+            order.id,
+            '123e4567-e89b-12d3-a456-426614174000',
+            'REJECTED',
+          ).expect(404)
+        ).body.code,
+      ).toBe('PROCEDURE_NOT_FOUND');
+      await decide(order.id, bridge.id, 'MAYBE').expect(400);
+      await e2e
+        .asTech(
+          api().put(
+            `${ORDERS}/${order.id}/procedures/${bridge.id}/authorization`,
+          ),
+        )
+        .send({ authorization: 'REJECTED' })
+        .expect(403);
+      expect(
+        await e2e.prisma.authorizationChange.count({
+          where: { procedureId: bridge.id },
+        }),
+      ).toBe(0);
+    });
+
+    it('concurrency: two different decisions on the same procedure — one wins, one trail row', async () => {
+      const { order, bridge } = await fresh('00054');
+      const statuses = (
+        await Promise.all([
+          decide(order.id, bridge.id, 'REJECTED'),
+          decide(order.id, bridge.id, 'PENDING_QUOTE'),
+        ])
+      )
+        .map((r) => r.status)
+        .sort((a, b) => a - b);
+      expect(statuses).toEqual([200, 409]);
+      expect(
+        await e2e.prisma.authorizationChange.count({
+          where: { procedureId: bridge.id },
+        }),
+      ).toBe(1);
+    });
+  });
 });

@@ -191,3 +191,124 @@ describe('OrdersService.create', () => {
     expect((await service.get(created.id)).number).toBe('00026');
   });
 });
+
+describe('OrdersService.setAuthorization', () => {
+  const NOW = new Date('2026-12-11T15:00:00Z');
+  const twoProcedures = () =>
+    order('00026', {
+      paymentStatus: 'PAID',
+      procedures: [
+        {
+          id: 'crown',
+          workType: 'Corona',
+          pieces: 2,
+          authorization: 'AUTHORIZED',
+        },
+        {
+          id: 'bridge',
+          workType: 'Puente',
+          pieces: 3,
+          authorization: 'AUTHORIZED',
+        },
+      ],
+    });
+  const setup = () => {
+    const repo = new InMemoryOrders([twoProcedures()]);
+    return { service: new OrdersService(repo, () => NOW), repo };
+  };
+  const stateOf = async (service: OrdersService, procedureId: string) =>
+    (await service.get('id-00026')).procedures.find(
+      (p) => p.id === procedureId,
+    )!.authorization;
+
+  it('the bridge waits for a quote while the crown keeps going', async () => {
+    const { service } = setup();
+    const view = await service.setAuthorization(
+      'id-00026',
+      'bridge',
+      'PENDING_QUOTE',
+      'camila',
+    );
+    expect(view.pendingQuote).toBe(true);
+    expect(await stateOf(service, 'bridge')).toBe('PENDING_QUOTE');
+    expect(await stateOf(service, 'crown')).toBe('AUTHORIZED'); // la corona no se toca
+  });
+
+  it('records from, to, who and when', async () => {
+    const { service, repo } = setup();
+    await service.setAuthorization('id-00026', 'bridge', 'REJECTED', 'camila');
+    expect(repo.changes).toEqual([
+      {
+        orderId: 'id-00026',
+        procedureId: 'bridge',
+        from: 'AUTHORIZED',
+        to: 'REJECTED',
+        changedById: 'camila',
+        at: NOW,
+      },
+    ]);
+  });
+
+  it('a rejected procedure leaves the count and the order can be closed without it', async () => {
+    const { service } = setup();
+    const view = await service.setAuthorization(
+      'id-00026',
+      'bridge',
+      'REJECTED',
+      'camila',
+    );
+    expect(view.countablePieces).toBe(2);
+    expect(view.pendingQuote).toBe(false);
+  });
+
+  it('can be reverted: nothing is erased, every step is recorded', async () => {
+    const { service, repo } = setup();
+    await service.setAuthorization('id-00026', 'bridge', 'REJECTED', 'camila');
+    const back = await service.setAuthorization(
+      'id-00026',
+      'bridge',
+      'PENDING_QUOTE',
+      'camila',
+    );
+    expect(back.countablePieces).toBe(5);
+    await service.setAuthorization(
+      'id-00026',
+      'bridge',
+      'AUTHORIZED',
+      'camila',
+    );
+    expect(repo.changes.map((c) => `${c.from}>${c.to}`)).toEqual([
+      'AUTHORIZED>REJECTED',
+      'REJECTED>PENDING_QUOTE',
+      'PENDING_QUOTE>AUTHORIZED',
+    ]);
+  });
+
+  it('the payment status never moves with the authorization', async () => {
+    const { service } = setup();
+    expect(
+      (
+        await service.setAuthorization(
+          'id-00026',
+          'bridge',
+          'PENDING_QUOTE',
+          'camila',
+        )
+      ).paymentStatus,
+    ).toBe('PAID');
+  });
+
+  it('refuses a no-op change, an unknown order and a procedure of another order', async () => {
+    const { service, repo } = setup();
+    await expect(
+      service.setAuthorization('id-00026', 'bridge', 'AUTHORIZED', 'camila'),
+    ).rejects.toMatchObject({ code: 'AUTHORIZATION_UNCHANGED' });
+    await expect(
+      service.setAuthorization('nope', 'bridge', 'REJECTED', 'camila'),
+    ).rejects.toBeInstanceOf(NotFound);
+    await expect(
+      service.setAuthorization('id-00026', 'other', 'REJECTED', 'camila'),
+    ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_FOUND' });
+    expect(repo.changes).toHaveLength(0);
+  });
+});

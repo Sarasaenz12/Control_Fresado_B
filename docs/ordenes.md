@@ -23,9 +23,10 @@ La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rech
 |---|---|
 | `GET /api/orders` | Lista, las más recientes primero. Filtros: `area`, `priority`, `authorization` (órdenes con algún procedimiento así), `number` y `client` (contienen el texto). Paginada: `limit` (1–200, por defecto 50) y `offset`. Responde `{ items, total }` |
 | `POST /api/orders` | Crea una orden a mano (ver abajo) |
+| `PUT /api/orders/:id/procedures/:procedureId/authorization` | `{ authorization }` decide la autorización de un procedimiento |
 | `GET /api/orders/:id` | Una orden con sus procedimientos (`404 ORDER_NOT_FOUND`) |
 
-La autorización por procedimiento (#24), el cambio de área (#26) y la prioridad con fecha comprometida (#27) llegan en sus propios issues.
+El cambio de área (#26) y la prioridad con fecha comprometida (#27) llegan en sus propios issues.
 
 ## Crear una orden a mano
 
@@ -37,3 +38,15 @@ La autorización por procedimiento (#24), el cambio de área (#26) y la priorida
 - **Prioridad:** `NORMAL` si no se indica.
 - **Atómica:** la orden y sus procedimientos se crean juntos o no se crea nada. Con dos peticiones simultáneas del mismo número gana una.
 - El estado de pago queda sin informar (`null`).
+
+## Autorización por procedimiento
+
+`PUT /api/orders/:id/procedures/:procedureId/authorization` `{ authorization }` (solo `ADMIN`) → `200` con la orden.
+
+- **Estados:** `AUTHORIZED` (valor inicial), `PENDING_QUOTE` (espera cotización) y `REJECTED`. Solo Camila los cambia; la marca puede venir del ticket de precios («A COTIZAR», llega con M5) o ponerla ella a mano.
+- **Cada procedimiento es independiente:** con una corona autorizada y un puente pendiente, la corona avanza y el puente espera. Los demás procedimientos no se tocan.
+- **Rechazado** sale del conteo (`countablePieces`) y, cuando existan, de las discrepancias y del avance; la orden puede cerrarse sin él.
+- **Reversible, nada se borra:** de cualquier estado se puede pasar a otro (el mismo estado da `422 AUTHORIZATION_UNCHANGED`). Cambiar la marca no borra verificaciones (así un ticket tardío se aplica sin perder lo ya verificado).
+- **Rastro:** cada cambio guarda de qué a qué, quién (el usuario autenticado, no un dato del cuerpo) y cuándo (`AuthorizationChange`), hasta que la auditoría general (M8) lo lea de ahí.
+- **El estado de pago nunca interviene:** ni autoriza, ni bloquea, ni cambia con esto.
+- **Atómico:** el cambio y su rastro van en una transacción; con dos decisiones simultáneas sobre el mismo procedimiento gana una (`409 AUTHORIZATION_CHANGED` la otra).

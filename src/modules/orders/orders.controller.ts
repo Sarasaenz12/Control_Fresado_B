@@ -1,13 +1,25 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import type { AuthenticatedRequest } from '../auth/index.js';
 import { Roles } from '../../common/security/access-control.js';
 import { OrdersService } from './application/orders.service.js';
 import {
   createOrderSchema,
   listOrdersQuerySchema,
+  setAuthorizationSchema,
   type CreateOrderDto,
   type ListOrdersQueryDto,
+  type SetAuthorizationDto,
 } from './dto/orders.dto.js';
 
 const idSchema = z.string().uuid();
@@ -41,5 +53,24 @@ export class OrdersController {
   })
   create(@Body({ schema: createOrderSchema }) body: CreateOrderDto) {
     return this.orders.create(body);
+  }
+
+  @Put(':id/procedures/:procedureId/authorization')
+  @ApiOperation({
+    summary:
+      'Autoriza, deja pendiente de cotización o rechaza un procedimiento (solo Camila, con rastro de quién y cuándo)',
+  })
+  setAuthorization(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('procedureId', { schema: idSchema }) procedureId: string,
+    @Body({ schema: setAuthorizationSchema }) body: SetAuthorizationDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.setAuthorization(
+      id,
+      procedureId,
+      body.authorization,
+      req.user!.userId,
+    );
   }
 }

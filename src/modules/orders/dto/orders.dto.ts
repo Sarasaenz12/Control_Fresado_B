@@ -36,3 +36,9 @@ export const createOrderSchema = z.object({
     .max(50),
 });
 export type CreateOrderDto = z.infer<typeof createOrderSchema>;
+
+export const setAuthorizationSchema = z.object({
+  /** `AUTHORIZED`, `PENDING_QUOTE` (espera cotización) o `REJECTED` (sale del conteo). */
+  authorization: z.enum(AUTHORIZATIONS),
+});
+export type SetAuthorizationDto = z.infer<typeof setAuthorizationSchema>;
