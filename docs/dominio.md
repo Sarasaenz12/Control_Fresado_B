@@ -2,7 +2,7 @@
 
 Decididas por Sara; no reabrir sin que lo pida. Detalle y motivos en el repositorio de documentación de Vantia.
 
-1. Camila asigna el **número de disco antes de entregarlo**. Un solo contador entero global (zirconio y PMMA); el siguiente es el mayor entero usado + 1. **No se reutilizan** números, ni de discos retirados ni abandonados por corrección. Los códigos históricos alfanuméricos (`PM01`, `#191JG`…) se conservan aparte, fuera del contador. *(Regla nueva hacia adelante, pendiente de confirmar con Camila.)*
+1. Camila asigna el **número de disco antes de entregarlo**. Hay **una serie consecutiva por tipo**: zirconio entero (`#228`…), PMMA `PM##` y clínica `J##` (decisión de Sara, 11-dic-2026). Dentro de cada serie el siguiente es el mayor usado + 1 y **no se reutilizan** números, ni de discos retirados ni abandonados por corrección. Los códigos históricos alfanuméricos se conservan aparte. *(Por precisar al construir M3: de dónde sale el prefijo al asignar y qué cubre `J##`.)*
 2. El número se corrige solo por Camila, con motivo, hacia un número libre; el abandonado queda "quemado".
 3. Estados del disco: disponible → en uso → retirado (+ eliminado como estado físico, no borrado). Un disco puede tener **varios periodos de uso** (entrega → devolución).
 4. Devolución: fecha final obligatoria; Camila elige "agotado, retirar" o "reutilizable, volver a disponible" (mismo número).
