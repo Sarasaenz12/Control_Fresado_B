@@ -55,5 +55,7 @@ npm run start:dev           # http://localhost:3000/api/health
 - `docs/calidad.md` — qué revisa el CI y cómo activar SonarQube Cloud
 - `docs/arquitectura.md` — carpetas, módulos y reglas de dependencias
 - `docs/dominio.md` — reglas del dominio resumidas
+- `docs/autenticacion.md` — sesión, tokens, bloqueo, roles y matriz de permisos
+- `docs/usuarios.md` — administración de usuarios y sus reglas
 - Issues del repositorio — un hito por módulo
 - Nunca subir datos reales (pacientes, clínicas, Excel o PDF de Camila): `.gitignore` los excluye.
