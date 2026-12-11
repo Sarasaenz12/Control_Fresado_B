@@ -7,8 +7,10 @@ import {
   DiscRepository,
   type DeliveryInput,
   type DiscFilter,
+  type ReturnInput,
 } from '../application/disc-repository.js';
 import type { DiscRecord } from '../domain/disc.js';
+import { statusAfterReturn } from '../domain/disc-return.js';
 import type { DiscSeries } from '../domain/disc-number.js';
 
 const withReference = {
@@ -137,6 +139,37 @@ export class PrismaDiscRepository extends DiscRepository {
       await tx.discUse.create({
         data: { discId, recipientId, deliveredById, deliveredAt: at },
       });
+      return toRecord(
+        await tx.disc.findUniqueOrThrow({
+          where: { id: discId },
+          include: withReference,
+        }),
+      );
+    });
+  }
+
+  async findOpenUse(discId: string) {
+    return this.prisma.discUse.findFirst({
+      where: { discId, endedAt: null },
+      select: { deliveredAt: true },
+    });
+  }
+
+  async returnDisc({ discId, endDate, outcome, returnedById }: ReturnInput) {
+    return this.prisma.$transaction(async (tx) => {
+      // El filtro por estado es el candado: si otra petición devolvió el disco antes, no cuenta ninguna fila.
+      const moved = await tx.disc.updateMany({
+        where: { id: discId, status: 'IN_USE' },
+        data: { status: statusAfterReturn(outcome) },
+      });
+      const closed = await tx.discUse.updateMany({
+        where: { discId, endedAt: null },
+        data: { endedAt: new Date(endDate), outcome, returnedById },
+      });
+      if (moved.count === 0 || closed.count === 0) {
+        // Al lanzar se deshace la transacción completa: no queda el estado cambiado sin cerrar el periodo.
+        throw new Conflict('El disco ya no está en uso.', 'DISC_NOT_IN_USE');
+      }
       return toRecord(
         await tx.disc.findUniqueOrThrow({
           where: { id: discId },

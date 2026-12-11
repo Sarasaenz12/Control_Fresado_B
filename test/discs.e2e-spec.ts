@@ -325,4 +325,190 @@ describe('Discs and numbering (e2e)', () => {
       ).toBe('IN_USE');
     });
   });
+
+  describe('return', () => {
+    const today = () => new Date().toISOString().slice(0, 10);
+    const giveBack = (id: string, body: object) =>
+      asAdmin(api().post(`${DISCS}/${id}/return`)).send(body);
+    const stockRow = async () =>
+      (
+        (await asAdmin(api().get('/api/inventory/stock')).expect(200)).body as {
+          available: number;
+          inUse: number;
+          retired: number;
+        }[]
+      )[0];
+    /** Entrega un disco disponible (si ninguno tiene número aún, numera uno antes: Camila lo asigna primero). */
+    const deliverOne = async () => {
+      let disc = await e2e.prisma.disc.findFirst({
+        where: { status: 'AVAILABLE', series: { not: null } },
+      });
+      if (!disc) {
+        const bare = await e2e.prisma.disc.findFirstOrThrow({
+          where: { status: 'AVAILABLE', series: null },
+        });
+        const suggestion = await next('J');
+        await assign(bare.id, 'J', suggestion.sequence).expect(200);
+        disc = await e2e.prisma.disc.findUniqueOrThrow({
+          where: { id: bare.id },
+        });
+      }
+      const edgar = (
+        await e2e.prisma.user.findUniqueOrThrow({
+          where: { email: 'tech@test.lab' },
+        })
+      ).id;
+      await asAdmin(api().post(`${DISCS}/${disc.id}/delivery`))
+        .send({ recipientId: edgar })
+        .expect(201);
+      return disc;
+    };
+
+    it('exhausted: needs the end date, retires the disc and the stock does not get it back', async () => {
+      const disc = await deliverOne();
+      const before = await stockRow();
+      await giveBack(disc.id, { outcome: 'EXHAUSTED' }).expect(400); // sin fecha final
+      await giveBack(disc.id, { endDate: today() }).expect(400); // sin resultado
+      const res = await giveBack(disc.id, {
+        endDate: today(),
+        outcome: 'EXHAUSTED',
+      }).expect(201);
+      expect(res.body).toMatchObject({
+        discId: disc.id,
+        status: 'RETIRED',
+        outcome: 'EXHAUSTED',
+        endDate: today(),
+      });
+      expect(keysOf(res.body)).toEqual([
+        'discId',
+        'endDate',
+        'number',
+        'outcome',
+        'status',
+      ]);
+
+      const after = await stockRow();
+      expect(after.inUse).toBe(before.inUse - 1);
+      expect(after.retired).toBe(before.retired + 1);
+      expect(after.available).toBe(before.available);
+      const use = await e2e.prisma.discUse.findFirstOrThrow({
+        where: { discId: disc.id },
+        include: { returnedBy: true },
+      });
+      expect(use).toMatchObject({ outcome: 'EXHAUSTED' });
+      expect(use.endedAt?.toISOString().slice(0, 10)).toBe(today());
+      expect(use.returnedBy?.email).toBe('admin@test.lab');
+      // un retirado no se puede entregar otra vez ni devolver de nuevo
+      await asAdmin(api().post(`${DISCS}/${disc.id}/delivery`))
+        .send({ recipientId: use.recipientId })
+        .expect(422);
+      expect(
+        (
+          await giveBack(disc.id, {
+            endDate: today(),
+            outcome: 'EXHAUSTED',
+          }).expect(422)
+        ).body.code,
+      ).toBe('DISC_NOT_IN_USE');
+    });
+
+    it('reusable: back to available with the same number, and the next delivery opens a second period', async () => {
+      const disc = await deliverOne();
+      const res = await giveBack(disc.id, {
+        endDate: today(),
+        outcome: 'REUSABLE',
+      }).expect(201);
+      expect(res.body.status).toBe('AVAILABLE');
+      const again = await asAdmin(api().get(`${DISCS}/${disc.id}`)).expect(200);
+      expect(again.body.number).toBe(res.body.number); // mismo número, ninguno nuevo
+      const edgar = (
+        await e2e.prisma.user.findUniqueOrThrow({
+          where: { email: 'tech@test.lab' },
+        })
+      ).id;
+      await asAdmin(api().post(`${DISCS}/${disc.id}/delivery`))
+        .send({ recipientId: edgar })
+        .expect(201);
+      const uses = await e2e.prisma.discUse.findMany({
+        where: { discId: disc.id },
+        orderBy: { deliveredAt: 'asc' },
+      });
+      expect(uses).toHaveLength(2);
+      expect(uses[0].outcome).toBe('REUSABLE');
+      expect(uses[1].endedAt).toBeNull(); // el segundo periodo está abierto
+    });
+
+    it('rejects a date before the delivery or in the future, an available disc and technicians', async () => {
+      const disc = await e2e.prisma.discUse.findFirstOrThrow({
+        where: { endedAt: null },
+      });
+      expect(
+        (
+          await giveBack(disc.discId, {
+            endDate: '2000-01-01',
+            outcome: 'EXHAUSTED',
+          }).expect(422)
+        ).body.code,
+      ).toBe('END_DATE_BEFORE_DELIVERY');
+      expect(
+        (
+          await giveBack(disc.discId, {
+            endDate: '2999-01-01',
+            outcome: 'EXHAUSTED',
+          }).expect(422)
+        ).body.code,
+      ).toBe('END_DATE_IN_FUTURE');
+      const available = await e2e.prisma.disc.findFirstOrThrow({
+        where: { status: 'AVAILABLE' },
+      });
+      expect(
+        (
+          await giveBack(available.id, {
+            endDate: today(),
+            outcome: 'REUSABLE',
+          }).expect(422)
+        ).body.code,
+      ).toBe('DISC_NOT_IN_USE');
+      await e2e
+        .asTech(api().post(`${DISCS}/${disc.discId}/return`))
+        .send({ endDate: today(), outcome: 'REUSABLE' })
+        .expect(403);
+      await giveBack('123e4567-e89b-12d3-a456-426614174000', {
+        endDate: today(),
+        outcome: 'REUSABLE',
+      }).expect(404);
+      expect(
+        (
+          await e2e.prisma.disc.findUniqueOrThrow({
+            where: { id: disc.discId },
+          })
+        ).status,
+      ).toBe('IN_USE'); // nada cambió
+    });
+
+    it('concurrency: two simultaneous returns of the same disc — one wins and the period closes once', async () => {
+      const disc = await deliverOne();
+      const statuses = (
+        await Promise.all([
+          giveBack(disc.id, { endDate: today(), outcome: 'EXHAUSTED' }),
+          giveBack(disc.id, { endDate: today(), outcome: 'REUSABLE' }),
+        ])
+      )
+        .map((r) => r.status)
+        .sort((a, b) => a - b);
+      expect(statuses[0]).toBe(201);
+      expect([409, 422]).toContain(statuses[1]);
+      const uses = await e2e.prisma.discUse.findMany({
+        where: { discId: disc.id },
+      });
+      expect(uses).toHaveLength(1);
+      const final = await e2e.prisma.disc.findUniqueOrThrow({
+        where: { id: disc.id },
+      });
+      // el estado final coincide con el resultado que quedó registrado (nunca uno a medias)
+      expect(final.status).toBe(
+        uses[0].outcome === 'EXHAUSTED' ? 'RETIRED' : 'AVAILABLE',
+      );
+    });
+  });
 });

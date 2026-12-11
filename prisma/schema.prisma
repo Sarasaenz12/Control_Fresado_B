@@ -28,6 +28,7 @@ model User {
 
   usesReceived  DiscUse[] @relation("UseRecipient")
   usesDelivered DiscUse[] @relation("UseDeliveredBy")
+  usesReturned  DiscUse[] @relation("UseReturnedBy")
 }
 
 /// Listas administrables (material, marca, tipo de disco, color) que usan las referencias.
@@ -155,6 +156,12 @@ model Disc {
   @@index([referenceId, status])
 }
 
+/// Resultado de una devolución: agotado (se retira) o reutilizable (vuelve a disponible con el mismo número).
+enum UseOutcome {
+  EXHAUSTED
+  REUSABLE
+}
+
 /// Periodo de uso de un disco: se abre al entregarlo a Edgar y se cierra al devolverlo (#20).
 /// Un disco puede tener varios periodos (reutilizable). Aquí queda quién, cuándo y a quién (auditoría de la entrega).
 model DiscUse {
@@ -165,12 +172,16 @@ model DiscUse {
   /// Quien lo entrega (Camila).
   deliveredById String
   deliveredAt   DateTime  @default(now())
-  /// Nulo mientras el periodo está abierto.
-  endedAt       DateTime?
+  /// Fecha final (solo el día) y resultado: nulos mientras el periodo está abierto.
+  endedAt       DateTime? @db.Date
+  outcome       UseOutcome?
+  /// Quien registró la devolución (Camila).
+  returnedById  String?
 
   disc        Disc @relation(fields: [discId], references: [id])
   recipient   User @relation("UseRecipient", fields: [recipientId], references: [id])
   deliveredBy User @relation("UseDeliveredBy", fields: [deliveredById], references: [id])
+  returnedBy  User? @relation("UseReturnedBy", fields: [returnedById], references: [id])
 
   @@index([discId])
   @@index([recipientId, endedAt])

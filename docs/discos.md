@@ -25,6 +25,7 @@ No hay un contador global: hay **un consecutivo por serie**, y Camila **elige la
 | `GET /api/discs/next-number?series=NUMERIC\|PM\|J` | `{ series, sequence, number }` sugerido |
 | `PUT /api/discs/:id/number` | `{ series, sequence }` asigna el número |
 | `POST /api/discs/:id/delivery` | `{ recipientId }` entrega el disco a un técnico |
+| `POST /api/discs/:id/return` | `{ endDate, outcome }` registra la devolución |
 | `PUT /api/discs/:id/historical-code` | `{ code }` pone, cambia o quita (`null` o vacío) el código histórico |
 
 Vista de un disco (mínima): `{ id, number, historicalCode, status, referenceId, reference }`; `number` es `null` hasta que se asigna.
@@ -48,5 +49,16 @@ Etiqueta antigua de un disco que no encaja en ninguna serie (`#191JG`, `122 PMMA
 - **Candado:** el cambio de estado es una actualización condicionada a que el disco siga disponible y numerado. Con dos entregas simultáneas del mismo disco, solo una lo logra (la otra recibe `409`/`422 DISC_NOT_AVAILABLE`) y queda un único periodo.
 - **Quién, cuándo y a quién:** el periodo guarda quien entrega (siempre el usuario autenticado, no un dato del cuerpo), el instante y el destinatario. Es el rastro de la entrega hasta que exista el registro de auditoría general (M8).
 - **Reglas:** el disco debe estar **disponible** (`422 DISC_NOT_AVAILABLE`) y **tener número** (`422 DISC_NOT_NUMBERED`: Camila lo asigna antes); el destinatario debe ser un **técnico activo** (`422 RECIPIENT_INVALID`).
-- **Un disco puede tener varios periodos** (reutilizable): cada entrega abre uno nuevo; el cierre llega con la devolución (#20).
+- **Un disco puede tener varios periodos** (reutilizable): cada entrega abre uno nuevo; el cierre llega con la devolución (ver abajo).
 - Edgar **no** consulta discos: solo ve el tablero de producción (decisión de Sara, 11-dic-2026).
+
+## Devolución de un disco
+
+`POST /api/discs/:id/return` `{ endDate, outcome }` (solo `ADMIN`) → `201 { discId, number, status, outcome, endDate }`.
+
+- **Fecha final obligatoria** (`AAAA-MM-DD`; sin ella `400`). No puede ser anterior al día de la entrega (`422 END_DATE_BEFORE_DELIVERY`) ni posterior a hoy (`422 END_DATE_IN_FUTURE`; se tolera un día por la zona horaria).
+- **Resultado** que elige Camila:
+  - `EXHAUSTED` («agotado, retirar») → el disco pasa a **retirado**: no vuelve a existencias y su número queda ocupado para siempre.
+  - `REUSABLE` («reutilizable, volver a disponible») → vuelve a **disponible con el mismo número** (no se crea otro; el stock sube en uno). La siguiente entrega abre **otro periodo de uso**, así que un disco acumula varios ciclos.
+- **Atómica:** una transacción cierra el periodo abierto (fecha final, resultado y quién lo registró) y cambia el estado. Con dos devoluciones simultáneas del mismo disco gana una (la otra recibe `409`/`422 DISC_NOT_IN_USE`) y nunca queda el estado cambiado sin cerrar el periodo.
+- Solo se devuelve un disco **en uso** (`422 DISC_NOT_IN_USE`). **No se estima** cuánto material queda (fuera de V1).
