@@ -4,6 +4,17 @@ import type {
   DiscSeriesCode,
 } from '../domain/verification.js';
 
+export interface OrderSnapshot {
+  id: string;
+  area: Area;
+  procedures: {
+    id: string;
+    workType: string;
+    pieces: number;
+    authorization: Authorization;
+  }[];
+}
+
 export interface ProcedureTarget {
   orderId: string;
   orderArea: Area;
@@ -12,7 +23,8 @@ export interface ProcedureTarget {
 
 /** Lo que verificación necesita saber de las órdenes (se alimenta de la API pública del módulo orders). */
 export abstract class OrderDirectory {
-  abstract exists(orderId: string): Promise<boolean>;
+  /** La orden con sus procedimientos, o null si no existe. */
+  abstract get(orderId: string): Promise<OrderSnapshot | null>;
   /** null si la orden no existe; `procedure` es null si no pertenece a esa orden. */
   abstract find(
     orderId: string,

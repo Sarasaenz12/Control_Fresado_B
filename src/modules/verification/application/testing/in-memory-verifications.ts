@@ -41,14 +41,19 @@ export class InMemoryOrderDirectory extends OrderDirectory {
     private readonly orders: {
       id: string;
       area: Area;
-      procedures: { id: string; authorization: Authorization }[];
+      procedures: {
+        id: string;
+        workType: string;
+        pieces: number;
+        authorization: Authorization;
+      }[];
     }[],
   ) {
     super();
   }
 
-  exists(orderId: string) {
-    return Promise.resolve(this.orders.some((o) => o.id === orderId));
+  get(orderId: string) {
+    return Promise.resolve(this.orders.find((o) => o.id === orderId) ?? null);
   }
 
   find(orderId: string, procedureId: string) {

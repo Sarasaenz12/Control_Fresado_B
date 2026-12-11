@@ -34,6 +34,15 @@ export class VerificationController {
     );
   }
 
+  @Get('verification-status')
+  @ApiOperation({
+    summary:
+      'Pedido vs fresado por procedimiento (faltan/sobran), avance y estado derivado de la orden',
+  })
+  status(@Param('orderId', { schema: idSchema }) orderId: string) {
+    return this.verification.status(orderId);
+  }
+
   @Get('verifications')
   @ApiOperation({
     summary: 'Verificaciones de la orden, en el orden en que se confirmaron',
