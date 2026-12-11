@@ -1,7 +1,10 @@
 import type { Grid } from '../../domain/inventory-import.js';
 import { SpreadsheetReader } from '../spreadsheet-reader.js';
 import type { AttachmentMeta } from '../../domain/attachment.js';
-import { FileStorage } from '../file-storage.js';
+import { InMemoryFileStorage } from '../../../../common/storage/testing/in-memory-file-storage.js';
+
+/** Alias histórico de las pruebas de inventario. */
+export { InMemoryFileStorage as InMemoryStorage };
 import { StockRepository, type StockCount } from '../stock-repository.js';
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import {
@@ -178,21 +181,6 @@ export class InMemoryIntakes extends IntakeRepository {
       }
     }
     return Promise.resolve(row);
-  }
-}
-
-export class InMemoryStorage extends FileStorage {
-  readonly files = new Map<string, Buffer>();
-  save(key: string, bytes: Buffer) {
-    this.files.set(key, bytes);
-    return Promise.resolve();
-  }
-  read(key: string) {
-    return Promise.resolve(this.files.get(key) ?? null);
-  }
-  remove(key: string) {
-    this.files.delete(key);
-    return Promise.resolve();
   }
 }
 

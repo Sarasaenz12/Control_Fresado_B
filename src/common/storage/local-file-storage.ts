@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { FileStorage } from '../application/file-storage.js';
+import { FileStorage } from './file-storage.js';
 
 /** Claves que genera el servidor (UUID): cualquier otra cosa se rechaza para no salirse de la carpeta. */
 const SAFE_KEY = /^[0-9a-f-]{36}$/;

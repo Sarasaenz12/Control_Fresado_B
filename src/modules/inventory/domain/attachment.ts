@@ -1,9 +1,15 @@
-export const ATTACHMENT_TYPES = [
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-] as const;
-export type AttachmentType = (typeof ATTACHMENT_TYPES)[number];
+import {
+  detectFileType,
+  safeFileName as safeName,
+  type FileType,
+} from '../../../common/storage/file-type.js';
+
+export { detectFileType };
+
+/** Nombre para mostrar de la factura; si queda vacío, «factura». */
+export const safeFileName = (raw: string) => safeName(raw, 'factura');
+
+export type AttachmentType = FileType;
 
 /** Datos del adjunto de un ingreso (el archivo vive en el almacenamiento; aquí solo su descripción). */
 export interface AttachmentMeta {
@@ -13,20 +19,6 @@ export interface AttachmentMeta {
   name: string;
   mimeType: AttachmentType;
   size: number;
-}
-
-/**
- * Tipo real del archivo según sus primeros bytes. No se confía en el `Content-Type` que declara el cliente:
- * cualquiera puede llamar «factura.pdf» a un ejecutable.
- */
-export function detectFileType(bytes: Uint8Array): AttachmentType | null {
-  const startsWith = (...signature: number[]) =>
-    signature.length > 0 && signature.every((b, i) => bytes[i] === b);
-  if (startsWith(0x25, 0x50, 0x44, 0x46)) return 'application/pdf'; // %PDF
-  if (startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))
-    return 'image/png';
-  if (startsWith(0xff, 0xd8, 0xff)) return 'image/jpeg';
-  return null;
 }
 
 export interface AttachmentProblem {
@@ -54,15 +46,4 @@ export function findAttachmentProblem(
     };
   }
   return null;
-}
-
-/** Nombre solo para mostrar/descargar: sin carpetas ni caracteres de control, con largo acotado. */
-export function safeFileName(raw: string): string {
-  const base = raw.split(/[\\/]/).pop() ?? '';
-  // eslint-disable-next-line no-control-regex
-  const clean = base
-    .replace(/[\u0000-\u001f"]/g, '')
-    .trim()
-    .slice(0, 120);
-  return clean || 'factura';
 }

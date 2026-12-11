@@ -7,9 +7,9 @@ import { PrismaIntakeRepository } from './infrastructure/prisma-intake-repositor
 import { IntakesController } from './intakes.controller.js';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
-import { FileStorage } from './application/file-storage.js';
+import { FileStorage } from '../../common/storage/file-storage.js';
 import { IntakeAttachmentsService } from './application/intake-attachments.service.js';
-import { LocalFileStorage } from './infrastructure/local-file-storage.js';
+import { LocalFileStorage } from '../../common/storage/local-file-storage.js';
 import { IntakeAttachmentsController } from './intake-attachments.controller.js';
 import { InventoryImportService } from './application/inventory-import.service.js';
 import { SpreadsheetReader } from './application/spreadsheet-reader.js';

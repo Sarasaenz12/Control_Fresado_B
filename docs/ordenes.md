@@ -89,3 +89,22 @@ Lee la pestaña **«Órdenes»** del Sheet (la del formulario y los pagos; las d
 - **Lo inventado nunca entra:** una fila que no se entiende (número ausente o inválido, fecha, prioridad o pago desconocidos, sin cliente, detalle ilegible) **se salta con su motivo** en `skipped`; nunca se completa ni se adivina. La cola de revisión persistente y la columna «A cotizar» llegan con #30.
 - **Credenciales solo por variables de entorno** (nunca en el repo): `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL` y `GOOGLE_PRIVATE_KEY` (cuenta de servicio con acceso **de solo lectura**; hay que compartirle el Sheet), y opcional `ORDERS_SHEET_TAB` (por defecto `Órdenes`). Sin ellas, la sincronización avisa qué falta.
 - Hoy se dispara a mano con el endpoint; programarla cada cierto tiempo es un paso aparte.
+
+## PDF de la orden y ticket de precios
+
+Cada orden puede tener **un PDF de orden de trabajo** (`WORK_ORDER`) y **un ticket de precios** (`PRICE_TICKET`). Solo Camila (`ADMIN`).
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /api/order-documents` | Sube un PDF (multipart: campo `file` y campo `kind`) |
+| `GET /api/order-documents/pending` | Cola de revisión: PDF sin asociar, con el motivo |
+| `PUT /api/order-documents/:id/order` | `{ number }` asocia un pendiente a la orden con ese número |
+| `GET /api/order-documents/:id/file` | Descarga el PDF |
+| `GET /api/orders/:id/documents` | PDF asociados a una orden |
+
+- **Asociación por número con ceros:** el nombre del archivo debe traer el número de la orden con **5 dígitos** (`Orden 00026.pdf`, `ticket 00026 (1).pdf`). `26.pdf` no sirve (podría ser cualquier cosa).
+- **Nunca se adivina.** Si no se puede decidir, el PDF **se guarda igual y queda pendiente de revisión** con su motivo (`reviewReason`): `NUMBER_NOT_FOUND` (el nombre no trae número), `NUMBER_AMBIGUOUS` (trae varios), `ORDER_NOT_FOUND` (esa orden no existe todavía), `ALREADY_LINKED` (la orden ya tiene un PDF de esa clase; nunca se sobrescribe) y `PDF_INCOMPLETE` (el archivo está cortado: no cierra con `%%EOF`). Subir nunca falla por eso. Camila lo resuelve con `PUT …/order`.
+- **Solo PDF**, validado por su contenido (no por la extensión), no vacío y hasta `MAX_UPLOAD_BYTES`.
+- **Los archivos viven fuera del repo** y de la base: en `UPLOADS_DIR/order-documents/`, con nombres UUID que genera el servidor. La base solo guarda su descripción. Si falla el registro, el archivo se borra (no quedan huérfanos).
+- **Atómico:** con dos PDF simultáneos de la misma clase para una orden, uno se asocia y el otro queda pendiente.
+- Leer el contenido del PDF (procedimientos, «A COTIZAR») es el issue siguiente (#30); aquí solo se asocia por el nombre.

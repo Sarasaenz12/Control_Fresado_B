@@ -1,6 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
+import { join } from 'node:path';
+import { FileStorage } from '../../common/storage/file-storage.js';
+import { LocalFileStorage } from '../../common/storage/local-file-storage.js';
+import { OrderDocumentRepository } from './application/order-document-repository.js';
+import { OrderDocumentsService } from './application/order-documents.service.js';
+import { PrismaOrderDocumentRepository } from './infrastructure/prisma-order-document-repository.js';
+import { OrderDocumentsController } from './order-documents.controller.js';
 import { OrderRepository } from './application/order-repository.js';
 import { OrderSheetReader } from './application/order-sheet-reader.js';
 import { OrderSyncService } from './application/order-sync.service.js';
@@ -12,9 +19,43 @@ import { OrdersController } from './orders.controller.js';
 
 /** Módulo Orders. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
-  controllers: [OrdersController],
+  controllers: [OrdersController, OrderDocumentsController],
   providers: [
     { provide: OrderRepository, useClass: PrismaOrderRepository },
+    {
+      provide: OrderDocumentRepository,
+      useClass: PrismaOrderDocumentRepository,
+    },
+    {
+      // Los PDF van en una subcarpeta de UPLOADS_DIR (fuera del repo), con claves UUID que genera el servidor.
+      provide: FileStorage,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new LocalFileStorage(
+          join(config.get('UPLOADS_DIR', { infer: true }), 'order-documents'),
+        ),
+    },
+    {
+      provide: OrderDocumentsService,
+      inject: [
+        OrderDocumentRepository,
+        OrderRepository,
+        FileStorage,
+        ConfigService,
+      ],
+      useFactory: (
+        docs: OrderDocumentRepository,
+        orders: OrderRepository,
+        storage: FileStorage,
+        config: ConfigService<Env, true>,
+      ) =>
+        new OrderDocumentsService(
+          docs,
+          orders,
+          storage,
+          config.get('MAX_UPLOAD_BYTES', { infer: true }),
+        ),
+    },
     {
       provide: OrderSheetReader,
       inject: [ConfigService],
