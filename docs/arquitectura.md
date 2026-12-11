@@ -13,11 +13,10 @@ src/
 ├── common/                 transversal, sin conocer el negocio
 │   ├── filters/            filtro global de errores
 │   ├── pipes/              validación
-│   ├── guards/             autenticación y roles
-│   ├── decorators/         @Roles(), @CurrentUser()
+│   ├── security/           hash de contraseñas (PasswordHasher)
 │   └── errors/             excepciones de dominio base
 └── modules/                un módulo por área de negocio
-    ├── auth/               login, JWT, sesión                      (M1)
+    ├── auth/               login, JWT, sesión, guards y @Public/@Roles (M1)
     ├── users/              Camila, Edgar, activación               (M1)
     ├── inventory/          referencias, proveedores, ingresos       (M2)
     ├── discs/              numeración, entrega, devolución, usos    (M3)
