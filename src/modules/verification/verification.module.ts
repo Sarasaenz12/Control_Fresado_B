@@ -1,5 +1,31 @@
 import { Module } from '@nestjs/common';
+import { DiscsModule } from '../discs/index.js';
+import { OrdersModule } from '../orders/index.js';
+import { DiscDirectory, OrderDirectory } from './application/directories.js';
+import { VerificationRepository } from './application/verification-repository.js';
+import { VerificationService } from './application/verification.service.js';
+import { DiscsDirectory } from './infrastructure/discs-directory.js';
+import { OrdersDirectory } from './infrastructure/orders-directory.js';
+import { PrismaVerificationRepository } from './infrastructure/prisma-verification-repository.js';
+import { VerificationController } from './verification.controller.js';
 
 /** Módulo Verification. Su API pública es lo que exporta `index.ts`; el resto es interno. */
-@Module({})
+@Module({
+  imports: [OrdersModule, DiscsModule],
+  controllers: [VerificationController],
+  providers: [
+    { provide: VerificationRepository, useClass: PrismaVerificationRepository },
+    { provide: OrderDirectory, useClass: OrdersDirectory },
+    { provide: DiscDirectory, useClass: DiscsDirectory },
+    {
+      provide: VerificationService,
+      inject: [VerificationRepository, OrderDirectory, DiscDirectory],
+      useFactory: (
+        verifications: VerificationRepository,
+        orders: OrderDirectory,
+        discs: DiscDirectory,
+      ) => new VerificationService(verifications, orders, discs),
+    },
+  ],
+})
 export class VerificationModule {}

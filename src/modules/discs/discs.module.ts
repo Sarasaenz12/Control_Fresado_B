@@ -4,6 +4,8 @@ import { DiscsService } from './application/discs.service.js';
 import { UsersModule } from '../users/index.js';
 import { UserDirectory } from './application/user-directory.js';
 import { UsersDirectory } from './infrastructure/users-directory.js';
+import { DiscsLookup } from './application/discs-lookup.js';
+import { PrismaDiscsLookup } from './infrastructure/prisma-discs-lookup.js';
 import { DiscsController } from './discs.controller.js';
 import { PrismaDiscRepository } from './infrastructure/prisma-disc-repository.js';
 
@@ -11,9 +13,11 @@ import { PrismaDiscRepository } from './infrastructure/prisma-disc-repository.js
 @Module({
   imports: [UsersModule],
   controllers: [DiscsController],
+  exports: [DiscsLookup],
   providers: [
     { provide: DiscRepository, useClass: PrismaDiscRepository },
     { provide: UserDirectory, useClass: UsersDirectory },
+    { provide: DiscsLookup, useClass: PrismaDiscsLookup },
     {
       provide: DiscsService,
       inject: [DiscRepository, UserDirectory],

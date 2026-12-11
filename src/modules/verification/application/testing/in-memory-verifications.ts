@@ -1,0 +1,73 @@
+import { Conflict } from '../../../../common/errors/domain-error.js';
+import {
+  DiscDirectory,
+  OrderDirectory,
+  type DiscTarget,
+} from '../directories.js';
+import {
+  VerificationRepository,
+  type NewVerification,
+  type VerificationRecord,
+} from '../verification-repository.js';
+import type { Area, Authorization } from '../../domain/verification.js';
+
+export class InMemoryVerifications extends VerificationRepository {
+  readonly rows: VerificationRecord[] = [];
+
+  create(input: NewVerification) {
+    if (
+      this.rows.some(
+        (r) => r.procedureId === input.procedureId && r.discId === input.discId,
+      )
+    ) {
+      return Promise.reject(
+        new Conflict('Ya se confirmó.', 'VERIFICATION_EXISTS'),
+      );
+    }
+    const row = { id: `ver-${this.rows.length + 1}`, ...input };
+    this.rows.push(row);
+    return Promise.resolve({ ...row });
+  }
+
+  listByOrder(orderId: string) {
+    return Promise.resolve(
+      this.rows.filter((r) => r.orderId === orderId).map((r) => ({ ...r })),
+    );
+  }
+}
+
+export class InMemoryOrderDirectory extends OrderDirectory {
+  constructor(
+    private readonly orders: {
+      id: string;
+      area: Area;
+      procedures: { id: string; authorization: Authorization }[];
+    }[],
+  ) {
+    super();
+  }
+
+  exists(orderId: string) {
+    return Promise.resolve(this.orders.some((o) => o.id === orderId));
+  }
+
+  find(orderId: string, procedureId: string) {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) return Promise.resolve(null);
+    return Promise.resolve({
+      orderId: order.id,
+      orderArea: order.area,
+      procedure: order.procedures.find((p) => p.id === procedureId) ?? null,
+    });
+  }
+}
+
+export class InMemoryDiscDirectory extends DiscDirectory {
+  constructor(private readonly discs: DiscTarget[]) {
+    super();
+  }
+
+  find(id: string) {
+    return Promise.resolve(this.discs.find((d) => d.id === id) ?? null);
+  }
+}

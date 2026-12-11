@@ -1,0 +1,36 @@
+import type {
+  Area,
+  Authorization,
+  DiscSeriesCode,
+} from '../domain/verification.js';
+
+export interface ProcedureTarget {
+  orderId: string;
+  orderArea: Area;
+  procedure: { id: string; authorization: Authorization };
+}
+
+/** Lo que verificación necesita saber de las órdenes (se alimenta de la API pública del módulo orders). */
+export abstract class OrderDirectory {
+  abstract exists(orderId: string): Promise<boolean>;
+  /** null si la orden no existe; `procedure` es null si no pertenece a esa orden. */
+  abstract find(
+    orderId: string,
+    procedureId: string,
+  ): Promise<{
+    orderId: string;
+    orderArea: Area;
+    procedure: ProcedureTarget['procedure'] | null;
+  } | null>;
+}
+
+export interface DiscTarget {
+  id: string;
+  series: DiscSeriesCode | null;
+  everDelivered: boolean;
+}
+
+/** Lo que verificación necesita saber de los discos (API pública del módulo discs). */
+export abstract class DiscDirectory {
+  abstract find(id: string): Promise<DiscTarget | null>;
+}
