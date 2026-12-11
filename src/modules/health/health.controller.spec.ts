@@ -8,7 +8,9 @@ describe('HealthController', () => {
   });
 
   it('ready responde ok cuando la base contesta', async () => {
-    const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
+    const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]),
+    };
     const c = new HealthController(prisma as never);
     await expect(c.ready()).resolves.toEqual({ status: 'ok', database: 'up' });
   });
