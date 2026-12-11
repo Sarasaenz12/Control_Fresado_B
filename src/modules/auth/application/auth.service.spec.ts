@@ -38,6 +38,7 @@ async function setup() {
     role: 'ADMIN',
     passwordHash: await hasher.hash('s3cret-pass'),
     active: true,
+    createdAt: new Date(0),
   };
   const retired: UserRecord = {
     ...camila,

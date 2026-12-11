@@ -1,6 +1,6 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Public } from '../auth/index.js';
+import { Public } from '../../common/security/access-control.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 @Public()

@@ -1,4 +1,4 @@
-import type { Role } from '../../users/index.js';
+import type { Role } from '../../../common/security/role.js';
 
 export interface AccessClaims {
   userId: string;

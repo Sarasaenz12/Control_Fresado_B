@@ -4,7 +4,7 @@ import {
   Forbidden,
   Unauthenticated,
 } from '../../../common/errors/domain-error.js';
-import { Public, Roles } from './decorators.js';
+import { Public, Roles } from '../../../common/security/access-control.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { RolesGuard } from './roles.guard.js';
 import {

@@ -13,7 +13,7 @@ src/
 ├── common/                 transversal, sin conocer el negocio
 │   ├── filters/            filtro global de errores
 │   ├── pipes/              validación
-│   ├── security/           hash de contraseñas (PasswordHasher)
+│   ├── security/           PasswordHasher, roles, @Public()/@Roles()
 │   └── errors/             excepciones de dominio base
 └── modules/                un módulo por área de negocio
     ├── auth/               login, JWT, sesión, guards y @Public/@Roles (M1)

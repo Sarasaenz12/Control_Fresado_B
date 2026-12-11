@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { Public, Roles } from '../src/modules/auth/index.js';
+import { Public, Roles } from '../src/common/security/access-control.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cleanDatabase } from './helpers/database.js';
 

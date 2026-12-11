@@ -2,7 +2,8 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Unauthenticated } from '../../../common/errors/domain-error.js';
 import { TokenService } from '../application/token-service.js';
-import { isPublic, type AuthenticatedRequest } from './decorators.js';
+import { isPublic } from '../../../common/security/access-control.js';
+import type { AuthenticatedRequest } from './authenticated-request.js';
 
 /** Guard global: toda ruta exige `Authorization: Bearer <token de acceso>` salvo las marcadas `@Public()`. */
 @Injectable()

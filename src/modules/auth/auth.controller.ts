@@ -2,9 +2,9 @@ import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
+import { Public } from '../../common/security/access-control.js';
 import type { Env } from '../../config/env.js';
 import { AuthService, type AuthSession } from './application/auth.service.js';
-import { Public } from './infrastructure/decorators.js';
 import { loginSchema, type LoginDto } from './dto/login.dto.js';
 
 const REFRESH_COOKIE = 'refresh_token';

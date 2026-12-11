@@ -7,8 +7,8 @@ import {
 import {
   allowedRoles,
   isPublic,
-  type AuthenticatedRequest,
-} from './decorators.js';
+} from '../../../common/security/access-control.js';
+import type { AuthenticatedRequest } from './authenticated-request.js';
 
 /** Guard global que corre después de `JwtAuthGuard`: comprueba el rol contra `@Roles()`. */
 @Injectable()
