@@ -46,3 +46,7 @@ Nota: las reglas de protección de rama en repos **privados** requieren un plan 
 ## Cuando suba el listón
 
 La cobertura mínima está en `vitest.config.ts` (`thresholds`). Súbela cuando entre la lógica de `domain/` (la numeración de discos, discrepancias, estados y prioridad deberían tener 90 % o más).
+
+## Qué cuenta para la cobertura
+
+La cobertura unitaria excluye los **adaptadores sin lógica**: controladores HTTP (`*.controller.ts`) y repositorios Prisma (`infrastructure/prisma-*.ts`). Esos los cubren las pruebas e2e contra PostgreSQL real (`npm run test:e2e`, también en el CI). La lógica de negocio (`domain/`, `application/`) sí debe estar cubierta por pruebas unitarias.

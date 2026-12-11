@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from 'jose';
 import { Unauthenticated } from '../../../common/errors/domain-error.js';
-import { ROLES, type Role } from '../../users/index.js';
+import { ROLES, type Role } from '../../../common/security/role.js';
 import {
   TokenService,
   type AccessClaims,

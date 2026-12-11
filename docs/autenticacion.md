@@ -33,7 +33,7 @@ Dos guards globales, en este orden: `JwtAuthGuard` (sesión → 401) y `RolesGua
 
 - **Todo exige sesión** salvo lo marcado `@Public()`: `login`, `refresh`, `logout` y `/health`.
 - **Sin `@Roles(...)` la ruta es solo para ADMIN.** Un endpoint nuevo nace cerrado y se abre a propósito. Edgar solo entra donde se escriba `@Roles('ADMIN', 'TECHNICIAN')`.
-- Los decorators se importan de la API pública: `import { Public, Roles } from '../auth/index.js'`.
+- Los decorators son transversales y viven en `common/security`: `import { Public, Roles } from '../../common/security/access-control.js'`. Los roles (`Role`, `ROLES`) también, para que `auth` y `users` no se importen entre sí.
 
 | Ruta | Anónimo | Camila (ADMIN) | Edgar (TECHNICIAN) |
 |---|---|---|---|

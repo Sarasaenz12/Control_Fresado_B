@@ -17,7 +17,7 @@ import {
   NotFound,
   BusinessRuleViolation,
 } from '../src/common/errors/domain-error.js';
-import { Public } from '../src/modules/auth/index.js';
+import { Public } from '../src/common/security/access-control.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cleanDatabase } from './helpers/database.js';
 
