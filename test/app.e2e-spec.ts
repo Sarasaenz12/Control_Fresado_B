@@ -17,6 +17,7 @@ import {
   NotFound,
   BusinessRuleViolation,
 } from '../src/common/errors/domain-error.js';
+import { Public } from '../src/modules/auth/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cleanDatabase } from './helpers/database.js';
 
@@ -26,6 +27,7 @@ const inputSchema = z.object({
 });
 
 /** Controlador solo de pruebas: ejercita el filtro de errores y la validación sin depender de módulos de negocio. */
+@Public()
 @Controller('test')
 class TestController {
   @Get('conflict')

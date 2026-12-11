@@ -26,3 +26,20 @@ Decisiones del módulo `auth` (issue #8). No hay registro público: los usuarios
 
 - Cerrar sesión borra la cookie del navegador, pero no invalida el token en el servidor (es sin estado). Con tokens de 7 días y dos usuarios es aceptable; si se necesita revocación inmediata, se añade una tabla de sesiones.
 - El token de acceso vive hasta 15 min aunque se desactive al usuario; la desactivación se nota en el siguiente `refresh`.
+
+## Roles y permisos (issue #9)
+
+Dos guards globales, en este orden: `JwtAuthGuard` (sesión → 401) y `RolesGuard` (rol → 403).
+
+- **Todo exige sesión** salvo lo marcado `@Public()`: `login`, `refresh`, `logout` y `/health`.
+- **Sin `@Roles(...)` la ruta es solo para ADMIN.** Un endpoint nuevo nace cerrado y se abre a propósito. Edgar solo entra donde se escriba `@Roles('ADMIN', 'TECHNICIAN')`.
+- Los decorators se importan de la API pública: `import { Public, Roles } from '../auth/index.js'`.
+
+| Ruta | Anónimo | Camila (ADMIN) | Edgar (TECHNICIAN) |
+|---|---|---|---|
+| `@Public()` | 200 | 200 | 200 |
+| `@Roles('ADMIN','TECHNICIAN')` (p. ej. «mis discos») | 401 | 200 | 200 |
+| `@Roles('ADMIN')` (inventario, reportes, configuración) | 401 | 200 | **403** |
+| sin `@Roles` | 401 | 200 | **403** |
+
+La matriz está probada en `test/roles.e2e-spec.ts`. Cada módulo nuevo debe añadir sus casos cuando exponga endpoints para Edgar (órdenes, discos asignados, historial propio).

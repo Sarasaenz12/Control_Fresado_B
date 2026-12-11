@@ -4,6 +4,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../../config/env.js';
 import { AuthService, type AuthSession } from './application/auth.service.js';
+import { Public } from './infrastructure/decorators.js';
 import { loginSchema, type LoginDto } from './dto/login.dto.js';
 
 const REFRESH_COOKIE = 'refresh_token';
@@ -32,6 +33,7 @@ export class AuthController {
     this.refreshMaxAgeMs = config.get('REFRESH_TOKEN_TTL_SECONDS') * 1000;
   }
 
+  @Public()
   @Post('login')
   @HttpCode(200)
   @ApiOperation({ summary: 'Inicia sesión con correo y contraseña' })
@@ -42,6 +44,7 @@ export class AuthController {
     return this.respond(res, await this.auth.login(body.email, body.password));
   }
 
+  @Public() // se autentica con la cookie de refresco, no con el token de acceso
   @Post('refresh')
   @HttpCode(200)
   @ApiOperation({ summary: 'Renueva la sesión con la cookie de refresco' })
@@ -55,6 +58,7 @@ export class AuthController {
     return this.respond(res, await this.auth.refresh(token));
   }
 
+  @Public()
   @Post('logout')
   @HttpCode(204)
   @ApiOperation({ summary: 'Cierra la sesión (borra la cookie de refresco)' })
