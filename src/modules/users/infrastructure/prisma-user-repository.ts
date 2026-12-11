@@ -28,7 +28,7 @@ export class PrismaUserRepository extends UserRepository {
     return this.prisma.user.create({ data });
   }
 
-  update(id: string, patch: Partial<Omit<UserRecord, 'id' | 'createdAt'>>) {
+  update(id: string, patch: Partial<Omit<UserRecord, 'id'>>) {
     return this.prisma.user.update({ where: { id }, data: patch });
   }
 

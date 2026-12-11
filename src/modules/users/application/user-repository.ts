@@ -12,7 +12,7 @@ export abstract class UserRepository extends UsersLookup {
   abstract create(data: NewUser): Promise<UserRecord>;
   abstract update(
     id: string,
-    patch: Partial<Omit<UserRecord, 'id' | 'createdAt'>>,
+    patch: Partial<Omit<UserRecord, 'id'>>,
   ): Promise<UserRecord>;
   /** ADMIN activos sin contar a `exceptId`. */
   abstract countActiveAdmins(exceptId: string): Promise<number>;

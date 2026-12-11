@@ -66,3 +66,11 @@ reports → inventory, discs, orders, verification, production
 ```
 
 Los casos de uso que cruzan módulos (p. ej. entregar un disco) viven en el módulo que los inicia y llaman a los demás por su API pública.
+
+## Convención de respuestas de la API
+
+Las respuestas llevan **solo lo que el cliente necesita**:
+
+- **Error:** `{ status, code, message, details? }`. El id de la petición va en la cabecera `x-request-id` (y en los logs), no en el cuerpo; la ruta y la hora no se repiten.
+- **Usuario:** `{ id, email, name, role, active }`. Nunca el hash ni campos internos.
+- Cada recurso nuevo se serializa con una función explícita (`toUserView`…), no devolviendo la fila de la base tal cual: así una columna nueva no se filtra sola.

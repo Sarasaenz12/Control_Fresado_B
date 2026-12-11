@@ -32,7 +32,7 @@ function run(exception: unknown) {
 describe('AllExceptionsFilter', () => {
   beforeAll(() => Logger.overrideLogger(false)); // los 500 de las pruebas son esperados
 
-  it('translates a domain error with its code, details and request id', () => {
+  it('translates a domain error with its code and details, and nothing else', () => {
     const { status, body } = run(
       new Conflict('Factura repetida', 'DUPLICATE_INVOICE', { invoice: 'F-1' }),
     );
@@ -42,14 +42,9 @@ describe('AllExceptionsFilter', () => {
       code: 'DUPLICATE_INVOICE',
       message: 'Factura repetida',
       details: { invoice: 'F-1' },
-      requestId: 'abc',
-      path: '/api/x',
     });
-    expect(typeof body.timestamp).toBe('string');
-  });
-
-  it('keeps the /api prefix and drops the query string in the path', () => {
-    expect(run(new Conflict('x')).body.path).toBe('/api/x');
+    expect(body).not.toHaveProperty('path');
+    expect(body).not.toHaveProperty('timestamp');
   });
 
   it('omits details when there are none', () => {

@@ -93,6 +93,13 @@ describe('Users admin (e2e)', () => {
         active: true,
       });
       expect(JSON.stringify(res.body)).not.toMatch(/password/i);
+      expect(Object.keys(res.body).sort()).toEqual([
+        'active',
+        'email',
+        'id',
+        'name',
+        'role',
+      ]);
       createdId = res.body.id as string;
     });
 

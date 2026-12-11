@@ -97,9 +97,13 @@ describe('API (e2e, with the test database)', () => {
       expect(res.body).toMatchObject({
         status: 404,
         code: 'NOT_FOUND',
-        path: '/api/does-not-exist',
       });
-      expect(res.body.requestId).toBe(res.headers['x-request-id']);
+      expect(Object.keys(res.body).sort()).toEqual([
+        'code',
+        'message',
+        'status',
+      ]);
+      expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     });
 
     it('a domain error maps to its status, code and details', async () => {

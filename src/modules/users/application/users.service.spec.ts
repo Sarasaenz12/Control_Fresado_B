@@ -27,7 +27,6 @@ class InMemoryUserRepository extends UserRepository {
       ...data,
       id: `u${this.nextId++}`,
       active: true,
-      createdAt: new Date(0),
     };
     this.rows.push(user);
     return Promise.resolve(user);
