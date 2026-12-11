@@ -66,6 +66,7 @@ describe('Intakes (e2e)', () => {
       )
       .expect(201);
     expect(keysOf(res.body)).toEqual([
+      'attachment',
       'date',
       'id',
       'invoiceNumber',

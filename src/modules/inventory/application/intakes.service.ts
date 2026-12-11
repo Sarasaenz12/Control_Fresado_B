@@ -30,9 +30,11 @@ export interface IntakeView {
   date: string;
   total: number;
   items: { referenceId: string; name: string; quantity: number }[];
+  /** Documento de la factura, si se subió (la descarga es aparte). */
+  attachment: { name: string; mimeType: string; size: number } | null;
 }
 
-export type IntakeSummary = Omit<IntakeView, 'items'>;
+export type IntakeSummary = Omit<IntakeView, 'items' | 'attachment'>;
 
 export class IntakesService {
   constructor(
@@ -123,6 +125,13 @@ export class IntakesService {
       date: row.date,
       total: totalOf(row),
       items,
+      attachment: row.attachment
+        ? {
+            name: row.attachment.name,
+            mimeType: row.attachment.mimeType,
+            size: row.attachment.size,
+          }
+        : null,
     };
   }
 

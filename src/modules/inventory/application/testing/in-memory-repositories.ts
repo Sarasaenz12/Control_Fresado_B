@@ -1,3 +1,5 @@
+import type { AttachmentMeta } from '../../domain/attachment.js';
+import { FileStorage } from '../file-storage.js';
 import { StockRepository, type StockCount } from '../stock-repository.js';
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import {
@@ -125,7 +127,16 @@ export class InMemoryIntakes extends IntakeRepository {
     return Promise.resolve([...this.rows]);
   }
   findById(id: string) {
-    return Promise.resolve(this.rows.find((r) => r.id === id) ?? null);
+    return Promise.resolve(this.copyOf(this.rows.find((r) => r.id === id)));
+  }
+  /** Como la base de datos: cada lectura devuelve un objeto nuevo, no el que está guardado. */
+  private copyOf(row?: IntakeRecord) {
+    return row ? { ...row } : null;
+  }
+  setAttachment(id: string, attachment: AttachmentMeta | null) {
+    const row = this.rows.find((r) => r.id === id)!;
+    row.attachment = attachment;
+    return Promise.resolve({ ...row });
   }
   create(data: NewIntake) {
     if (
@@ -139,7 +150,11 @@ export class InMemoryIntakes extends IntakeRepository {
         new Conflict('Esa factura ya está registrada.', 'INVOICE_EXISTS'),
       );
     }
-    const row: IntakeRecord = { ...data, id: `i${this.nextId++}` };
+    const row: IntakeRecord = {
+      ...data,
+      id: `i${this.nextId++}`,
+      attachment: null,
+    };
     this.rows.push(row);
     for (const item of data.items) {
       for (let n = 0; n < item.quantity; n++) {
@@ -151,6 +166,21 @@ export class InMemoryIntakes extends IntakeRepository {
       }
     }
     return Promise.resolve(row);
+  }
+}
+
+export class InMemoryStorage extends FileStorage {
+  readonly files = new Map<string, Buffer>();
+  save(key: string, bytes: Buffer) {
+    this.files.set(key, bytes);
+    return Promise.resolve();
+  }
+  read(key: string) {
+    return Promise.resolve(this.files.get(key) ?? null);
+  }
+  remove(key: string) {
+    this.files.delete(key);
+    return Promise.resolve();
   }
 }
 

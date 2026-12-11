@@ -97,6 +97,12 @@ model Intake {
   date          DateTime @db.Date
   createdAt     DateTime @default(now())
 
+  /// Documento de la factura (opcional): el archivo vive fuera de la base; aquí solo su descripción.
+  attachmentKey  String?
+  attachmentName String?
+  attachmentMime String?
+  attachmentSize Int?
+
   supplier CatalogItem  @relation(fields: [supplierId], references: [id])
   lines    IntakeLine[]
   discs    Disc[]

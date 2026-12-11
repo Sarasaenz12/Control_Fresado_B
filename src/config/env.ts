@@ -14,6 +14,9 @@ const schema = z.object({
   JWT_REFRESH_SECRET: z
     .string()
     .min(32, 'JWT_REFRESH_SECRET necesita al menos 32 caracteres'),
+  // Carpeta de los adjuntos (fuera del repo) y tamaño máximo por archivo.
+  UPLOADS_DIR: z.string().min(1).default('./uploads'),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5_242_880), // 5 MB
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 min
   REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()
