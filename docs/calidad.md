@@ -1,6 +1,6 @@
 # Calidad: qué revisa el CI y cómo activar SonarQube Cloud
 
-Todo PR hacia `main` debe pasar dos checks de GitHub Actions: **`verificar`** y **`seguridad`**. Localmente, `npm run verificar` corre lo mismo que `verificar` (salvo SonarQube).
+Todo PR hacia `dev` o `main` debe pasar dos checks de GitHub Actions: **`verificar`** y **`seguridad`**. Localmente, `npm run verificar` corre lo mismo que `verificar` (salvo SonarQube).
 
 ## Qué comprueba cada uno
 
@@ -35,7 +35,7 @@ Mientras `SONAR_TOKEN` no exista, el CI sigue pasando y muestra un aviso amarill
 
 ## Hacer que el CI sea obligatorio para mergear
 
-En GitHub: *Settings → Branches → Add branch ruleset / protection rule* para `main`:
+En GitHub: *Settings → Branches → Add branch ruleset / protection rule* para `main` y `dev`:
 
 - Require a pull request before merging.
 - Require status checks to pass: marcar **`verificar`** y **`seguridad`**.

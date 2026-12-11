@@ -2,17 +2,17 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.js';
 import { PrismaModule } from './prisma/prisma.module.js';
-import { AuditoriaModule } from './modules/auditoria/index.js';
+import { AuditModule } from './modules/audit/index.js';
 import { AuthModule } from './modules/auth/index.js';
-import { DiscosModule } from './modules/discos/index.js';
+import { DiscsModule } from './modules/discs/index.js';
 import { HealthModule } from './modules/health/index.js';
-import { ImportacionModule } from './modules/importacion/index.js';
-import { InventarioModule } from './modules/inventario/index.js';
-import { OrdenesModule } from './modules/ordenes/index.js';
-import { ProduccionModule } from './modules/produccion/index.js';
-import { ReportesModule } from './modules/reportes/index.js';
-import { UsuariosModule } from './modules/usuarios/index.js';
-import { VerificacionModule } from './modules/verificacion/index.js';
+import { ImportModule } from './modules/import/index.js';
+import { InventoryModule } from './modules/inventory/index.js';
+import { OrdersModule } from './modules/orders/index.js';
+import { ProductionModule } from './modules/production/index.js';
+import { ReportsModule } from './modules/reports/index.js';
+import { UsersModule } from './modules/users/index.js';
+import { VerificationModule } from './modules/verification/index.js';
 
 @Module({
   imports: [
@@ -20,15 +20,15 @@ import { VerificacionModule } from './modules/verificacion/index.js';
     PrismaModule,
     // Módulos de negocio (monolito modular): ver docs/arquitectura.md
     AuthModule,
-    UsuariosModule,
-    InventarioModule,
-    DiscosModule,
-    OrdenesModule,
-    ImportacionModule,
-    VerificacionModule,
-    ProduccionModule,
-    AuditoriaModule,
-    ReportesModule,
+    UsersModule,
+    InventoryModule,
+    DiscsModule,
+    OrdersModule,
+    ImportModule,
+    VerificationModule,
+    ProductionModule,
+    AuditModule,
+    ReportsModule,
     HealthModule,
   ],
 })
