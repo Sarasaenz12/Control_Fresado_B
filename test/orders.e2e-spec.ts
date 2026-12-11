@@ -359,4 +359,88 @@ describe('Orders (e2e)', () => {
       ).toBe(1);
     });
   });
+
+  describe('area change', () => {
+    const changeArea = (id: string, area: string) =>
+      e2e.asAdmin(api().put(`${ORDERS}/${id}/area`)).send({ area });
+    const fresh = (number: string) =>
+      e2e.prisma.order.create({
+        data: {
+          number,
+          client: 'Cliente Área',
+          area: 'LAB',
+          procedures: { create: [{ workType: 'Corona', pieces: 2 }] },
+        },
+      });
+
+    it('moves the order to the clinic and records previous, new, who and when', async () => {
+      const order = await fresh('00061');
+      const res = await changeArea(order.id, 'CLINIC').expect(200);
+      expect(res.body).toMatchObject({
+        id: order.id,
+        area: 'CLINIC',
+        countablePieces: 2,
+      });
+      const trail = await e2e.prisma.areaChange.findMany({
+        where: { orderId: order.id },
+        include: { changedBy: true },
+      });
+      expect(trail).toHaveLength(1);
+      expect(trail[0]).toMatchObject({ fromArea: 'LAB', toArea: 'CLINIC' });
+      expect(trail[0].changedBy.email).toBe('admin@test.lab');
+      expect(trail[0].changedAt).toBeInstanceOf(Date);
+      // los reportes y filtros cuentan por el área vigente
+      expect(
+        (
+          await e2e
+            .asAdmin(api().get(`${ORDERS}?number=00061&area=CLINIC`))
+            .expect(200)
+        ).body.total,
+      ).toBe(1);
+    });
+
+    it('can go back, and every change is recorded', async () => {
+      const order = await fresh('00062');
+      await changeArea(order.id, 'CLINIC').expect(200);
+      await changeArea(order.id, 'LAB').expect(200);
+      expect(
+        await e2e.prisma.areaChange.count({ where: { orderId: order.id } }),
+      ).toBe(2);
+    });
+
+    it('refuses the same area (422), a bad value (400), an unknown order (404) and technicians (403)', async () => {
+      const order = await fresh('00063');
+      expect((await changeArea(order.id, 'LAB').expect(422)).body.code).toBe(
+        'AREA_UNCHANGED',
+      );
+      await changeArea(order.id, 'MOON').expect(400);
+      await changeArea('123e4567-e89b-12d3-a456-426614174000', 'CLINIC').expect(
+        404,
+      );
+      await e2e
+        .asTech(api().put(`${ORDERS}/${order.id}/area`))
+        .send({ area: 'CLINIC' })
+        .expect(403);
+      expect(
+        await e2e.prisma.areaChange.count({ where: { orderId: order.id } }),
+      ).toBe(0);
+    });
+
+    it('concurrency: two simultaneous changes to the clinic — one wins, one trail row', async () => {
+      const order = await fresh('00064');
+      const statuses = (
+        await Promise.all([
+          changeArea(order.id, 'CLINIC'),
+          changeArea(order.id, 'CLINIC'),
+        ])
+      )
+        .map((r) => r.status)
+        .sort((a, b) => a - b);
+      expect(statuses[0]).toBe(200);
+      expect([409, 422]).toContain(statuses[1]);
+      expect(
+        await e2e.prisma.areaChange.count({ where: { orderId: order.id } }),
+      ).toBe(1);
+    });
+  });
 });

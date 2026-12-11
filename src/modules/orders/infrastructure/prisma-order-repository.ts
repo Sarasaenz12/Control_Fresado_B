@@ -5,6 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { OrderRecord } from '../domain/order.js';
 import {
   OrderRepository,
+  type AreaChangeInput,
   type AuthorizationChangeInput,
   type NewOrder,
   type OrderFilter,
@@ -123,6 +124,34 @@ export class PrismaOrderRepository extends OrderRepository {
           procedureId,
           fromStatus: from,
           toStatus: to,
+          changedById,
+          changedAt: at,
+        },
+      });
+      return toRecord(
+        await tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          include: withProcedures,
+        }),
+      );
+    });
+  }
+
+  async changeArea({ orderId, from, to, changedById, at }: AreaChangeInput) {
+    return this.prisma.$transaction(async (tx) => {
+      // El filtro por área anterior es el candado: si otra petición la cambió antes, no cuenta ninguna fila.
+      const { count } = await tx.order.updateMany({
+        where: { id: orderId, area: from },
+        data: { area: to },
+      });
+      if (count === 0) {
+        throw new Conflict('El área cambió; intenta de nuevo.', 'AREA_CHANGED');
+      }
+      await tx.areaChange.create({
+        data: {
+          orderId,
+          fromArea: from,
+          toArea: to,
           changedById,
           changedAt: at,
         },

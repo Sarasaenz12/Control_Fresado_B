@@ -312,3 +312,54 @@ describe('OrdersService.setAuthorization', () => {
     expect(repo.changes).toHaveLength(0);
   });
 });
+
+describe('OrdersService.changeArea', () => {
+  const NOW = new Date('2026-12-11T15:00:00Z');
+  const setup = () => {
+    const repo = new InMemoryOrders([order('00026')]);
+    return { service: new OrdersService(repo, () => NOW), repo };
+  };
+
+  it('moves the order to the other area and records from, to, who and when', async () => {
+    const { service, repo } = setup();
+    expect(
+      (await service.changeArea('id-00026', 'CLINIC', 'camila')).area,
+    ).toBe('CLINIC');
+    expect(repo.areaChanges).toEqual([
+      {
+        orderId: 'id-00026',
+        from: 'LAB',
+        to: 'CLINIC',
+        changedById: 'camila',
+        at: NOW,
+      },
+    ]);
+    expect((await service.get('id-00026')).area).toBe('CLINIC'); // los reportes cuentan por el área vigente
+  });
+
+  it('can go back and forth, every change recorded and nothing else touched', async () => {
+    const { service, repo } = setup();
+    await service.changeArea('id-00026', 'CLINIC', 'camila');
+    const back = await service.changeArea('id-00026', 'LAB', 'camila');
+    expect(back).toMatchObject({
+      area: 'LAB',
+      priority: 'NORMAL',
+      countablePieces: 2,
+    });
+    expect(repo.areaChanges.map((c) => `${c.from}>${c.to}`)).toEqual([
+      'LAB>CLINIC',
+      'CLINIC>LAB',
+    ]);
+  });
+
+  it('refuses the same area and an unknown order, recording nothing', async () => {
+    const { service, repo } = setup();
+    await expect(
+      service.changeArea('id-00026', 'LAB', 'camila'),
+    ).rejects.toMatchObject({ code: 'AREA_UNCHANGED' });
+    await expect(
+      service.changeArea('nope', 'CLINIC', 'camila'),
+    ).rejects.toBeInstanceOf(NotFound);
+    expect(repo.areaChanges).toHaveLength(0);
+  });
+});

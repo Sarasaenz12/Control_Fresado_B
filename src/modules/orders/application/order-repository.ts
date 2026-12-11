@@ -26,6 +26,16 @@ export interface AuthorizationChangeInput {
   at: Date;
 }
 
+export interface AreaChangeInput {
+  orderId: string;
+  /** Área que el servicio leyó: el cambio solo se aplica si la orden sigue así. */
+  from: OrderArea;
+  to: OrderArea;
+  /** Quien cambia (Camila). */
+  changedById: string;
+  at: Date;
+}
+
 export interface OrderFilter {
   area?: OrderArea;
   priority?: OrderPriority;
@@ -63,4 +73,9 @@ export abstract class OrderRepository {
   abstract changeAuthorization(
     input: AuthorizationChangeInput,
   ): Promise<OrderRecord>;
+  /**
+   * Cambia el área de la orden y deja el rastro (anterior, nueva, quién, cuándo) en una transacción.
+   * Solo si sigue en `from`: si otra petición la cambió antes lanza `Conflict` (`AREA_CHANGED`) y no queda nada a medias.
+   */
+  abstract changeArea(input: AreaChangeInput): Promise<OrderRecord>;
 }

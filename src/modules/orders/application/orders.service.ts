@@ -142,4 +142,32 @@ export class OrdersService {
       }),
     );
   }
+
+  /**
+   * Camila cambia el área de cualquier orden (laboratorio ↔ clínica), «por si algo». Cada cambio deja su rastro
+   * (anterior, nueva, quién, cuándo) y los reportes cuentan por el área vigente de la orden.
+   */
+  async changeArea(
+    orderId: string,
+    to: OrderArea,
+    changedById: string,
+  ): Promise<OrderView> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    if (order.area === to) {
+      throw new BusinessRuleViolation(
+        'La orden ya tiene esa área.',
+        'AREA_UNCHANGED',
+      );
+    }
+    return toView(
+      await this.orders.changeArea({
+        orderId,
+        from: order.area,
+        to,
+        changedById,
+        at: this.now(),
+      }),
+    );
+  }
 }

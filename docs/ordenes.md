@@ -24,9 +24,10 @@ La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rech
 | `GET /api/orders` | Lista, las más recientes primero. Filtros: `area`, `priority`, `authorization` (órdenes con algún procedimiento así), `number` y `client` (contienen el texto). Paginada: `limit` (1–200, por defecto 50) y `offset`. Responde `{ items, total }` |
 | `POST /api/orders` | Crea una orden a mano (ver abajo) |
 | `PUT /api/orders/:id/procedures/:procedureId/authorization` | `{ authorization }` decide la autorización de un procedimiento |
+| `PUT /api/orders/:id/area` | `{ area }` cambia el área de la orden |
 | `GET /api/orders/:id` | Una orden con sus procedimientos (`404 ORDER_NOT_FOUND`) |
 
-El cambio de área (#26) y la prioridad con fecha comprometida (#27) llegan en sus propios issues.
+La prioridad con fecha comprometida (#27) llega en su propio issue.
 
 ## Crear una orden a mano
 
@@ -50,3 +51,12 @@ El cambio de área (#26) y la prioridad con fecha comprometida (#27) llegan en s
 - **Rastro:** cada cambio guarda de qué a qué, quién (el usuario autenticado, no un dato del cuerpo) y cuándo (`AuthorizationChange`), hasta que la auditoría general (M8) lo lea de ahí.
 - **El estado de pago nunca interviene:** ni autoriza, ni bloquea, ni cambia con esto.
 - **Atómico:** el cambio y su rastro van en una transacción; con dos decisiones simultáneas sobre el mismo procedimiento gana una (`409 AUTHORIZATION_CHANGED` la otra).
+
+## Cambio de área
+
+`PUT /api/orders/:id/area` `{ area }` (solo `ADMIN`) → `200` con la orden.
+
+- Camila puede cambiar el área de **cualquier orden** (laboratorio ↔ clínica), «por si algo». Las importadas nacen como laboratorio.
+- **Rastro** (`AreaChange`): valor anterior, nuevo, quién (el usuario autenticado, no un dato del cuerpo) y cuándo. 100 % de los cambios quedan registrados; se puede volver atrás y cada paso queda.
+- **Los reportes cuentan por el área vigente** de la orden, no por el área del disco.
+- Misma área → `422 AREA_UNCHANGED`. Atómico: el cambio y su rastro van juntos; con dos cambios simultáneos gana uno.

@@ -30,6 +30,7 @@ model User {
   usesDelivered DiscUse[] @relation("UseDeliveredBy")
   usesReturned  DiscUse[] @relation("UseReturnedBy")
   authorizationChanges AuthorizationChange[]
+  areaChanges          AreaChange[]
   burnedNumbers BurnedNumber[]
 }
 
@@ -249,6 +250,7 @@ model Order {
   createdAt     DateTime       @default(now())
 
   procedures OrderProcedure[]
+  areaChanges AreaChange[]
 
   @@index([area])
   @@index([receivedAt])
@@ -283,4 +285,20 @@ model AuthorizationChange {
   changedBy User           @relation(fields: [changedById], references: [id])
 
   @@index([procedureId])
+}
+
+/// Rastro de cada cambio de área de una orden: valor anterior, nuevo, quién y cuándo (solo Camila).
+/// Los reportes cuentan por el área vigente de la orden.
+model AreaChange {
+  id          String    @id @default(uuid())
+  orderId     String
+  fromArea    OrderArea
+  toArea      OrderArea
+  changedById String
+  changedAt   DateTime  @default(now())
+
+  order     Order @relation(fields: [orderId], references: [id])
+  changedBy User  @relation(fields: [changedById], references: [id])
+
+  @@index([orderId])
 }
