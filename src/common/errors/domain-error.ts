@@ -36,6 +36,13 @@ export class BusinessRuleViolation extends DomainError {
   }
 }
 
+/** 502 — un servicio externo (p. ej. Google) falló; reintentar más tarde no duplica nada. */
+export class UpstreamUnavailable extends DomainError {
+  constructor(message: string, code = 'UPSTREAM_UNAVAILABLE') {
+    super(code, message, 502);
+  }
+}
+
 /** 401 — falta autenticarse o las credenciales no sirven. */
 export class Unauthenticated extends DomainError {
   constructor(message = 'Debes iniciar sesión.', code = 'UNAUTHENTICATED') {

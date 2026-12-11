@@ -1,5 +1,5 @@
 import { INestApplication, Logger, type Type } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
@@ -17,12 +17,18 @@ export const keysOf = (value: object) =>
  * Arranca la app real contra la base de pruebas, la deja vacía y crea una ADMIN y un TECHNICIAN con sesión iniciada.
  * Así cada e2e solo escribe lo que prueba.
  */
-export async function startE2eApp(extraControllers: Type[] = []) {
+export async function startE2eApp(
+  extraControllers: Type[] = [],
+  /** Cambia piezas de la app (p. ej. un lector de Sheets falso) antes de compilarla. */
+  customize: (builder: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
+) {
   Logger.overrideLogger(false);
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
-    controllers: extraControllers,
-  }).compile();
+  const moduleRef = await customize(
+    Test.createTestingModule({
+      imports: [AppModule],
+      controllers: extraControllers,
+    }),
+  ).compile();
   const app: INestApplication = moduleRef.createNestApplication();
   configureApp(app);
   await app.init();

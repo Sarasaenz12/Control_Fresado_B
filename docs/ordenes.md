@@ -25,6 +25,7 @@ La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rech
 | `POST /api/orders` | Crea una orden a mano (ver abajo) |
 | `PUT /api/orders/:id/procedures/:procedureId/authorization` | `{ authorization }` decide la autorización de un procedimiento |
 | `PUT /api/orders/:id/area` | `{ area }` cambia el área de la orden |
+| `POST /api/orders/sync` | Sincroniza las órdenes nuevas desde el Sheet (ver abajo) |
 | `GET /api/orders/:id` | Una orden con sus procedimientos (`404 ORDER_NOT_FOUND`) |
 
 El cambio de área y la autorización están abajo.
@@ -74,3 +75,17 @@ Cada orden trae `dueDate` (`AAAA-MM-DD`), **calculada** a partir de `receivedAt`
 - **Supuesto a confirmar con Camila:** que los «3 días» de Normal también son hábiles (el issue pide «cálculo con días hábiles»).
 - **El día de recepción se cuenta en la zona horaria del laboratorio** (`LAB_TIMEZONE`, por defecto `America/Bogota`): una orden recibida el jueves a las 22:00 de allá cuenta como jueves aunque en UTC ya sea viernes.
 - El tablero que ordena por prioridad y fecha llega con producción (M7); aquí queda el cálculo.
+
+## Sincronización desde Google Sheets
+
+`POST /api/orders/sync` (solo `ADMIN`) → `200 { created, updated, unchanged, beforeCutoff, skipped: [{ number, reason }] }`.
+
+Lee la pestaña **«Órdenes»** del Sheet (la del formulario y los pagos; las demás —«Pagos», «Cotizaciones», «Bitácora»— no se tocan) y crea en Vantia las órdenes nuevas.
+
+- **Columnas** (se buscan por nombre de encabezado, sin importar mayúsculas, acentos ni el orden): `N° orden`, `Fecha` (`dd/mm/aaaa hh:mm`, hora del laboratorio), `Prioridad` (`Normal` / `⚡ PRIME`), `Estado de pago` (`Pendiente` / `Pago parcial` / `Pagada`), `Nombre del doctor / responsable` y `Detalle de la orden` (una línea por procedimiento: `2 x Carilla … — $ precio`). Los precios no se leen (fuera de V1). Si falta una columna obligatoria responde `422 SHEET_HEADERS_MISSING` con la lista.
+- **Fecha de corte** (`ORDERS_SYNC_FROM`, `AAAA-MM-DD`, hora del laboratorio): solo se importan órdenes de ese día en adelante. Sin ella `422 SYNC_NOT_CONFIGURED`. **Se importan sin importar el estado de pago**; el área es siempre laboratorio.
+- **Idempotente por número de orden:** correr la sincronización otra vez no duplica nada, así que **reintentar tras cualquier fallo es seguro** (Google caído → `502 SHEET_UNAVAILABLE`, sin escribir nada). Un fallo al guardar una orden no detiene las demás: queda en `skipped` (`SAVE_FAILED`) y la siguiente corrida la completa.
+- **Reenviar una orden existente la actualiza** solo en el **estado de pago** (el Sheet es su fuente). El área, la autorización y los procedimientos son de Camila y **no se pisan**.
+- **Lo inventado nunca entra:** una fila que no se entiende (número ausente o inválido, fecha, prioridad o pago desconocidos, sin cliente, detalle ilegible) **se salta con su motivo** en `skipped`; nunca se completa ni se adivina. La cola de revisión persistente y la columna «A cotizar» llegan con #30.
+- **Credenciales solo por variables de entorno** (nunca en el repo): `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL` y `GOOGLE_PRIVATE_KEY` (cuenta de servicio con acceso **de solo lectura**; hay que compartirle el Sheet), y opcional `ORDERS_SHEET_TAB` (por defecto `Órdenes`). Sin ellas, la sincronización avisa qué falta.
+- Hoy se dispara a mano con el endpoint; programarla cada cierto tiempo es un paso aparte.

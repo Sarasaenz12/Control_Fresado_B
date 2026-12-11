@@ -1,5 +1,5 @@
 import { Conflict } from '../../../../common/errors/domain-error.js';
-import type { OrderRecord } from '../../domain/order.js';
+import type { OrderRecord, PaymentStatus } from '../../domain/order.js';
 import {
   OrderRepository,
   type AreaChangeInput,
@@ -60,7 +60,7 @@ export class InMemoryOrders extends OrderRepository {
       client: order.client,
       area: order.area,
       priority: order.priority,
-      paymentStatus: null,
+      paymentStatus: order.paymentStatus ?? null,
       receivedAt: order.receivedAt,
       procedures: order.procedures.map((p, i) => ({
         id: `proc-${this.rows.length + 1}-${i + 1}`,
@@ -104,5 +104,14 @@ export class InMemoryOrders extends OrderRepository {
       ...order,
       procedures: order.procedures.map((p) => ({ ...p })),
     });
+  }
+
+  findByNumber(number: string) {
+    return Promise.resolve(this.rows.find((o) => o.number === number) ?? null);
+  }
+
+  setPaymentStatus(id: string, status: PaymentStatus | null) {
+    this.rows.find((o) => o.id === id)!.paymentStatus = status;
+    return Promise.resolve();
   }
 }
