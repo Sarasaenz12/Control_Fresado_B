@@ -33,12 +33,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const req = ctx.getRequest<TracedRequest>();
     const res = ctx.getResponse<Response>();
 
-    const body = this.build(exception, req);
+    const body = this.build(exception);
     if (body.status >= 500) {
       const err =
         exception instanceof Error ? exception : new Error(String(exception));
       this.logger.error(
-        `[${body.requestId ?? '-'}] ${req.method} ${body.path}: ${err.message}`,
+        `[${req.id ?? '-'}] ${req.method} ${this.pathOf(req)}: ${err.message}`,
         err.stack,
       );
     }
@@ -50,20 +50,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return req.requestPath ?? (req.originalUrl ?? req.url ?? '').split('?')[0];
   }
 
-  private build(exception: unknown, req: TracedRequest): ErrorResponse {
-    const base = {
-      requestId: req.id,
-      path: this.pathOf(req),
-      timestamp: new Date().toISOString(),
-    };
-
+  private build(exception: unknown): ErrorResponse {
     if (exception instanceof DomainError) {
       return {
         status: exception.status,
         code: exception.code,
         message: exception.message,
         ...(exception.details !== undefined && { details: exception.details }),
-        ...base,
       };
     }
 
@@ -79,7 +72,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
         status,
         code: CODE_BY_STATUS[status] ?? 'HTTP_ERROR',
         message: Array.isArray(message) ? message.join('; ') : String(message),
-        ...base,
       };
     }
 
@@ -87,7 +79,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       status: 500,
       code: 'INTERNAL_ERROR',
       message: 'Ocurrió un error inesperado.',
-      ...base,
     };
   }
 }

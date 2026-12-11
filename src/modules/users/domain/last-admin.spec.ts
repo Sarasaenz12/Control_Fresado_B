@@ -8,7 +8,6 @@ const user = (over: Partial<UserRecord>): UserRecord => ({
   role: 'ADMIN',
   passwordHash: 'x',
   active: true,
-  createdAt: new Date(0),
   ...over,
 });
 
