@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   Body,
   Controller,
@@ -148,7 +149,9 @@ describe('API (e2e, con base de datos de pruebas)', () => {
         .expect(400);
       expect(res.body).toMatchObject({ estado: 400, codigo: 'VALIDACION' });
       expect(
-        (res.body.detalle as { campo: string }[]).map((d) => d.campo).sort(),
+        (res.body.detalle as { campo: string }[])
+          .map((d) => d.campo)
+          .sort((a, b) => a.localeCompare(b)),
       ).toEqual(['motivo', 'numero']);
     });
   });
@@ -160,7 +163,7 @@ describe('API (e2e, con base de datos de pruebas)', () => {
           correo: 'x@test.lab',
           nombre: 'X',
           rol: 'ADMIN',
-          passwordHash: 'hash-de-prueba',
+          passwordHash: randomBytes(16).toString('hex'),
         },
       });
       expect(await prisma.usuario.count()).toBe(1);

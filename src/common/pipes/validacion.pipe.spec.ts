@@ -31,6 +31,8 @@ describe('pipe de validación (zod)', () => {
       campo: string;
       mensaje: string;
     }[];
-    expect(detalle.map((d) => d.campo).sort()).toEqual(['motivo', 'numero']);
+    expect(
+      detalle.map((d) => d.campo).sort((a, b) => a.localeCompare(b)),
+    ).toEqual(['motivo', 'numero']);
   });
 });
