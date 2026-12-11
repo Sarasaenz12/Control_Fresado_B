@@ -13,7 +13,7 @@ API del sistema de control de fresado de un laboratorio dental. NestJS 12 + Pris
 
 ```bash
 npm install                 # instala y genera el cliente de Prisma
-cp .env.example .env        # cambia CAMBIAR por una contraseña tuya (en las dos líneas)
+cp .env.example .env        # cambia CAMBIAR por una contraseña tuya y rellena JWT_ACCESS_SECRET / JWT_REFRESH_SECRET (`openssl rand -hex 32`)
 npm run db:up               # PostgreSQL local con Docker
 npm run prisma:deploy       # aplica las migraciones
 npm run prisma:seed         # (opcional) usuarios de demo ficticios

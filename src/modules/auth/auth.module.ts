@@ -1,5 +1,50 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PasswordHasher } from '../../common/security/password-hasher.js';
+import type { Env } from '../../config/env.js';
+import { UsersLookup, UsersModule } from '../users/index.js';
+import { AuthService } from './application/auth.service.js';
+import { TokenService } from './application/token-service.js';
+import { AuthController } from './auth.controller.js';
+import { LoginThrottle } from './domain/login-throttle.js';
+import { JoseTokenService } from './infrastructure/jose-token.service.js';
+
+/** Bloqueo tras 5 fallos seguidos durante 15 minutos. */
+const MAX_FAILURES = 5;
+const LOCK_MS = 15 * 60_000;
 
 /** Módulo Auth. Su API pública es lo que exporta `index.ts`; el resto es interno. */
-@Module({})
+@Module({
+  imports: [UsersModule],
+  controllers: [AuthController],
+  providers: [
+    {
+      provide: TokenService,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new JoseTokenService({
+          accessSecret: config.get('JWT_ACCESS_SECRET'),
+          refreshSecret: config.get('JWT_REFRESH_SECRET'),
+          accessTtlSeconds: config.get('ACCESS_TOKEN_TTL_SECONDS'),
+          refreshTtlSeconds: config.get('REFRESH_TOKEN_TTL_SECONDS'),
+        }),
+    },
+    {
+      provide: LoginThrottle,
+      useFactory: () =>
+        new LoginThrottle({ maxFailures: MAX_FAILURES, lockMs: LOCK_MS }),
+    },
+    {
+      provide: AuthService,
+      inject: [UsersLookup, PasswordHasher, TokenService, LoginThrottle],
+      useFactory: (
+        users: UsersLookup,
+        hasher: PasswordHasher,
+        tokens: TokenService,
+        throttle: LoginThrottle,
+      ) => new AuthService(users, hasher, tokens, throttle),
+    },
+  ],
+  exports: [TokenService],
+})
 export class AuthModule {}

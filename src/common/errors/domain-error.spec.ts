@@ -5,6 +5,7 @@ import {
   Forbidden,
   InvalidData,
   NotFound,
+  TooManyAttempts,
   Unauthenticated,
 } from './domain-error.js';
 
@@ -21,6 +22,11 @@ describe('domain errors', () => {
       code: 'UNAUTHENTICATED',
     });
     expect(new Forbidden()).toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect(new TooManyAttempts(30)).toMatchObject({
+      status: 429,
+      code: 'TOO_MANY_ATTEMPTS',
+      details: { retryAfterSeconds: 30 },
+    });
     expect(new InvalidData([])).toMatchObject({
       status: 400,
       code: 'VALIDATION',
