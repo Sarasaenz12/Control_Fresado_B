@@ -15,6 +15,17 @@ export interface NewOrder {
   procedures: { workType: string; pieces: number }[];
 }
 
+export interface AuthorizationChangeInput {
+  orderId: string;
+  procedureId: string;
+  /** Estado que el servicio leyó: el cambio solo se aplica si el procedimiento sigue así. */
+  from: Authorization;
+  to: Authorization;
+  /** Quien decide (Camila). */
+  changedById: string;
+  at: Date;
+}
+
 export interface OrderFilter {
   area?: OrderArea;
   priority?: OrderPriority;
@@ -44,4 +55,12 @@ export abstract class OrderRepository {
    * Lanza `Conflict` (`ORDER_NUMBER_TAKEN`) si el número ya existe: lo decide la base, no una lectura previa.
    */
   abstract create(order: NewOrder): Promise<OrderRecord>;
+  /**
+   * Cambia la autorización de un procedimiento y deja el rastro (de qué a qué, quién, cuándo) en una transacción.
+   * Solo si sigue en `from`: si otra petición lo cambió antes lanza `Conflict` (`AUTHORIZATION_CHANGED`) y no
+   * queda nada a medias. No toca el estado de pago ni borra nada.
+   */
+  abstract changeAuthorization(
+    input: AuthorizationChangeInput,
+  ): Promise<OrderRecord>;
 }

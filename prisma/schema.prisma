@@ -29,6 +29,7 @@ model User {
   usesReceived  DiscUse[] @relation("UseRecipient")
   usesDelivered DiscUse[] @relation("UseDeliveredBy")
   usesReturned  DiscUse[] @relation("UseReturnedBy")
+  authorizationChanges AuthorizationChange[]
   burnedNumbers BurnedNumber[]
 }
 
@@ -261,8 +262,25 @@ model OrderProcedure {
   pieces        Int
   authorization Authorization @default(AUTHORIZED)
 
-  order Order @relation(fields: [orderId], references: [id])
+  order   Order                @relation(fields: [orderId], references: [id])
+  changes AuthorizationChange[]
 
   @@index([orderId])
   @@index([authorization])
+}
+
+/// Rastro de cada cambio de autorización de un procedimiento: de qué a qué, quién y cuándo (solo Camila).
+/// Nada se borra: revertir es otro cambio. La auditoría general (M8) lo leerá de aquí.
+model AuthorizationChange {
+  id          String        @id @default(uuid())
+  procedureId String
+  fromStatus  Authorization
+  toStatus    Authorization
+  changedById String
+  changedAt   DateTime      @default(now())
+
+  procedure OrderProcedure @relation(fields: [procedureId], references: [id])
+  changedBy User           @relation(fields: [changedById], references: [id])
+
+  @@index([procedureId])
 }

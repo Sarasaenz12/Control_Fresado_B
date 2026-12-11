@@ -5,6 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { OrderRecord } from '../domain/order.js';
 import {
   OrderRepository,
+  type AuthorizationChangeInput,
   type NewOrder,
   type OrderFilter,
 } from '../application/order-repository.js';
@@ -95,5 +96,43 @@ export class PrismaOrderRepository extends OrderRepository {
       }
       throw error;
     }
+  }
+
+  async changeAuthorization({
+    orderId,
+    procedureId,
+    from,
+    to,
+    changedById,
+    at,
+  }: AuthorizationChangeInput) {
+    return this.prisma.$transaction(async (tx) => {
+      // El filtro por estado anterior es el candado: si otra petición lo cambió antes, no cuenta ninguna fila.
+      const { count } = await tx.orderProcedure.updateMany({
+        where: { id: procedureId, orderId, authorization: from },
+        data: { authorization: to },
+      });
+      if (count === 0) {
+        throw new Conflict(
+          'La autorización cambió; intenta de nuevo.',
+          'AUTHORIZATION_CHANGED',
+        );
+      }
+      await tx.authorizationChange.create({
+        data: {
+          procedureId,
+          fromStatus: from,
+          toStatus: to,
+          changedById,
+          changedAt: at,
+        },
+      });
+      return toRecord(
+        await tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          include: withProcedures,
+        }),
+      );
+    });
   }
 }
