@@ -19,6 +19,9 @@ export default defineConfig({
         'src/**/index.ts',
         'src/**/*.module.ts',
         'src/prisma/**',
+        'src/app.setup.ts', // se prueba en e2e
+        'src/openapi.ts',
+        'src/scripts/**',
       ],
       // Umbral mínimo; sube a medida que entra la lógica de negocio (domain/ debería rondar 90 %+).
       thresholds: { lines: 80, functions: 80, branches: 70, statements: 80 },

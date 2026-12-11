@@ -16,8 +16,14 @@ npm install                 # instala y genera el cliente de Prisma
 cp .env.example .env        # cambia CAMBIAR por una contraseña tuya (en las dos líneas)
 npm run db:up               # PostgreSQL local con Docker
 npm run prisma:deploy       # aplica las migraciones
+npm run prisma:seed         # (opcional) usuarios de demo ficticios
 npm run start:dev           # http://localhost:3000/api/health
 ```
+
+- Documentación interactiva de la API: http://localhost:3000/api/docs (no se monta en producción).
+- La base de pruebas `vantia_test` se crea sola con un volumen nuevo. Si tu volumen ya existía:
+  `docker compose exec db psql -U vantia -d vantia -c "CREATE DATABASE vantia_test"` y luego aplica las migraciones con
+  `DATABASE_URL=<url de vantia_test> npx prisma migrate deploy`.
 
 > `.npmrc` activa `legacy-peer-deps` por un fallo de npm 10 al resolver las dependencias de Vitest. Se puede quitar cuando se use npm 11.
 
@@ -28,6 +34,10 @@ npm run start:dev           # http://localhost:3000/api/health
 | `npm run start:dev` | Servidor con recarga |
 | `npm run build` / `start:prod` | Compilar / ejecutar compilado |
 | `npm test` | Pruebas unitarias (Vitest) |
+| `npm run test:e2e` | Pruebas e2e contra PostgreSQL (`TEST_DATABASE_URL`) |
+| `npm run verificar` | Lo mismo que el CI: lint, formato, tipos, arquitectura, build y cobertura |
+| `npm run openapi` | Regenera `docs/openapi.json` (contrato para el frontend) |
+| `npm run prisma:seed` | Usuarios de demo ficticios (contraseña por `SEED_PASSWORD` o generada) |
 | `npm run lint` | Lint (oxlint) |
 | `npm run prisma:migrate` | Crear/aplicar migración en desarrollo |
 | `npm run prisma:studio` | Explorar la base |
@@ -40,6 +50,8 @@ npm run start:dev           # http://localhost:3000/api/health
 
 ## Documentación
 
+- `CONTRIBUTING.md` — flujo de ramas, commits y PR, y las reglas que no se negocian
+- `docs/openapi.json` — contrato de la API generado
 - `docs/calidad.md` — qué revisa el CI y cómo activar SonarQube Cloud
 - `docs/arquitectura.md` — carpetas, módulos y reglas de dependencias
 - `docs/dominio.md` — reglas del dominio resumidas

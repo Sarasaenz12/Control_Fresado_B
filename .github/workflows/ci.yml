@@ -70,6 +70,12 @@ jobs:
       - run: npm run build
       - name: Pruebas con cobertura mínima
         run: npm run test:cov
+      - name: Pruebas e2e contra PostgreSQL
+        run: npm run test:e2e
+      - name: El contrato OpenAPI está al día
+        run: |
+          npm run openapi
+          git diff --exit-code docs/openapi.json || { echo "::error::docs/openapi.json está desactualizado. Corre «npm run openapi» y súbelo."; exit 1; }
       - name: Puerta de calidad de SonarQube Cloud
         if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
