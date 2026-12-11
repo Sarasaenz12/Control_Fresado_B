@@ -40,6 +40,7 @@ npm run start:dev           # http://localhost:3000/api/health
 
 ## Documentación
 
+- `docs/calidad.md` — qué revisa el CI y cómo activar SonarQube Cloud
 - `docs/arquitectura.md` — carpetas, módulos y reglas de dependencias
 - `docs/dominio.md` — reglas del dominio resumidas
 - Issues del repositorio — un hito por módulo

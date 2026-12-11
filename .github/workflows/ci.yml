@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -14,9 +13,11 @@ permissions:
   contents: read
 
 jobs:
+  # Check requerido para poder mergear: lint, formato, tipos, arquitectura, build, pruebas,
+  # cobertura mínima y puerta de calidad de SonarQube Cloud.
   verificar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -33,8 +34,11 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://vantia:vantia_ci@localhost:5432/vantia_test?schema=public
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # SonarQube necesita el historial para detectar código nuevo
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -44,6 +48,53 @@ jobs:
         run: npx prisma validate
       - name: Aplicar migraciones a la base de pruebas
         run: npx prisma migrate deploy
+      - name: Verificar que el esquema no tiene cambios sin migración
+        env:
+          PGPASSWORD: vantia_ci
+          SHADOW_URL: postgresql://vantia:vantia_ci@localhost:5432/vantia_shadow?schema=public
+        run: |
+          psql -h localhost -U vantia -d vantia_test -c 'CREATE DATABASE vantia_shadow'
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "$SHADOW_URL" \
+            --exit-code
       - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - name: Reglas de arquitectura (límites entre módulos)
+        run: npm run arquitectura
       - run: npm run build
-      - run: npm test
+      - name: Pruebas con cobertura mínima
+        run: npm run test:cov
+      - name: Puerta de calidad de SonarQube Cloud
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Aviso — SonarQube sin configurar
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning::Falta el secreto SONAR_TOKEN; la puerta de calidad de SonarQube NO se ejecutó. Ver docs/calidad.md"
+
+  # Seguridad: dependencias vulnerables y secretos o datos subidos por error.
+  seguridad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lista los commits del PR
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Auditoría de dependencias de producción (alta o crítica)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Escaneo de secretos
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
