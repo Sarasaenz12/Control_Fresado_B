@@ -26,3 +26,22 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+/// Listas administrables (material, marca, tipo de disco, color) que usan las referencias.
+enum CatalogKind {
+  MATERIAL
+  BRAND
+  DISC_TYPE
+  COLOR
+}
+
+model CatalogItem {
+  id     String      @id @default(uuid())
+  kind   CatalogKind
+  name   String
+  /// Nombre sin mayúsculas, tildes ni espacios sobrantes: garantiza unicidad por tipo.
+  key    String
+  active Boolean     @default(true)
+
+  @@unique([kind, key])
+}
