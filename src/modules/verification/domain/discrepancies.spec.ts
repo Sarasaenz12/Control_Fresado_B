@@ -1,0 +1,137 @@
+import { assessOrder } from './discrepancies.js';
+import type { Authorization } from './verification.js';
+
+const proc = (
+  id: string,
+  pieces: number,
+  authorization: Authorization = 'AUTHORIZED',
+) => ({
+  id,
+  workType: id,
+  pieces,
+  authorization,
+});
+const done = (procedureId: string, pieces: number) => ({ procedureId, pieces });
+
+describe('assessOrder — line status', () => {
+  it('a line with no verification is pending, never a discrepancy', () => {
+    const r = assessOrder([proc('crown', 3)], []);
+    expect(r.lines[0]).toMatchObject({
+      status: 'PENDING',
+      valid: 0,
+      discrepancy: null,
+    });
+  });
+
+  it('matches when the valid pieces equal the requested ones, adding several discs', () => {
+    const r = assessOrder(
+      [proc('crown', 3)],
+      [done('crown', 1), done('crown', 2)],
+    );
+    expect(r.lines[0]).toMatchObject({
+      status: 'VERIFIED',
+      valid: 3,
+      difference: 0,
+      discrepancy: null,
+    });
+  });
+
+  it('fewer pieces than requested is a shortage, more is an excess', () => {
+    expect(assessOrder([proc('a', 3)], [done('a', 2)]).lines[0]).toMatchObject({
+      status: 'DISCREPANCY',
+      discrepancy: 'SHORTAGE',
+      difference: -1,
+    });
+    expect(assessOrder([proc('a', 3)], [done('a', 4)]).lines[0]).toMatchObject({
+      status: 'DISCREPANCY',
+      discrepancy: 'EXCESS',
+      difference: 1,
+    });
+  });
+
+  it('pending quote and rejected procedures never generate a discrepancy, even if they have verifications', () => {
+    const r = assessOrder(
+      [proc('q', 2, 'PENDING_QUOTE'), proc('x', 2, 'REJECTED')],
+      [done('q', 1), done('x', 5)],
+    );
+    expect(r.lines.map((l) => [l.status, l.discrepancy])).toEqual([
+      ['PENDING_QUOTE', null],
+      ['REJECTED', null],
+    ]);
+  });
+
+  it('ignores verifications of procedures that are not in the order', () => {
+    expect(assessOrder([proc('a', 1)], [done('other', 9)]).lines[0].valid).toBe(
+      0,
+    );
+  });
+});
+
+describe('assessOrder — order status (RF-013)', () => {
+  it('pending when nothing is verified', () => {
+    expect(assessOrder([proc('a', 1), proc('b', 1)], []).status).toBe(
+      'PENDING',
+    );
+  });
+  it('partial when some lines are verified and the rest are pending', () => {
+    expect(
+      assessOrder([proc('a', 1), proc('b', 1)], [done('a', 1)]).status,
+    ).toBe('PARTIAL');
+  });
+  it('complete when every authorized line is verified', () => {
+    expect(
+      assessOrder([proc('a', 1), proc('b', 2)], [done('a', 1), done('b', 2)])
+        .status,
+    ).toBe('COMPLETE');
+  });
+  it('a rejected procedure does not hold the order back: it can close without it', () => {
+    expect(
+      assessOrder([proc('a', 1), proc('x', 4, 'REJECTED')], [done('a', 1)])
+        .status,
+    ).toBe('COMPLETE');
+  });
+  it('a pending quote keeps the order from being complete, but the others advance', () => {
+    expect(
+      assessOrder([proc('a', 1), proc('q', 1, 'PENDING_QUOTE')], [done('a', 1)])
+        .status,
+    ).toBe('PARTIAL');
+  });
+  it('any discrepancy makes the order «with discrepancies»', () => {
+    expect(
+      assessOrder([proc('a', 2), proc('b', 1)], [done('a', 1), done('b', 1)])
+        .status,
+    ).toBe('DISCREPANCIES');
+  });
+  it('not required when everything is rejected', () => {
+    expect(assessOrder([proc('x', 1, 'REJECTED')], []).status).toBe(
+      'NOT_REQUIRED',
+    );
+  });
+});
+
+describe('assessOrder — progress', () => {
+  it('rejected pieces do not count toward the requested total or the percentage', () => {
+    const r = assessOrder(
+      [
+        proc('a', 2),
+        proc('b', 1),
+        proc('x', 5, 'REJECTED'),
+        proc('q', 3, 'PENDING_QUOTE'),
+      ],
+      [done('a', 2)],
+    );
+    expect(r.progress).toEqual({
+      requested: 6,
+      valid: 2,
+      verifiedLines: 1,
+      totalLines: 2,
+      pendingQuoteLines: 1,
+      percent: 50,
+    });
+  });
+  it('100 % when there is nothing to mill', () => {
+    expect(assessOrder([proc('x', 1, 'REJECTED')], []).progress.percent).toBe(
+      100,
+    );
+  });
+});

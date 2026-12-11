@@ -2,6 +2,7 @@ import {
   BusinessRuleViolation,
   NotFound,
 } from '../../../common/errors/domain-error.js';
+import { assessOrder, type OrderAssessment } from '../domain/discrepancies.js';
 import {
   areaWarning,
   discAreaOf,
@@ -95,9 +96,23 @@ export class VerificationService {
   }
 
   async list(orderId: string): Promise<VerificationView[]> {
-    if (!(await this.orders.exists(orderId))) {
-      throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
-    }
+    await this.requireOrder(orderId);
     return (await this.verifications.listByOrder(orderId)).map(toView);
+  }
+
+  /**
+   * Qué falta y qué sobra en la orden, por procedimiento, y su estado derivado. Se calcula en el momento sobre las
+   * verificaciones actuales: no hay discrepancias guardadas que se desfasen.
+   */
+  async status(orderId: string): Promise<OrderAssessment> {
+    const order = await this.requireOrder(orderId);
+    const verified = await this.verifications.listByOrder(orderId);
+    return assessOrder(order.procedures, verified);
+  }
+
+  private async requireOrder(orderId: string) {
+    const order = await this.orders.get(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    return order;
   }
 }

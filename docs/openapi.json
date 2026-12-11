@@ -1904,6 +1904,32 @@
         ]
       }
     },
+    "/api/orders/{orderId}/verification-status": {
+      "get": {
+        "operationId": "VerificationController_status",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Pedido vs fresado por procedimiento (faltan/sobran), avance y estado derivado de la orden",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
     "/api/orders/{orderId}/verifications": {
       "get": {
         "operationId": "VerificationController_list",

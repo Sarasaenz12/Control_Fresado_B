@@ -9,8 +9,20 @@ export class OrdersDirectory extends OrderDirectory {
     super();
   }
 
-  async exists(orderId: string) {
-    return (await this.orders.findById(orderId)) !== null;
+  async get(orderId: string) {
+    const order = await this.orders.findById(orderId);
+    return order
+      ? {
+          id: order.id,
+          area: order.area,
+          procedures: order.procedures.map((p) => ({
+            id: p.id,
+            workType: p.workType,
+            pieces: p.pieces,
+            authorization: p.authorization,
+          })),
+        }
+      : null;
   }
 
   async find(orderId: string, procedureId: string) {

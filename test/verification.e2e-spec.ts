@@ -278,6 +278,62 @@ describe('Milling verification (e2e)', () => {
       .expect(404);
   });
 
+  it('shows what is missing or extra per procedure and derives the order status', async () => {
+    const status = async () =>
+      (
+        await e2e
+          .asAdmin(api().get(`/api/orders/${order.id}/verification-status`))
+          .expect(200)
+      ).body;
+    const body = await status();
+    // Corona pidió 3: se confirmaron 3 (disco de laboratorio) + 1 (disco de clínica) = 4 → sobra 1
+    const crown = body.lines.find(
+      (l: { workType: string }) => l.workType === 'Corona',
+    );
+    expect(crown).toMatchObject({
+      requested: 3,
+      valid: 4,
+      difference: 1,
+      status: 'DISCREPANCY',
+      discrepancy: 'EXCESS',
+    });
+    // Apoyo (pendiente de cotización) y Carilla (rechazada) nunca generan discrepancia
+    expect(
+      body.lines.filter(
+        (l: { discrepancy: unknown }) => l.discrepancy !== null,
+      ),
+    ).toHaveLength(1);
+    expect(body.status).toBe('DISCREPANCIES');
+    expect(body.progress).toMatchObject({
+      pendingQuoteLines: 1,
+      totalLines: 1,
+    });
+
+    // el pedido exacto de la orden de clínica (3 piezas, 3 confirmadas) la deja completa
+    const clinic = (
+      await e2e
+        .asAdmin(api().get(`/api/orders/${clinicOrderId}/verification-status`))
+        .expect(200)
+    ).body;
+    expect(clinic).toMatchObject({
+      status: 'COMPLETE',
+      progress: { percent: 100, requested: 3, valid: 3 },
+    });
+  });
+
+  it('404 for the status of an unknown order', async () => {
+    await e2e
+      .asAdmin(
+        api().get(
+          '/api/orders/123e4567-e89b-12d3-a456-426614174000/verification-status',
+        ),
+      )
+      .expect(404);
+    await e2e
+      .asTech(api().get(`/api/orders/${order.id}/verification-status`))
+      .expect(403);
+  });
+
   it('concurrency: two simultaneous confirmations of the same procedure and disc — exactly one counts', async () => {
     const proc = procedureId('Corona');
     // un disco más: se entrega y se prueba con él

@@ -21,3 +21,20 @@ Un disco entregado para un área se puede usar en un trabajo de la otra (P9b). A
 
 - **Los reportes cuentan por `orderArea`** (el área del cliente de la orden), nunca por la del disco.
 - **Supuesto por confirmar con Sara:** hoy el disco no guarda «para qué área se pidió». El área del disco se **deduce de la serie**: `J` = clínica; `NUMERIC` y `PM` = laboratorio; un disco sin número no tiene área conocida y no genera advertencia. Si se decide guardar el área en la entrega, solo cambia `discAreaOf`.
+
+## Discrepancias y estado de la orden (RF-011, RF-013)
+
+`GET /api/orders/:orderId/verification-status` compara lo pedido con lo fresado **por procedimiento** y deriva el estado de la orden. Es un **cálculo en el momento** sobre las verificaciones actuales (lógica pura en `domain/discrepancies.ts`): no hay discrepancias guardadas que se desfasen; si se agrega la pieza que faltaba, la discrepancia desaparece sola.
+
+Por procedimiento (`lines`): `requested`, `valid` (suma de los discos), `difference` (`valid − requested`) y `status`:
+
+| `status` | Cuándo |
+|---|---|
+| `PENDING` | autorizado y sin ninguna verificación (no es discrepancia) |
+| `VERIFIED` | las piezas válidas igualan las pedidas |
+| `DISCREPANCY` | no igualan: `discrepancy` = `SHORTAGE` (faltan) o `EXCESS` (sobran) |
+| `PENDING_QUOTE` / `REJECTED` | nunca generan discrepancia, aunque tengan verificaciones |
+
+Estado de la orden (`status`): `NOT_REQUIRED` (todo rechazado) · `DISCREPANCIES` (algún procedimiento con discrepancia) · `COMPLETE` (todos los autorizados verificados y sin pendientes de cotización) · `PARTIAL` (alguno verificado, o todo verificado pero queda un pendiente de cotización: los demás avanzan) · `PENDING`.
+
+`progress`: piezas pedidas (**sin contar los rechazados**, que no cuentan para el avance: la orden puede cerrarse sin ellos), piezas válidas, procedimientos verificados / autorizados y porcentaje. Los reprocesos (#34) no suman aquí.

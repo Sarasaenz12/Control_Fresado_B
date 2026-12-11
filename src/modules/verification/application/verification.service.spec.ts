@@ -15,15 +15,37 @@ const setup = () => {
       id: 'lab-order',
       area: 'LAB',
       procedures: [
-        { id: 'crown', authorization: 'AUTHORIZED' },
-        { id: 'quote', authorization: 'PENDING_QUOTE' },
-        { id: 'rejected', authorization: 'REJECTED' },
+        {
+          id: 'crown',
+          workType: 'Corona',
+          pieces: 3,
+          authorization: 'AUTHORIZED',
+        },
+        {
+          id: 'quote',
+          workType: 'Apoyo',
+          pieces: 1,
+          authorization: 'PENDING_QUOTE',
+        },
+        {
+          id: 'rejected',
+          workType: 'Carilla',
+          pieces: 1,
+          authorization: 'REJECTED',
+        },
       ],
     },
     {
       id: 'clinic-order',
       area: 'CLINIC',
-      procedures: [{ id: 'bridge', authorization: 'AUTHORIZED' }],
+      procedures: [
+        {
+          id: 'bridge',
+          workType: 'Puente',
+          pieces: 3,
+          authorization: 'AUTHORIZED',
+        },
+      ],
     },
   ]);
   const discs = new InMemoryDiscDirectory([
@@ -174,6 +196,45 @@ describe('VerificationService.verify', () => {
 describe('VerificationService.list', () => {
   it('404 for an unknown order', async () => {
     await expect(setup().service.list('nope')).rejects.toMatchObject({
+      code: 'ORDER_NOT_FOUND',
+    });
+  });
+});
+
+describe('VerificationService.status', () => {
+  it('starts pending, shows a shortage after a partial milling and goes on when the missing piece is added', async () => {
+    const { service } = setup();
+    expect((await service.status('lab-order')).status).toBe('PENDING');
+
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'zr-228', pieces: 2 },
+      'c',
+    );
+    const partial = await service.status('lab-order');
+    expect(partial.status).toBe('DISCREPANCIES');
+    expect(partial.lines.find((l) => l.procedureId === 'crown')).toMatchObject({
+      requested: 3,
+      valid: 2,
+      discrepancy: 'SHORTAGE',
+    });
+
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'j-01', pieces: 1 },
+      'c',
+    ); // la pieza que faltaba
+    const full = await service.status('lab-order');
+    expect(full.status).toBe('PARTIAL'); // queda el pendiente de cotización: las demás avanzan
+    expect(
+      full.lines.find((l) => l.procedureId === 'crown')?.discrepancy,
+    ).toBeNull();
+  });
+
+  it('404 for an unknown order', async () => {
+    await expect(setup().service.status('nope')).rejects.toMatchObject({
       code: 'ORDER_NOT_FOUND',
     });
   });
