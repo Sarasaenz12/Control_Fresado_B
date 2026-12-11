@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
-export function crearDocumentoOpenApi(app: INestApplication) {
+export function createOpenApiDocument(app: INestApplication) {
   const config = new DocumentBuilder()
     .setTitle('Vantia — API de control de fresado')
     .setDescription(
@@ -14,8 +14,8 @@ export function crearDocumentoOpenApi(app: INestApplication) {
 }
 
 /** Documentación interactiva en /api/docs (solo fuera de producción). */
-export function montarDocumentacion(app: INestApplication) {
-  SwaggerModule.setup('api/docs', app, crearDocumentoOpenApi(app), {
+export function mountDocs(app: INestApplication) {
+  SwaggerModule.setup('api/docs', app, createOpenApiDocument(app), {
     jsonDocumentUrl: 'api/docs-json',
   });
 }

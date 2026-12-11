@@ -15,10 +15,10 @@ export type Env = z.infer<typeof schema>;
 export function validateEnv(config: Record<string, unknown>): Env {
   const parsed = schema.safeParse(config);
   if (!parsed.success) {
-    const detalle = parsed.error.issues
+    const details = parsed.error.issues
       .map((i) => `${i.path.join('.')}: ${i.message}`)
       .join('; ');
-    throw new Error(`Configuración inválida: ${detalle}`);
+    throw new Error(`Configuración inválida: ${details}`);
   }
   return parsed.data;
 }

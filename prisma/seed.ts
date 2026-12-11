@@ -7,41 +7,44 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-const usuariosDemo = [
+const demoUsers = [
   {
-    correo: 'camila@vantia.lab',
-    nombre: 'Camila (demo)',
-    rol: 'ADMIN' as const,
+    email: 'camila@vantia.lab',
+    name: 'Camila (demo)',
+    role: 'ADMIN' as const,
   },
   {
-    correo: 'edgar@vantia.lab',
-    nombre: 'Edgar (demo)',
-    rol: 'TECNICO' as const,
+    email: 'edgar@vantia.lab',
+    name: 'Edgar (demo)',
+    role: 'TECHNICIAN' as const,
   },
 ];
 
 async function main() {
-  const generada = process.env.SEED_PASSWORD
+  const generated = process.env.SEED_PASSWORD
     ? null
     : randomBytes(9).toString('base64url');
-  const hash = await bcrypt.hash(process.env.SEED_PASSWORD ?? generada!, 12);
+  const passwordHash = await bcrypt.hash(
+    process.env.SEED_PASSWORD ?? generated!,
+    12,
+  );
 
-  let creados = 0;
-  for (const u of usuariosDemo) {
-    const existe = await prisma.usuario.findUnique({
-      where: { correo: u.correo },
+  let created = 0;
+  for (const u of demoUsers) {
+    const exists = await prisma.user.findUnique({
+      where: { email: u.email },
     });
-    if (existe) continue; // idempotente: no pisa usuarios ni contraseñas existentes
-    await prisma.usuario.create({ data: { ...u, passwordHash: hash } });
-    creados++;
+    if (exists) continue; // idempotente: no pisa usuarios ni contraseñas existentes
+    await prisma.user.create({ data: { ...u, passwordHash } });
+    created++;
   }
 
   console.log(
-    `Seed listo: ${creados} usuario(s) de demo creado(s), ${usuariosDemo.length - creados} ya existían.`,
+    `Seed listo: ${created} usuario(s) de demo creado(s), ${demoUsers.length - created} ya existían.`,
   );
-  if (creados > 0 && generada)
+  if (created > 0 && generated)
     console.log(
-      `Contraseña generada para los usuarios de demo (no se vuelve a mostrar): ${generada}`,
+      `Contraseña generada para los usuarios de demo (no se vuelve a mostrar): ${generated}`,
     );
 }
 

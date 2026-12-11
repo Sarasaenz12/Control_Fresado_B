@@ -3,13 +3,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
-import { configurarApp } from '../app.setup.js';
-import { crearDocumentoOpenApi } from '../openapi.js';
+import { configureApp } from '../app.setup.js';
+import { createOpenApiDocument } from '../openapi.js';
 
 const app = await NestFactory.create(AppModule, { logger: false });
-configurarApp(app);
-const documento = crearDocumentoOpenApi(app);
+configureApp(app);
+const document = createOpenApiDocument(app);
 mkdirSync('docs', { recursive: true });
-writeFileSync('docs/openapi.json', JSON.stringify(documento, null, 2) + '\n');
+writeFileSync('docs/openapi.json', JSON.stringify(document, null, 2) + '\n');
 await app.close();
 console.log('docs/openapi.json actualizado');

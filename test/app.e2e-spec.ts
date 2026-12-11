@@ -11,120 +11,116 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
-import { configurarApp } from '../src/app.setup.js';
+import { configureApp } from '../src/app.setup.js';
 import {
-  Conflicto,
-  NoEncontrado,
-  ReglaDeNegocio,
-} from '../src/common/errors/error-de-dominio.js';
+  Conflict,
+  NotFound,
+  BusinessRuleViolation,
+} from '../src/common/errors/domain-error.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { limpiarBase } from './helpers/base-de-datos.js';
+import { cleanDatabase } from './helpers/database.js';
 
-const esquemaEntrada = z.object({
-  numero: z.coerce.number().int().positive(),
-  motivo: z.string().min(3),
+const inputSchema = z.object({
+  number: z.coerce.number().int().positive(),
+  reason: z.string().min(3),
 });
 
 /** Controlador solo de pruebas: ejercita el filtro de errores y la validación sin depender de módulos de negocio. */
-@Controller('prueba')
-class ControladorPrueba {
-  @Get('conflicto')
-  conflicto() {
-    throw new Conflicto('Número repetido', 'NUMERO_DUPLICADO', {
-      numero: '#228',
+@Controller('test')
+class TestController {
+  @Get('conflict')
+  conflict() {
+    throw new Conflict('Número repetido', 'DUPLICATE_NUMBER', {
+      number: '#228',
     });
   }
-  @Get('no-encontrado')
-  noEncontrado() {
-    throw new NoEncontrado('No existe');
+  @Get('not-found')
+  notFound() {
+    throw new NotFound('No existe');
   }
-  @Get('regla')
-  regla() {
-    throw new ReglaDeNegocio('No permitido');
+  @Get('rule')
+  rule() {
+    throw new BusinessRuleViolation('No permitido');
   }
-  @Get('explota')
-  explota() {
+  @Get('explode')
+  explode() {
     throw new Error('detalle interno secreto');
   }
-  @Post('validar')
-  validar(
-    @Body({ schema: esquemaEntrada }) cuerpo: z.infer<typeof esquemaEntrada>,
-  ) {
-    return cuerpo;
+  @Post('validate')
+  validate(@Body({ schema: inputSchema }) body: z.infer<typeof inputSchema>) {
+    return body;
   }
 }
 
-describe('API (e2e, con base de datos de pruebas)', () => {
+describe('API (e2e, with the test database)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
 
   beforeAll(async () => {
     Logger.overrideLogger(false);
-    const modulo = await Test.createTestingModule({
+    const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-      controllers: [ControladorPrueba],
+      controllers: [TestController],
     }).compile();
-    app = modulo.createNestApplication();
-    configurarApp(app);
+    app = moduleRef.createNestApplication();
+    configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
-    await limpiarBase(prisma);
+    await cleanDatabase(prisma);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  describe('salud', () => {
-    it('GET /api/health responde ok', async () => {
+  describe('health', () => {
+    it('GET /api/health answers ok', async () => {
       await request(app.getHttpServer())
         .get('/api/health')
         .expect(200, { status: 'ok' });
     });
 
-    it('GET /api/health/ready confirma la base de datos', async () => {
+    it('GET /api/health/ready confirms the database', async () => {
       await request(app.getHttpServer())
         .get('/api/health/ready')
         .expect(200, { status: 'ok', database: 'up' });
     });
   });
 
-  describe('formato único de error', () => {
-    it('ruta inexistente → 404 con el formato de la API', async () => {
+  describe('unified error format', () => {
+    it('unknown route → 404 in the API format', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/no-existe')
+        .get('/api/does-not-exist')
         .expect(404);
       expect(res.body).toMatchObject({
-        estado: 404,
-        codigo: 'NO_ENCONTRADO',
-        ruta: '/api/no-existe',
+        status: 404,
+        code: 'NOT_FOUND',
+        path: '/api/does-not-exist',
       });
-      expect(res.body.idPeticion).toBe(res.headers['x-request-id']);
+      expect(res.body.requestId).toBe(res.headers['x-request-id']);
     });
 
-    it('un error de dominio se traduce a su estado, código y detalle', async () => {
+    it('a domain error maps to its status, code and details', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/prueba/conflicto')
+        .get('/api/test/conflict')
         .expect(409);
       expect(res.body).toMatchObject({
-        codigo: 'NUMERO_DUPLICADO',
-        detalle: { numero: '#228' },
+        code: 'DUPLICATE_NUMBER',
+        details: { number: '#228' },
       });
-      await request(app.getHttpServer())
-        .get('/api/prueba/no-encontrado')
-        .expect(404);
-      await request(app.getHttpServer()).get('/api/prueba/regla').expect(422);
+      await request(app.getHttpServer()).get('/api/test/not-found').expect(404);
+      await request(app.getHttpServer()).get('/api/test/rule').expect(422);
     });
 
-    it('un error inesperado devuelve 500 sin filtrar detalles internos', async () => {
+    it('an unexpected error returns 500 without leaking internals', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/prueba/explota')
+        .get('/api/test/explode')
         .expect(500);
-      expect(res.body.codigo).toBe('ERROR_INTERNO');
+      expect(res.body.code).toBe('INTERNAL_ERROR');
       expect(JSON.stringify(res.body)).not.toContain('secreto');
     });
 
-    it('respeta un x-request-id válido y lo devuelve', async () => {
+    it('keeps a valid x-request-id and returns it', async () => {
       const id = '123e4567-e89b-12d3-a456-426614174000';
       const res = await request(app.getHttpServer())
         .get('/api/health')
@@ -134,41 +130,41 @@ describe('API (e2e, con base de datos de pruebas)', () => {
     });
   });
 
-  describe('validación con zod', () => {
-    it('acepta y transforma datos válidos', async () => {
+  describe('zod validation', () => {
+    it('accepts and transforms valid data', async () => {
       await request(app.getHttpServer())
-        .post('/api/prueba/validar')
-        .send({ numero: '228', motivo: 'error de digitación' })
-        .expect(201, { numero: 228, motivo: 'error de digitación' });
+        .post('/api/test/validate')
+        .send({ number: '228', reason: 'error de digitación' })
+        .expect(201, { number: 228, reason: 'error de digitación' });
     });
 
-    it('rechaza datos inválidos con 400 y detalle por campo', async () => {
+    it('rejects invalid data with 400 and one detail per field', async () => {
       const res = await request(app.getHttpServer())
-        .post('/api/prueba/validar')
-        .send({ numero: -1, motivo: 'x' })
+        .post('/api/test/validate')
+        .send({ number: -1, reason: 'x' })
         .expect(400);
-      expect(res.body).toMatchObject({ estado: 400, codigo: 'VALIDACION' });
+      expect(res.body).toMatchObject({ status: 400, code: 'VALIDATION' });
       expect(
-        (res.body.detalle as { campo: string }[])
-          .map((d) => d.campo)
+        (res.body.details as { field: string }[])
+          .map((d) => d.field)
           .sort((a, b) => a.localeCompare(b)),
-      ).toEqual(['motivo', 'numero']);
+      ).toEqual(['number', 'reason']);
     });
   });
 
-  describe('base de datos de pruebas', () => {
-    it('limpiarBase deja las tablas vacías entre pruebas', async () => {
-      await prisma.usuario.create({
+  describe('test database', () => {
+    it('cleanDatabase leaves the tables empty between tests', async () => {
+      await prisma.user.create({
         data: {
-          correo: 'x@test.lab',
-          nombre: 'X',
-          rol: 'ADMIN',
+          email: 'x@test.lab',
+          name: 'X',
+          role: 'ADMIN',
           passwordHash: randomBytes(16).toString('hex'),
         },
       });
-      expect(await prisma.usuario.count()).toBe(1);
-      await limpiarBase(prisma);
-      expect(await prisma.usuario.count()).toBe(0);
+      expect(await prisma.user.count()).toBe(1);
+      await cleanDatabase(prisma);
+      expect(await prisma.user.count()).toBe(0);
     });
   });
 });

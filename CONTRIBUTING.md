@@ -3,11 +3,12 @@
 ## Flujo
 
 1. Toma un issue (los hitos M0…M10 ordenan el trabajo). Las piezas con la etiqueta `pendiente-camila` dependen de una confirmación: no se inventa.
-2. Crea una rama desde `main`: `feat/<tema>`, `fix/<tema>`, `chore/<tema>`, `docs/<tema>` o `refactor/<tema>`.
-3. Haz commits pequeños con mensajes en español o inglés, pero consistentes, en el formato `tipo: qué` (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`). Ej.: `feat(discos): sugerir el siguiente número consecutivo`.
+2. Crea una rama desde `dev`: `feat/<tema>`, `fix/<tema>`, `chore/<tema>`, `docs/<tema>` o `refactor/<tema>`.
+3. Haz commits pequeños con mensajes en inglés, en el formato `tipo: qué` (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`). Ej.: `feat(discs): sugerir el siguiente número consecutivo`.
 4. Antes de subir: `npm run verificar`.
-5. Abre el PR contra `main`; la plantilla trae la lista de verificación. Cierra el issue con `Closes #N` en la descripción.
+5. Abre el PR contra `dev` (nunca contra `main`); la plantilla trae la lista de verificación. Cierra el issue con `Closes #N` en la descripción.
 6. El PR se mergea cuando `verificar` y `seguridad` están en verde. Se usa **merge commit** (no squash) para conservar el historial.
+7. **Release:** `dev` pasa a `main` con un PR de release cuando un hito está completo y probado. `main` siempre es lo publicado.
 
 ## Reglas que no se negocian
 
