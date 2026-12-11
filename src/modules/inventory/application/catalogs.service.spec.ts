@@ -1,4 +1,8 @@
-import { Conflict, NotFound } from '../../../common/errors/domain-error.js';
+import {
+  BusinessRuleViolation,
+  Conflict,
+  NotFound,
+} from '../../../common/errors/domain-error.js';
 import type { CatalogItem, CatalogKind } from '../domain/catalog.js';
 import { CatalogRepository, type CatalogFilter } from './catalog-repository.js';
 import { CatalogsService } from './catalogs.service.js';
@@ -138,5 +142,31 @@ describe('CatalogsService.update', () => {
     await expect(
       service.update('BRAND', a.id, { active: false }),
     ).rejects.toBeInstanceOf(NotFound);
+  });
+});
+
+describe('CatalogsService.findOrCreate', () => {
+  it('creates the item when it is new', async () => {
+    const created = await setup().findOrCreate('SUPPLIER', ' Dental Mayor ');
+    expect(created).toMatchObject({ name: 'Dental Mayor', active: true });
+  });
+
+  it('returns the existing item instead of duplicating it, ignoring case and spacing', async () => {
+    const service = setup();
+    const first = await service.create('SUPPLIER', 'Dental Mayor');
+    const again = await service.findOrCreate('SUPPLIER', '  DENTAL   mayor');
+    expect(again.id).toBe(first.id);
+    expect(await service.list('SUPPLIER', {})).toHaveLength(1);
+  });
+
+  it('refuses to reuse an inactive item silently: the caller must reactivate it first', async () => {
+    const service = setup();
+    const first = await service.create('SUPPLIER', 'Dental Mayor');
+    await service.update('SUPPLIER', first.id, { active: false });
+    const error = await service
+      .findOrCreate('SUPPLIER', 'dental mayor')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BusinessRuleViolation);
+    expect(error).toMatchObject({ code: 'CATALOG_ITEM_INACTIVE' });
   });
 });

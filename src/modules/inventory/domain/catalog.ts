@@ -1,9 +1,13 @@
-/** Listas administrables que alimentan las referencias de disco. Diámetro y altura no son catálogo: son números. */
+/**
+ * Listas administrables: alimentan las referencias de disco (material, marca, tipo, color)
+ * y los ingresos (proveedor). Diámetro y altura no son catálogo: son números.
+ */
 export const CATALOG_KINDS = [
   'MATERIAL',
   'BRAND',
   'DISC_TYPE',
   'COLOR',
+  'SUPPLIER',
 ] as const;
 export type CatalogKind = (typeof CATALOG_KINDS)[number];
 
