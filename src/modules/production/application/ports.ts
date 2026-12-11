@@ -1,0 +1,54 @@
+import type {
+  Authorization,
+  Priority,
+  ProductionState,
+} from '../domain/production.js';
+
+export interface OrderSnapshot {
+  id: string;
+  number: string;
+  client: string;
+  area: 'LAB' | 'CLINIC';
+  priority: Priority;
+  receivedAt: Date;
+  procedures: {
+    id: string;
+    workType: string;
+    pieces: number;
+    authorization: Authorization;
+  }[];
+}
+
+/** Lo que producción necesita saber de las órdenes (se alimenta de la API pública del módulo orders). */
+export abstract class OrderDirectory {
+  abstract listAll(): Promise<OrderSnapshot[]>;
+  abstract get(orderId: string): Promise<OrderSnapshot | null>;
+}
+
+export interface StateRow {
+  procedureId: string;
+  state: ProductionState;
+  updatedAt: Date;
+}
+
+export interface MoveInput {
+  orderId: string;
+  procedureId: string;
+  /** Estado que el servicio leyó: el cambio solo se aplica si el procedimiento sigue así. */
+  from: ProductionState;
+  to: ProductionState;
+  changedById: string;
+  at: Date;
+}
+
+/** Puerto de persistencia del estado de producción (Prisma en producción, memoria en las pruebas). */
+export abstract class ProductionRepository {
+  /** Las filas que existen; un procedimiento sin fila está en Recibida. */
+  abstract listStates(): Promise<StateRow[]>;
+  abstract findState(procedureId: string): Promise<StateRow | null>;
+  /**
+   * Cambia el estado solo si el procedimiento sigue en `from` (la base es el candado): si otra petición lo movió
+   * antes lanza `Conflict` (`PRODUCTION_STATE_CHANGED`) y no queda nada a medias.
+   */
+  abstract move(input: MoveInput): Promise<StateRow>;
+}

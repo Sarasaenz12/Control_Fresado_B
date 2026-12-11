@@ -2055,6 +2055,81 @@
         ]
       }
     },
+    "/api/production/board": {
+      "get": {
+        "operationId": "ProductionController_board",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tablero: una tarjeta por procedimiento, agrupada por estado y ordenada por prioridad (Prime primero, luego la más antigua)",
+        "tags": [
+          "production"
+        ]
+      }
+    },
+    "/api/production/orders/{orderId}/procedures/{procedureId}/state": {
+      "put": {
+        "operationId": "ProductionController_move",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "procedureId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "RECEIVED",
+                      "IN_PRODUCTION",
+                      "READY",
+                      "DELIVERED"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mueve un procedimiento de estado. Pendiente de cotización o rechazado no se mueven",
+        "tags": [
+          "production"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "HealthController_live",

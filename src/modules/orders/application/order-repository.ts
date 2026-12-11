@@ -63,6 +63,8 @@ export abstract class OrderRepository {
   /** Más recientes primero (por fecha de recepción y luego por número). */
   abstract list(filter: OrderFilter): Promise<OrderPage>;
   abstract findById(id: string): Promise<OrderRecord | null>;
+  /** Todas las órdenes con sus procedimientos (para el tablero de producción), las más antiguas primero. */
+  abstract listAll(): Promise<OrderRecord[]>;
   /**
    * Crea la orden con sus procedimientos (todos autorizados) en una transacción.
    * Lanza `Conflict` (`ORDER_NUMBER_TAKEN`) si el número ya existe: lo decide la base, no una lectura previa.
