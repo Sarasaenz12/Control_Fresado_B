@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { SecurityModule } from './common/security/security.module.js';
 import { validateEnv } from './config/env.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuditModule } from './modules/audit/index.js';
@@ -18,6 +19,7 @@ import { VerificationModule } from './modules/verification/index.js';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
+    SecurityModule,
     // Módulos de negocio (monolito modular): ver docs/arquitectura.md
     AuthModule,
     UsersModule,

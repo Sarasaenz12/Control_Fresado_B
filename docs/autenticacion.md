@@ -1,0 +1,28 @@
+# Autenticación y sesión
+
+Decisiones del módulo `auth` (issue #8). No hay registro público: los usuarios los crea Camila (issue #10).
+
+## Cómo funciona
+
+| Endpoint | Qué hace |
+|---|---|
+| `POST /api/auth/login` | Correo + contraseña → `{ user, accessToken }` y cookie `refresh_token` |
+| `POST /api/auth/refresh` | Con la cookie → nueva sesión (rota la cookie) |
+| `POST /api/auth/logout` | Borra la cookie (204) |
+
+- **Token de acceso** (15 min, `ACCESS_TOKEN_TTL_SECONDS`): viaja en el cuerpo; el frontend lo guarda **solo en memoria** y lo manda en `Authorization: Bearer`. No se usa `localStorage`: un XSS lo robaría.
+- **Token de refresco** (7 días, `REFRESH_TOKEN_TTL_SECONDS`): solo en cookie `HttpOnly`, `SameSite=Strict`, `Secure` en producción y `Path=/api/auth`. JavaScript no la lee y no viaja en el resto de peticiones.
+- Los dos usan **secretos distintos** (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, mínimo 32 caracteres, sin valor por defecto): un refresco nunca sirve como acceso. Genéralos con `openssl rand -hex 32`.
+- Al recargar la página el frontend llama a `refresh` para recuperar la sesión.
+
+## Seguridad
+
+- Contraseñas con bcrypt (costo 12). Nunca se guardan ni se registran en claro; el log de peticiones no escribe cuerpos.
+- **Mismo error** (`401 INVALID_CREDENTIALS`) para correo inexistente, contraseña errónea y usuario inactivo: no revela qué usuarios existen. Cuando el correo no existe se compara contra un hash de relleno para igualar el tiempo de respuesta.
+- **Bloqueo temporal:** 5 fallos seguidos bloquean ese correo 15 minutos (`429 TOO_MANY_ATTEMPTS`, con `details.retryAfterSeconds`). Un login correcto borra los fallos. El contador vive en memoria (un solo proceso); si la API se replica habrá que moverlo a un almacén compartido.
+- Un usuario desactivado no puede renovar la sesión: `refresh` consulta que siga activo.
+
+## Compromisos conocidos
+
+- Cerrar sesión borra la cookie del navegador, pero no invalida el token en el servidor (es sin estado). Con tokens de 7 días y dos usuarios es aceptable; si se necesita revocación inmediata, se añade una tabla de sesiones.
+- El token de acceso vive hasta 15 min aunque se desactive al usuario; la desactivación se nota en el siguiente `refresh`.

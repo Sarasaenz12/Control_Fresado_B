@@ -53,6 +53,18 @@ export class Forbidden extends DomainError {
   }
 }
 
+/** 429 — demasiados intentos; `details.retryAfterSeconds` dice cuándo volver a intentar. */
+export class TooManyAttempts extends DomainError {
+  constructor(retryAfterSeconds: number) {
+    super(
+      'TOO_MANY_ATTEMPTS',
+      'Demasiados intentos fallidos. Espera un momento antes de volver a intentar.',
+      429,
+      { retryAfterSeconds },
+    );
+  }
+}
+
 /** 400 — datos de entrada inválidos (los produce la validación). */
 export class InvalidData extends DomainError {
   constructor(details: { field: string; message: string }[]) {

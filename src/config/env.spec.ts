@@ -1,13 +1,27 @@
 import { validateEnv } from './env.js';
 
 describe('validateEnv', () => {
-  const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
+  const base = {
+    DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+    JWT_ACCESS_SECRET: 'a'.repeat(32),
+    JWT_REFRESH_SECRET: 'r'.repeat(32),
+  };
 
   it('aplica valores por defecto', () => {
     const env = validateEnv(base);
     expect(env.PORT).toBe(3000);
     expect(env.NODE_ENV).toBe('development');
     expect(env.CORS_ORIGIN).toBe('http://localhost:5173');
+    expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+    expect(env.REFRESH_TOKEN_TTL_SECONDS).toBe(604_800);
+  });
+
+  it('requires the token secrets and a minimum length for them', () => {
+    const { JWT_ACCESS_SECRET: _omit, ...withoutSecret } = base;
+    expect(() => validateEnv(withoutSecret)).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => validateEnv({ ...base, JWT_REFRESH_SECRET: 'corto' })).toThrow(
+      /JWT_REFRESH_SECRET/,
+    );
   });
 
   it('convierte PORT a número', () => {

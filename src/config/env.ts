@@ -7,6 +7,19 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatoria'),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  // Secretos distintos para el token de acceso y el de refresco; sin valor por defecto a propósito.
+  JWT_ACCESS_SECRET: z
+    .string()
+    .min(32, 'JWT_ACCESS_SECRET necesita al menos 32 caracteres'),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .min(32, 'JWT_REFRESH_SECRET necesita al menos 32 caracteres'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 min
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(604_800), // 7 días
 });
 
 export type Env = z.infer<typeof schema>;

@@ -45,6 +45,11 @@ jobs:
           node-version: 22
           cache: npm
       # Sin scripts de ciclo de vida de paquetes de terceros; Prisma se genera a mano.
+      # Secretos efímeros solo para esta ejecución (la API no arranca sin ellos); no son credenciales reales.
+      - name: Generar secretos de sesión de prueba
+        run: |
+          echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: npm ci --ignore-scripts
       - name: Generar cliente de Prisma
         run: npx prisma generate
