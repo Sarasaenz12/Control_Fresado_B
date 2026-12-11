@@ -2,11 +2,21 @@ import { InMemoryFileStorage } from '../../../common/storage/testing/in-memory-f
 import { NotFound } from '../../../common/errors/domain-error.js';
 import type { OrderRecord } from '../domain/order.js';
 import { OrderDocumentsService } from './order-documents.service.js';
-import { InMemoryOrderDocuments } from './testing/in-memory-order-documents.js';
+import {
+  InMemoryOrderDocuments,
+  InMemoryPdfText,
+} from './testing/in-memory-order-documents.js';
 import { InMemoryOrders } from './testing/in-memory-orders.js';
 
 const NOW = new Date('2026-12-11T15:00:00Z');
 const pdf = (extra = '') => Buffer.from(`%PDF-1.7\n${extra}\n%%EOF\n`);
+type Kind = 'WORK_ORDER' | 'PRICE_TICKET';
+/** Texto que traería un PDF real de esa clase y esa orden. */
+const body = (number: string, kind: Kind) =>
+  kind === 'WORK_ORDER'
+    ? `ORDEN DE TRABAJO N° ${number}\nTRABAJOS\nCorona — T1\nCantidad: 1 [ ] Listo\n- - - - - -`
+    : `FACTURA N° ${number}\nDETALLE\nCorona — T1\n1 x $ 10 = $ 10\nApoyos\n1 x A COTIZAR\n- - - - - -`;
+const unreadable = pdf('SIN TEXTO');
 const order = (number: string): OrderRecord => ({
   id: `id-${number}`,
   number,
@@ -26,6 +36,7 @@ const setup = (...orders: OrderRecord[]) => {
     docs,
     new InMemoryOrders(orders),
     storage,
+    new InMemoryPdfText(),
     1024,
     () => NOW,
     () => `0000000${(n += 1)}-0000-0000-0000-000000000000`,
@@ -35,9 +46,18 @@ const setup = (...orders: OrderRecord[]) => {
 const upload = (
   service: OrderDocumentsService,
   name: string,
-  kind: 'WORK_ORDER' | 'PRICE_TICKET' = 'WORK_ORDER',
-  bytes = pdf(),
-) => service.upload({ name, bytes }, kind, 'camila');
+  kind: Kind = 'WORK_ORDER',
+  bytes?: Buffer,
+) =>
+  service.upload(
+    {
+      name,
+      // Por defecto el PDF trae dentro el mismo número que el nombre (o 00026 si el nombre no trae).
+      bytes: bytes ?? pdf(body(/\d{5}/.exec(name)?.[0] ?? '00026', kind)),
+    },
+    kind,
+    'camila',
+  );
 
 describe('OrderDocumentsService.upload', () => {
   it('links the PDF to the order whose number (with zeros) is in the file name', async () => {
@@ -65,7 +85,6 @@ describe('OrderDocumentsService.upload', () => {
   });
 
   it.each([
-    ['orden.pdf', 'NUMBER_NOT_FOUND'],
     ['00026 y 00027.pdf', 'NUMBER_AMBIGUOUS'],
     ['00099.pdf', 'ORDER_NOT_FOUND'],
   ])(
@@ -138,10 +157,84 @@ describe('OrderDocumentsService.upload', () => {
   });
 });
 
+describe('OrderDocumentsService.upload — contenido del PDF', () => {
+  it('exposes what it read, and only the ticket item that says A COTIZAR is marked', async () => {
+    const { service } = setup(order('00026'));
+    const view = await upload(service, 'ticket 00026.pdf', 'PRICE_TICKET');
+    expect(view.reading?.items.map((i) => [i.name, i.toQuote])).toEqual([
+      ['Corona', false],
+      ['Apoyos', true],
+    ]);
+  });
+
+  it('uses the number inside the PDF when the file name has none', async () => {
+    const { service } = setup(order('00026'));
+    const view = await upload(service, 'escaneo.pdf');
+    expect(view).toMatchObject({
+      status: 'LINKED',
+      orderId: 'id-00026',
+      detectedNumber: '00026',
+    });
+  });
+
+  it('a PDF with no readable text waits for review with no reading, even if the name has a number', async () => {
+    const { service } = setup(order('00026'));
+    const view = await upload(service, '00026.pdf', 'WORK_ORDER', unreadable);
+    expect(view).toMatchObject({
+      status: 'PENDING_REVIEW',
+      reviewReason: 'CONTENT_UNREADABLE',
+      detectedNumber: '00026',
+      reading: null,
+    });
+  });
+
+  it('waits for review when the number inside differs from the file name', async () => {
+    const { service } = setup(order('00026'), order('00027'));
+    const view = await upload(
+      service,
+      '00026.pdf',
+      'WORK_ORDER',
+      pdf(body('00027', 'WORK_ORDER')),
+    );
+    expect(view).toMatchObject({
+      status: 'PENDING_REVIEW',
+      reviewReason: 'NUMBER_MISMATCH',
+      detectedNumber: '00026',
+    });
+    expect(view.reading?.number).toBe('00027');
+  });
+
+  it('waits for review when a work order is uploaded as a price ticket', async () => {
+    const { service } = setup(order('00026'));
+    const view = await upload(
+      service,
+      '00026.pdf',
+      'PRICE_TICKET',
+      pdf(body('00026', 'WORK_ORDER')),
+    );
+    expect(view).toMatchObject({
+      status: 'PENDING_REVIEW',
+      reviewReason: 'KIND_MISMATCH',
+    });
+  });
+
+  it('reading never touches the order: its procedures and authorization stay as they were', async () => {
+    const o = order('00026');
+    const { service } = setup(o);
+    await upload(service, 'ticket 00026.pdf', 'PRICE_TICKET');
+    expect(o.procedures).toEqual([]);
+  });
+});
+
 describe('OrderDocumentsService.assign', () => {
   it('Camila links a pending PDF to the right order and it leaves the queue', async () => {
     const { service } = setup(order('00026'));
-    const pending = await upload(service, 'escaneo.pdf');
+    const pending = await upload(
+      service,
+      'escaneo.pdf',
+      'WORK_ORDER',
+      unreadable,
+    );
     const view = await service.assign(pending.id, '26');
     expect(view).toMatchObject({
       status: 'LINKED',
@@ -153,7 +246,12 @@ describe('OrderDocumentsService.assign', () => {
 
   it('refuses an unknown document, an invalid or unknown number, a linked document and a taken slot', async () => {
     const { service } = setup(order('00026'), order('00027'));
-    const pending = await upload(service, 'escaneo.pdf');
+    const pending = await upload(
+      service,
+      'escaneo.pdf',
+      'WORK_ORDER',
+      unreadable,
+    );
     await expect(service.assign('nope', '26')).rejects.toBeInstanceOf(NotFound);
     await expect(service.assign(pending.id, 'JG')).rejects.toMatchObject({
       code: 'ORDER_NUMBER_INVALID',

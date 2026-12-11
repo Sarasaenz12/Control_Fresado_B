@@ -318,6 +318,9 @@ enum ReviewReason {
   ORDER_NOT_FOUND
   ALREADY_LINKED
   PDF_INCOMPLETE
+  CONTENT_UNREADABLE
+  NUMBER_MISMATCH
+  KIND_MISMATCH
 }
 
 model OrderDocument {
@@ -332,6 +335,8 @@ model OrderDocument {
   /// Número de orden que traía el nombre del archivo, si traía uno claro.
   detectedNumber String?
   reviewReason   ReviewReason?
+  /// Lo que se leyó del contenido del PDF (propuesta para revisar; nunca autoriza nada). Nulo si no se pudo leer.
+  reading        Json?
   uploadedById   String
   uploadedAt     DateTime      @default(now())
 

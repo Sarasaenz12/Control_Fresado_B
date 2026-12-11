@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
+import type { DocumentReading } from '../domain/document-reading.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   OrderDocumentRepository,
@@ -8,7 +9,11 @@ import {
   type OrderDocumentRecord,
 } from '../application/order-document-repository.js';
 
-const toRecord = (row: OrderDocumentRecord): OrderDocumentRecord => ({
+type Row = Omit<OrderDocumentRecord, 'reading'> & {
+  reading: Prisma.JsonValue | null;
+};
+
+const toRecord = (row: Row): OrderDocumentRecord => ({
   id: row.id,
   kind: row.kind,
   orderId: row.orderId,
@@ -17,6 +22,8 @@ const toRecord = (row: OrderDocumentRecord): OrderDocumentRecord => ({
   size: row.size,
   detectedNumber: row.detectedNumber,
   reviewReason: row.reviewReason,
+  // Lo escribe solo el servicio con la forma de `DocumentReading`; en la base es JSON.
+  reading: row.reading as unknown as DocumentReading | null,
   uploadedAt: row.uploadedAt,
 });
 
@@ -32,7 +39,15 @@ export class PrismaOrderDocumentRepository extends OrderDocumentRepository {
 
   async create(doc: NewOrderDocument) {
     try {
-      return toRecord(await this.prisma.orderDocument.create({ data: doc }));
+      return toRecord(
+        await this.prisma.orderDocument.create({
+          data: {
+            ...doc,
+            reading: (doc.reading ?? undefined) as unknown as
+              Prisma.InputJsonValue | undefined,
+          },
+        }),
+      );
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new Conflict(

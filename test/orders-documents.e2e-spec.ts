@@ -1,7 +1,28 @@
 import { keysOf, startE2eApp } from './helpers/e2e-app.js';
+import { textPdf } from './helpers/text-pdf.js';
 
 const DOCS = '/api/order-documents';
-const pdf = (extra = '') => Buffer.from(`%PDF-1.7\n${extra}\n%%EOF\n`);
+const SEP = '- - - - - - - - -';
+/** PDF real (con texto) de una orden de trabajo o de un ticket de precios. `filler` agranda el archivo. */
+const workOrder = (number: string, filler = '') =>
+  textPdf([
+    `ORDEN DE TRABAJO N ${number}`,
+    'TRABAJOS',
+    'Corona - T1',
+    'Cantidad: 1 [ ] Listo',
+    SEP,
+    filler,
+  ]);
+const ticket = (number: string) =>
+  textPdf([
+    `FACTURA N ${number}`,
+    'DETALLE',
+    'Corona - T1',
+    '1 x $ 10.000 = $ 10.000',
+    'Apoyos adicionales - T2',
+    '1 x A COTIZAR',
+    SEP,
+  ]);
 
 describe('Order documents (e2e)', () => {
   let e2e: Awaited<ReturnType<typeof startE2eApp>>;
@@ -33,13 +54,20 @@ describe('Order documents (e2e)', () => {
     await e2e.asTech(api().post(DOCS)).expect(403);
   });
 
-  it('links the PDF to the order by the number with zeros in its name, and it can be downloaded back', async () => {
-    const res = await upload('Orden 00026.pdf', pdf('contenido')).expect(201);
+  it('links the PDF to the order and returns what it read; it can be downloaded back', async () => {
+    const res = await upload('Orden 00026.pdf', workOrder('00026')).expect(201);
     expect(res.body).toMatchObject({
       kind: 'WORK_ORDER',
       status: 'LINKED',
       detectedNumber: '00026',
       reviewReason: null,
+    });
+    expect(res.body.reading).toEqual({
+      documentType: 'WORK_ORDER',
+      number: '00026',
+      items: [
+        { name: 'Corona - T1', detail: null, quantity: 1, toQuote: false },
+      ],
     });
     expect(keysOf(res.body)).toEqual([
       'detectedNumber',
@@ -47,6 +75,7 @@ describe('Order documents (e2e)', () => {
       'kind',
       'name',
       'orderId',
+      'reading',
       'reviewReason',
       'size',
       'status',
@@ -70,35 +99,84 @@ describe('Order documents (e2e)', () => {
     expect(Buffer.from(file.body).subarray(0, 4).toString()).toBe('%PDF');
   });
 
-  it('keeps for review what it cannot match, with the reason, and Camila resolves it', async () => {
-    const unknown = (await upload('escaneo.pdf', pdf('a')).expect(201)).body;
-    const missing = (await upload('00099.pdf', pdf('b')).expect(201)).body;
-    const duplicate = (await upload('00026 (copia).pdf', pdf('c')).expect(201))
+  it('marks A COTIZAR from the price ticket without touching the order', async () => {
+    const res = await upload(
+      'ticket 00026.pdf',
+      ticket('00026'),
+      'PRICE_TICKET',
+    ).expect(201);
+    expect(res.body.status).toBe('LINKED');
+    expect(
+      res.body.reading.items.map((i: { name: string; toQuote: boolean }) => [
+        i.name,
+        i.toQuote,
+      ]),
+    ).toEqual([
+      ['Corona - T1', false],
+      ['Apoyos adicionales - T2', true],
+    ]);
+    const order = await e2e.prisma.order.findUniqueOrThrow({
+      where: { number: '00026' },
+      include: { procedures: true },
+    });
+    expect(order.procedures.map((p) => p.authorization)).toEqual([
+      'AUTHORIZED',
+    ]); // el ticket no cambia nada
+    expect(
+      (
+        await e2e
+          .asAdmin(api().get(`/api/orders/${order.id}/documents`))
+          .expect(200)
+      ).body,
+    ).toHaveLength(2);
+  });
+
+  it('keeps for review what it cannot decide, with the reason, and Camila resolves it', async () => {
+    const unreadable = (
+      await upload(
+        '00026 (escaneo).pdf',
+        textPdf(['solo una foto escaneada']),
+      ).expect(201)
+    ).body;
+    const missing = (await upload('00099.pdf', workOrder('00099')).expect(201))
       .body;
+    const duplicate = (
+      await upload('00026 (copia).pdf', workOrder('00026')).expect(201)
+    ).body;
     const cut = (
       await upload('00027.pdf', Buffer.from('%PDF-1.7\ncortado')).expect(201)
     ).body;
+    const mismatch = (
+      await upload('00027 (otro).pdf', workOrder('00026')).expect(201)
+    ).body;
+    const wrongKind = (
+      await upload('00027 (ticket).pdf', ticket('00027')).expect(201)
+    ).body;
     expect(
-      [unknown, missing, duplicate, cut].map((d) => d.reviewReason),
+      [unreadable, missing, duplicate, cut, mismatch, wrongKind].map(
+        (d) => d.reviewReason,
+      ),
     ).toEqual([
-      'NUMBER_NOT_FOUND',
+      'CONTENT_UNREADABLE',
       'ORDER_NOT_FOUND',
       'ALREADY_LINKED',
       'PDF_INCOMPLETE',
+      'NUMBER_MISMATCH',
+      'KIND_MISMATCH',
     ]);
-    const queue = (await e2e.asAdmin(api().get(`${DOCS}/pending`)).expect(200))
-      .body;
-    expect(queue).toHaveLength(4);
+    expect(unreadable.reading).toBeNull();
+    expect(
+      (await e2e.asAdmin(api().get(`${DOCS}/pending`)).expect(200)).body,
+    ).toHaveLength(6);
 
     const fixed = await e2e
-      .asAdmin(api().put(`${DOCS}/${unknown.id}/order`))
+      .asAdmin(api().put(`${DOCS}/${unreadable.id}/order`))
       .send({ number: '27' })
       .expect(200);
     expect(fixed.body).toMatchObject({ status: 'LINKED', reviewReason: null });
     expect(
       (await e2e.asAdmin(api().get(`${DOCS}/pending`)).expect(200)).body,
-    ).toHaveLength(3);
-    // la orden 00027 ya tiene su orden de trabajo: otro del mismo tipo no entra
+    ).toHaveLength(5);
     expect(
       (
         await e2e
@@ -110,7 +188,7 @@ describe('Order documents (e2e)', () => {
     expect(
       (
         await e2e
-          .asAdmin(api().put(`${DOCS}/${unknown.id}/order`))
+          .asAdmin(api().put(`${DOCS}/${unreadable.id}/order`))
           .send({ number: '27' })
           .expect(409)
       ).body.code,
@@ -121,33 +199,14 @@ describe('Order documents (e2e)', () => {
       .expect(404);
   });
 
-  it('one work order and one price ticket per order', async () => {
-    const res = await upload(
-      'ticket 00026.pdf',
-      pdf('t'),
-      'PRICE_TICKET',
-    ).expect(201);
-    expect(res.body.status).toBe('LINKED');
-    const order = await e2e.prisma.order.findUniqueOrThrow({
-      where: { number: '00026' },
-    });
-    expect(
-      (
-        await e2e
-          .asAdmin(api().get(`/api/orders/${order.id}/documents`))
-          .expect(200)
-      ).body,
-    ).toHaveLength(2);
-  });
-
-  it('refuses a missing file, a bad kind, a non-PDF and an empty file', async () => {
+  it('refuses a missing file, a bad kind, a non-PDF, an empty file and an oversized one', async () => {
     await e2e.asAdmin(api().post(DOCS)).field('kind', 'WORK_ORDER').expect(422);
     expect(
       (
         await e2e
           .asAdmin(api().post(DOCS))
           .field('kind', 'OTRO')
-          .attach('file', pdf(), '00026.pdf')
+          .attach('file', workOrder('00026'), '00026.pdf')
           .expect(422)
       ).body.code,
     ).toBe('DOCUMENT_KIND_INVALID');
@@ -159,7 +218,11 @@ describe('Order documents (e2e)', () => {
       (await upload('00026.pdf', Buffer.alloc(0)).expect(422)).body.code,
     ).toBe('DOCUMENT_EMPTY');
     expect(
-      (await upload('00026.pdf', pdf('x'.repeat(4000))).expect(422)).body.code,
+      (
+        await upload('00026.pdf', workOrder('00026', 'x'.repeat(4000))).expect(
+          422,
+        )
+      ).body.code,
     ).toBe('DOCUMENT_TOO_LARGE'); // límite de las pruebas: 2 KB
   });
 
@@ -174,8 +237,8 @@ describe('Order documents (e2e)', () => {
     });
     const bodies = (
       await Promise.all([
-        upload('00030.pdf', pdf('1')),
-        upload('00030 (2).pdf', pdf('2')),
+        upload('00030.pdf', workOrder('00030')),
+        upload('00030 (2).pdf', workOrder('00030')),
       ])
     ).map((r) => r.body);
     expect(
