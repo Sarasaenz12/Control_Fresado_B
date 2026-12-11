@@ -107,4 +107,12 @@ Cada orden puede tener **un PDF de orden de trabajo** (`WORK_ORDER`) y **un tick
 - **Solo PDF**, validado por su contenido (no por la extensión), no vacío y hasta `MAX_UPLOAD_BYTES`.
 - **Los archivos viven fuera del repo** y de la base: en `UPLOADS_DIR/order-documents/`, con nombres UUID que genera el servidor. La base solo guarda su descripción. Si falla el registro, el archivo se borra (no quedan huérfanos).
 - **Atómico:** con dos PDF simultáneos de la misma clase para una orden, uno se asocia y el otro queda pendiente.
-- Leer el contenido del PDF (procedimientos, «A COTIZAR») es el issue siguiente (#30); aquí solo se asocia por el nombre.
+
+### Lectura del contenido (propuesta, nunca decisión)
+
+Al subir, el servidor **lee el texto del PDF** (`unpdf`, sin OCR) y devuelve en `reading` lo que encontró: clase de documento (`ORDEN DE TRABAJO` o `FACTURA`), número y los ítems con su cantidad. En el **ticket de precios**, `toQuote: true` solo en el ítem que dice literalmente «A COTIZAR»; la orden de trabajo no trae esa marca.
+
+- **La lectura es una propuesta para que Camila la vea, junto al PDF fuente.** No autoriza ni quita «pendiente de cotización» por sí sola: la autorización de cada procedimiento sigue cambiándose solo con `PUT /api/orders/:id/procedures/:procedureId/authorization`. La hoja de cálculo marca «A cotizar» por orden, no por procedimiento, así que tampoco se adivina a cuál corresponde.
+- **El número** sale del nombre del archivo y, si el nombre no trae ninguno, del contenido. Si el nombre y el contenido discrepan, el PDF queda en revisión.
+- **Motivos nuevos de revisión:** `CONTENT_UNREADABLE` (sin texto legible o con otra forma: escaneado, foto, formato distinto; `reading` es null), `NUMBER_MISMATCH` (el número de dentro no es el del nombre) y `KIND_MISMATCH` (una orden subida como ticket o al revés).
+- **Sigue pendiente (P8):** órdenes manuscritas o fotografiadas. Solo se aceptan PDF con texto; lo demás se rechaza o queda en la cola, nunca se completa a mano ni por OCR.

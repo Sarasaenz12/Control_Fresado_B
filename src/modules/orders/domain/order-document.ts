@@ -11,6 +11,12 @@ export const REVIEW_REASONS = [
   'ORDER_NOT_FOUND',
   'ALREADY_LINKED',
   'PDF_INCOMPLETE',
+  /** El PDF no trae texto legible (escaneado, foto, formato distinto): no se inventa nada. */
+  'CONTENT_UNREADABLE',
+  /** El número dentro del PDF no coincide con el del nombre del archivo. */
+  'NUMBER_MISMATCH',
+  /** El PDF es de otra clase que la indicada (una orden subida como ticket o al revés). */
+  'KIND_MISMATCH',
 ] as const;
 export type ReviewReason = (typeof REVIEW_REASONS)[number];
 

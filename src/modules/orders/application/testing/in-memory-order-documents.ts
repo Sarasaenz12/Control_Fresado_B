@@ -1,4 +1,5 @@
 import { Conflict } from '../../../../common/errors/domain-error.js';
+import { PdfTextExtractor } from '../pdf-text-extractor.js';
 import {
   OrderDocumentRepository,
   type NewOrderDocument,
@@ -54,5 +55,13 @@ export class InMemoryOrderDocuments extends OrderDocumentRepository {
     row.orderId = orderId;
     row.reviewReason = null;
     return Promise.resolve({ ...row });
+  }
+}
+
+/** Extractor de pruebas: «lee» el cuerpo del PDF como texto; null si el cuerpo trae `SIN TEXTO`. */
+export class InMemoryPdfText extends PdfTextExtractor {
+  extract(bytes: Buffer) {
+    const text = bytes.toString('utf8');
+    return Promise.resolve(text.includes('SIN TEXTO') ? null : text);
   }
 }

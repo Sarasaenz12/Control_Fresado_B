@@ -10,6 +10,10 @@ import {
   safeFileName,
 } from '../../../common/storage/file-type.js';
 import {
+  readDocumentText,
+  type DocumentReading,
+} from '../domain/document-reading.js';
+import {
   extractOrderNumber,
   isPdfComplete,
   type DocumentKind,
@@ -21,6 +25,7 @@ import {
   type OrderDocumentRecord,
 } from './order-document-repository.js';
 import { OrderRepository } from './order-repository.js';
+import { PdfTextExtractor } from './pdf-text-extractor.js';
 
 /** Lo único que sale por la API de un PDF de orden. */
 export interface OrderDocumentView {
@@ -33,6 +38,8 @@ export interface OrderDocumentView {
   orderId: string | null;
   /** Número que traía el nombre del archivo, si traía uno claro. */
   detectedNumber: string | null;
+  /** Lo leído del contenido (propuesta para revisar; no autoriza ni cambia nada). Nulo si no se pudo leer. */
+  reading: DocumentReading | null;
   /** Por qué espera revisión (solo si está pendiente). */
   reviewReason: ReviewReason | null;
   uploadedAt: string;
@@ -46,6 +53,7 @@ const toView = (d: OrderDocumentRecord): OrderDocumentView => ({
   status: d.orderId === null ? 'PENDING_REVIEW' : 'LINKED',
   orderId: d.orderId,
   detectedNumber: d.detectedNumber,
+  reading: d.reading,
   reviewReason: d.reviewReason,
   uploadedAt: d.uploadedAt.toISOString(),
 });
@@ -61,6 +69,7 @@ export class OrderDocumentsService {
     private readonly docs: OrderDocumentRepository,
     private readonly orders: OrderRepository,
     private readonly storage: FileStorage,
+    private readonly extractor: PdfTextExtractor,
     private readonly maxBytes: number,
     private readonly now: () => Date = () => new Date(),
     private readonly newKey: () => string = randomUUID,
@@ -73,8 +82,9 @@ export class OrderDocumentsService {
   ): Promise<OrderDocumentView> {
     this.requireValidPdf(file.bytes);
     const name = safeFileName(file.name);
-    const { orderId, detectedNumber, reviewReason } = await this.match(
+    const { orderId, detectedNumber, reviewReason, reading } = await this.match(
       name,
+      kind,
       file.bytes,
     );
 
@@ -86,6 +96,7 @@ export class OrderDocumentsService {
       name,
       size: file.bytes.length,
       detectedNumber,
+      reading,
       uploadedById,
       uploadedAt: this.now(),
     };
@@ -153,26 +164,51 @@ export class OrderDocumentsService {
     }
   }
 
-  /** A qué orden va el PDF según su nombre, o por qué no se puede decidir. */
-  private async match(name: string, bytes: Buffer) {
-    const found = extractOrderNumber(name);
-    const detectedNumber = 'number' in found ? found.number : null;
-    if ('problem' in found)
-      return { orderId: null, detectedNumber, reviewReason: found.problem };
+  /** Lee el texto del PDF; null si no trae texto legible o no tiene la forma esperada (nunca se inventa). */
+  private async read(bytes: Buffer): Promise<DocumentReading | null> {
+    const text = await this.extractor.extract(bytes);
+    return text === null ? null : readDocumentText(text);
+  }
+
+  /**
+   * A qué orden va el PDF, o por qué no se puede decidir. El número sale del nombre del archivo y, si el nombre no
+   * trae ninguno, del contenido; si los dos existen y no coinciden, o el PDF es de otra clase, queda en revisión.
+   */
+  private async match(name: string, kind: DocumentKind, bytes: Buffer) {
+    const fromName = extractOrderNumber(name);
+    const nameNumber = 'number' in fromName ? fromName.number : null;
     if (!isPdfComplete(bytes))
-      return {
-        orderId: null,
-        detectedNumber,
-        reviewReason: 'PDF_INCOMPLETE' as const,
-      };
-    const order = await this.orders.findByNumber(found.number);
+      return this.pend(nameNumber, null, 'PDF_INCOMPLETE');
+
+    const reading = await this.read(bytes);
+    if (reading === null)
+      return this.pend(nameNumber, null, 'CONTENT_UNREADABLE');
+    if (reading.documentType !== kind)
+      return this.pend(nameNumber ?? reading.number, reading, 'KIND_MISMATCH');
+    if ('problem' in fromName && fromName.problem === 'NUMBER_AMBIGUOUS') {
+      return this.pend(null, reading, 'NUMBER_AMBIGUOUS');
+    }
+    if (nameNumber !== null && nameNumber !== reading.number) {
+      return this.pend(nameNumber, reading, 'NUMBER_MISMATCH');
+    }
+    const number = nameNumber ?? reading.number;
+    const order = await this.orders.findByNumber(number);
     return order
-      ? { orderId: order.id, detectedNumber, reviewReason: null }
-      : {
-          orderId: null,
-          detectedNumber,
-          reviewReason: 'ORDER_NOT_FOUND' as const,
-        };
+      ? {
+          orderId: order.id,
+          detectedNumber: number,
+          reviewReason: null,
+          reading,
+        }
+      : this.pend(number, reading, 'ORDER_NOT_FOUND');
+  }
+
+  private pend(
+    detectedNumber: string | null,
+    reading: DocumentReading | null,
+    reviewReason: ReviewReason,
+  ) {
+    return { orderId: null, detectedNumber, reviewReason, reading };
   }
 
   /** Si otro PDF ganó el lugar entre tanto, este queda pendiente (`ALREADY_LINKED`): subirlo nunca falla por eso. */

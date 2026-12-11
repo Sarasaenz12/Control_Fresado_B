@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { FileStorage } from '../../common/storage/file-storage.js';
 import { LocalFileStorage } from '../../common/storage/local-file-storage.js';
 import { OrderDocumentRepository } from './application/order-document-repository.js';
+import { PdfTextExtractor } from './application/pdf-text-extractor.js';
+import { UnpdfTextExtractor } from './infrastructure/unpdf-text-extractor.js';
 import { OrderDocumentsService } from './application/order-documents.service.js';
 import { PrismaOrderDocumentRepository } from './infrastructure/prisma-order-document-repository.js';
 import { OrderDocumentsController } from './order-documents.controller.js';
@@ -35,24 +37,28 @@ import { OrdersController } from './orders.controller.js';
           join(config.get('UPLOADS_DIR', { infer: true }), 'order-documents'),
         ),
     },
+    { provide: PdfTextExtractor, useClass: UnpdfTextExtractor },
     {
       provide: OrderDocumentsService,
       inject: [
         OrderDocumentRepository,
         OrderRepository,
         FileStorage,
+        PdfTextExtractor,
         ConfigService,
       ],
       useFactory: (
         docs: OrderDocumentRepository,
         orders: OrderRepository,
         storage: FileStorage,
+        extractor: PdfTextExtractor,
         config: ConfigService<Env, true>,
       ) =>
         new OrderDocumentsService(
           docs,
           orders,
           storage,
+          extractor,
           config.get('MAX_UPLOAD_BYTES', { infer: true }),
         ),
     },

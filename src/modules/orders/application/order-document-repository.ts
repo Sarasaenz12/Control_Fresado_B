@@ -1,3 +1,4 @@
+import type { DocumentReading } from '../domain/document-reading.js';
 import type { DocumentKind, ReviewReason } from '../domain/order-document.js';
 
 export interface OrderDocumentRecord {
@@ -10,6 +11,8 @@ export interface OrderDocumentRecord {
   size: number;
   detectedNumber: string | null;
   reviewReason: ReviewReason | null;
+  /** Lo leído del contenido, si se pudo. */
+  reading: DocumentReading | null;
   uploadedAt: Date;
 }
 
@@ -21,6 +24,7 @@ export interface NewOrderDocument {
   size: number;
   detectedNumber: string | null;
   reviewReason: ReviewReason | null;
+  reading: DocumentReading | null;
   uploadedById: string;
   uploadedAt: Date;
 }
