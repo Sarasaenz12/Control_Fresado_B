@@ -22,6 +22,26 @@ export class PrismaProductionRepository extends ProductionRepository {
     });
   }
 
+  async listChanges(filter: { from: Date; to: Date; changedById?: string }) {
+    const rows = await this.prisma.productionChange.findMany({
+      where: {
+        changedAt: { gte: filter.from, lt: filter.to },
+        changedById: filter.changedById,
+      },
+      orderBy: { changedAt: 'asc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      orderId: r.orderId,
+      procedureId: r.procedureId,
+      from: r.fromState,
+      to: r.toState,
+      reason: r.reason,
+      changedById: r.changedById,
+      changedAt: r.changedAt,
+    }));
+  }
+
   findState(procedureId: string) {
     return this.prisma.procedureProduction.findUnique({
       where: { procedureId },

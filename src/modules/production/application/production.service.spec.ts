@@ -2,6 +2,7 @@ import { ProductionService } from './production.service.js';
 import {
   InMemoryOrderDirectory,
   InMemoryProduction,
+  InMemoryUserDirectory,
 } from './testing/in-memory-production.js';
 import type { OrderSnapshot } from './ports.js';
 
@@ -34,6 +35,8 @@ const setup = (orders: OrderSnapshot[]) => {
     service: new ProductionService(
       repo,
       new InMemoryOrderDirectory(orders),
+      new InMemoryUserDirectory({ edgar: 'Edgar', camila: 'Camila' }),
+      'America/Bogota',
       () => NOW,
     ),
   };
@@ -272,5 +275,93 @@ describe('ProductionService.move — retrocesos, entrega y reapertura (#36)', ()
     await expect(
       service.move('a', 'a-p1', 'IN_PRODUCTION', edgar, 'x'),
     ).rejects.toMatchObject({ code: 'MOVE_REASON_INVALID' });
+  });
+});
+
+describe('ProductionService.history (#37)', () => {
+  // NOW = 2026-12-11 10:00 en Bogotá
+  const setupDay = async () => {
+    const ctx = setup([
+      order({
+        id: 'a',
+        number: '00026',
+        procedures: [
+          {
+            id: 'a-p1',
+            workType: 'Corona',
+            pieces: 3,
+            authorization: 'AUTHORIZED',
+          },
+        ],
+      }),
+      order({
+        id: 'b',
+        number: '00027',
+        procedures: [
+          {
+            id: 'b-p1',
+            workType: 'Puente',
+            pieces: 2,
+            authorization: 'AUTHORIZED',
+          },
+        ],
+      }),
+    ]);
+    await ctx.service.move('a', 'a-p1', 'READY', edgar);
+    await ctx.service.move('b', 'b-p1', 'IN_PRODUCTION', camila);
+    await ctx.service.move('a', 'a-p1', 'DELIVERED', edgar);
+    await ctx.service.move('a', 'a-p1', 'READY', camila, 'Vuelve a ajuste');
+    return ctx;
+  };
+
+  it("lists the day's changes with order, piece count, who, from → to and reason", async () => {
+    const { service } = await setupDay();
+    const h = await service.history('2026-12-11');
+    expect(
+      h.changes.map((c) => [
+        c.orderNumber,
+        c.from,
+        c.to,
+        c.changedByName,
+        c.reason,
+      ]),
+    ).toEqual([
+      ['00026', 'RECEIVED', 'READY', 'Edgar', null],
+      ['00027', 'RECEIVED', 'IN_PRODUCTION', 'Camila', null],
+      ['00026', 'READY', 'DELIVERED', 'Edgar', null],
+      ['00026', 'DELIVERED', 'READY', 'Camila', 'Vuelve a ajuste'],
+    ]);
+    expect(h.changes[0]).toMatchObject({
+      workType: 'Corona',
+      pieces: 3,
+      changedAt: NOW.toISOString(),
+    });
+  });
+
+  it('summarizes how much reached each state that day, counting reopenings', async () => {
+    const { service } = await setupDay();
+    const h = await service.history('2026-12-11');
+    expect(h.byState).toEqual({
+      RECEIVED: { changes: 0, pieces: 0 },
+      IN_PRODUCTION: { changes: 1, pieces: 2 },
+      READY: { changes: 2, pieces: 6 },
+      DELIVERED: { changes: 1, pieces: 3 },
+    });
+    expect(h.reopened).toBe(1);
+  });
+
+  it('filters by user', async () => {
+    const { service } = await setupDay();
+    const h = await service.history('2026-12-11', 'edgar');
+    expect(h.userId).toBe('edgar');
+    expect(h.changes.map((c) => c.changedByName)).toEqual(['Edgar', 'Edgar']);
+  });
+
+  it('another day is empty, and a bad date is refused', async () => {
+    const { service } = await setupDay();
+    expect((await service.history('2026-12-10')).changes).toEqual([]);
+    await expect(service.history('2026-02-30')).rejects.toMatchObject({
+      code: 'HISTORY_DATE_INVALID',
+    });
   });
 });

@@ -14,7 +14,12 @@ import {
   type ProductionState,
   type Role,
 } from '../domain/production.js';
-import { OrderDirectory, ProductionRepository } from './ports.js';
+import { dayRange, isValidDay } from '../domain/day-range.js';
+import {
+  OrderDirectory,
+  ProductionRepository,
+  UserDirectory,
+} from './ports.js';
 
 export interface BoardCard {
   orderId: string;
@@ -33,6 +38,32 @@ export interface BoardCard {
 
 export type Board = Record<ProductionState, BoardCard[]>;
 
+export interface HistoryEntry {
+  id: string;
+  changedAt: string;
+  orderId: string;
+  orderNumber: string | null;
+  procedureId: string;
+  workType: string | null;
+  pieces: number | null;
+  from: ProductionState;
+  to: ProductionState;
+  reason: string | null;
+  changedById: string;
+  changedByName: string | null;
+}
+
+export interface DailyHistory {
+  /** Día consultado en la zona horaria del laboratorio (`AAAA-MM-DD`). */
+  date: string;
+  /** Usuario filtrado, o null si son todos. */
+  userId: string | null;
+  changes: HistoryEntry[];
+  /** Cambios y piezas que llegaron a cada estado ese día (reaperturas incluidas: salen de Entregada). */
+  byState: Record<ProductionState, { changes: number; pieces: number }>;
+  reopened: number;
+}
+
 export interface MoveResult {
   procedureId: string;
   state: ProductionState;
@@ -46,6 +77,8 @@ export class ProductionService {
   constructor(
     private readonly production: ProductionRepository,
     private readonly orders: OrderDirectory,
+    private readonly users: UserDirectory,
+    private readonly timeZone: string,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -153,5 +186,65 @@ export class ProductionService {
       at: this.now(),
     });
     return { procedureId, state: row.state };
+  }
+
+  /**
+   * Historial de un día (zona horaria del laboratorio), opcionalmente de un usuario: cada cambio de estado con
+   * quién, cuándo, de qué a qué y el motivo, y cuánto llegó a cada estado ese día. Solo lo consulta Camila.
+   */
+  async history(date: string, userId?: string): Promise<DailyHistory> {
+    if (!isValidDay(date)) {
+      throw new BusinessRuleViolation(
+        'La fecha debe ser un día válido (AAAA-MM-DD).',
+        'HISTORY_DATE_INVALID',
+      );
+    }
+    const range = dayRange(date, this.timeZone);
+    const records = await this.production.listChanges({
+      ...range,
+      changedById: userId,
+    });
+    const [orders, names] = await Promise.all([
+      this.orders.listAll(),
+      this.users.names([...new Set(records.map((r) => r.changedById))]),
+    ]);
+    const procedures = new Map(
+      orders.flatMap((o) =>
+        o.procedures.map((p) => [p.id, { number: o.number, ...p }] as const),
+      ),
+    );
+
+    const changes = records.map((r): HistoryEntry => {
+      const procedure = procedures.get(r.procedureId);
+      return {
+        id: r.id,
+        changedAt: r.changedAt.toISOString(),
+        orderId: r.orderId,
+        orderNumber: procedure?.number ?? null,
+        procedureId: r.procedureId,
+        workType: procedure?.workType ?? null,
+        pieces: procedure?.pieces ?? null,
+        from: r.from,
+        to: r.to,
+        reason: r.reason,
+        changedById: r.changedById,
+        changedByName: names.get(r.changedById) ?? null,
+      };
+    });
+
+    const byState = Object.fromEntries(
+      PRODUCTION_STATES.map((s) => [s, { changes: 0, pieces: 0 }]),
+    ) as DailyHistory['byState'];
+    for (const change of changes) {
+      byState[change.to].changes += 1;
+      byState[change.to].pieces += change.pieces ?? 0;
+    }
+    return {
+      date,
+      userId: userId ?? null,
+      changes,
+      byState,
+      reopened: changes.filter((c) => c.from === 'DELIVERED').length,
+    };
   }
 }

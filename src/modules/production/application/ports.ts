@@ -43,11 +43,34 @@ export interface MoveInput {
   at: Date;
 }
 
+export interface ChangeRecord {
+  id: string;
+  orderId: string;
+  procedureId: string;
+  from: ProductionState;
+  to: ProductionState;
+  reason: string | null;
+  changedById: string;
+  changedAt: Date;
+}
+
+/** Nombres de usuarios (se alimenta de la API pública del módulo users). */
+export abstract class UserDirectory {
+  /** Nombre por id; los ids que no existen no aparecen. */
+  abstract names(ids: string[]): Promise<Map<string, string>>;
+}
+
 /** Puerto de persistencia del estado de producción (Prisma en producción, memoria en las pruebas). */
 export abstract class ProductionRepository {
   /** Las filas que existen; un procedimiento sin fila está en Recibida. */
   abstract listStates(): Promise<StateRow[]>;
   abstract findState(procedureId: string): Promise<StateRow | null>;
+  /** Cambios con `from <= changedAt < to`, opcionalmente de un usuario; en el orden en que ocurrieron. */
+  abstract listChanges(filter: {
+    from: Date;
+    to: Date;
+    changedById?: string;
+  }): Promise<ChangeRecord[]>;
   /**
    * Cambia el estado y deja el rastro en el historial (de qué a qué, quién, cuándo, motivo) en una sola transacción.
    * Solo si el procedimiento sigue en `from` (la base es el candado): si otra petición lo movió antes lanza

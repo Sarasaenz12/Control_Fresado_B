@@ -35,7 +35,15 @@
 - El **motivo** (campo `reason`, 3 a 200 caracteres, espacios limpiados) es opcional en los demás cambios (por ejemplo, para explicar un retroceso). Si se escribe y no vale, se rechaza (`MOVE_REASON_INVALID`), no se ignora.
 - **Todo cambio queda en el historial** (`ProductionChange`, solo se agrega): procedimiento, orden, de qué estado a cuál, quién, cuándo y el motivo. Se escribe **en la misma transacción** que el cambio de estado: no hay cambio sin rastro ni rastro sin cambio, y un movimiento rechazado no deja nada.
 - Moverse no toca el pago ni borra fresados verificados.
-- La consulta del historial por día y por usuario (solo Camila) viene en #37.
+
+## Historial diario (RF-043)
+
+`GET /api/production/history?date=AAAA-MM-DD[&userId=<id>]` — **solo Camila**. Edgar solo ve el tablero (decisión de Sara, 11-dic-2026: no hay historial propio para él; sus cambios igual quedan registrados y Camila los consulta). El criterio original del issue («Edgar solo ve su propio historial») quedó sustituido.
+
+- **El día es el de la zona horaria del laboratorio** (`LAB_TIMEZONE`, por defecto `America/Bogota`), no el de UTC: un cambio a las 21:30 en Bogotá es de ese día.
+- `changes`: cada cambio de estado del día, en orden, con orden, tipo de trabajo, piezas, de→a, motivo y quién (id y nombre).
+- `byState`: cambios y piezas que **llegaron a cada estado** ese día (lo producido: p. ej. lo que pasó a Lista). `reopened`: cuántas Entregadas se reabrieron.
+- `userId` opcional filtra por quién hizo el cambio. Una fecha inválida da `HISTORY_DATE_INVALID` (422).
 
 ## Pendientes de confirmar
 

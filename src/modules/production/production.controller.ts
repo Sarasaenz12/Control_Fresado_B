@@ -1,10 +1,15 @@
-import { Body, Controller, Get, Param, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Roles } from '../../common/security/access-control.js';
 import type { AuthenticatedRequest } from '../auth/index.js';
 import { ProductionService } from './application/production.service.js';
-import { moveSchema, type MoveDto } from './dto/production.dto.js';
+import {
+  historyQuerySchema,
+  moveSchema,
+  type HistoryQueryDto,
+  type MoveDto,
+} from './dto/production.dto.js';
 
 const idSchema = z.string().uuid();
 
@@ -42,5 +47,15 @@ export class ProductionController {
       req.user!,
       body.reason,
     );
+  }
+
+  @Get('history')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary:
+      'Historial de un día (zona horaria del laboratorio) y, si se pide, de un usuario. Solo Camila: Edgar solo ve el tablero',
+  })
+  history(@Query({ schema: historyQuerySchema }) query: HistoryQueryDto) {
+    return this.production.history(query.date, query.userId);
   }
 }
