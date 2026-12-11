@@ -192,4 +192,137 @@ describe('Discs and numbering (e2e)', () => {
       .expect(400);
     await code('123e4567-e89b-12d3-a456-426614174000', 'X1').expect(404);
   });
+
+  describe('delivery', () => {
+    let edgar: string;
+    const deliver = (id: string, recipientId: string) =>
+      asAdmin(api().post(`${DISCS}/${id}/delivery`)).send({ recipientId });
+    const stock = async () =>
+      (
+        (await asAdmin(api().get('/api/inventory/stock')).expect(200)).body as {
+          available: number;
+          inUse: number;
+        }[]
+      )[0];
+
+    beforeAll(async () => {
+      edgar = (
+        await e2e.prisma.user.findUniqueOrThrow({
+          where: { email: 'tech@test.lab' },
+        })
+      ).id;
+    });
+
+    it('delivers a numbered disc: in use, stock moves, and the use period records who, when and to whom', async () => {
+      const before = await stock();
+      const numbered = (
+        await e2e.prisma.disc.findMany({
+          where: { status: 'AVAILABLE', series: { not: null } },
+          take: 1,
+        })
+      )[0];
+      const res = await deliver(numbered.id, edgar).expect(201);
+      expect(res.body).toMatchObject({
+        discId: numbered.id,
+        status: 'IN_USE',
+        recipient: 'Tech',
+      });
+      expect(keysOf(res.body)).toEqual([
+        'deliveredAt',
+        'discId',
+        'number',
+        'recipient',
+        'status',
+      ]);
+
+      const after = await stock();
+      expect(after.available).toBe(before.available - 1);
+      expect(after.inUse).toBe(before.inUse + 1);
+
+      const uses = await e2e.prisma.discUse.findMany({
+        where: { discId: numbered.id },
+        include: { deliveredBy: true },
+      });
+      expect(uses).toHaveLength(1);
+      expect(uses[0]).toMatchObject({ recipientId: edgar, endedAt: null });
+      expect(uses[0].deliveredBy.email).toBe('admin@test.lab'); // quien entrega es quien hace la petición
+    });
+
+    it('refuses an unnumbered disc, an invalid recipient and an unknown disc', async () => {
+      const unnumbered = (
+        await e2e.prisma.disc.findFirstOrThrow({
+          where: { series: null, status: 'AVAILABLE' },
+        })
+      ).id;
+      expect((await deliver(unnumbered, edgar).expect(422)).body.code).toBe(
+        'DISC_NOT_NUMBERED',
+      );
+      const numbered = (
+        await e2e.prisma.disc.findFirstOrThrow({
+          where: { series: { not: null }, status: 'AVAILABLE' },
+        })
+      ).id;
+      const admin = (
+        await e2e.prisma.user.findUniqueOrThrow({
+          where: { email: 'admin@test.lab' },
+        })
+      ).id;
+      expect((await deliver(numbered, admin).expect(422)).body.code).toBe(
+        'RECIPIENT_INVALID',
+      );
+      expect(
+        (
+          await deliver(
+            numbered,
+            '123e4567-e89b-12d3-a456-426614174000',
+          ).expect(422)
+        ).body.code,
+      ).toBe('RECIPIENT_INVALID');
+      await deliver('123e4567-e89b-12d3-a456-426614174000', edgar).expect(404);
+      await asAdmin(api().post(`${DISCS}/${numbered}/delivery`))
+        .send({})
+        .expect(400);
+      expect(
+        await e2e.prisma.discUse.count({ where: { discId: numbered } }),
+      ).toBe(0);
+    });
+
+    it('only an available disc: a delivered one cannot be delivered again', async () => {
+      const used = (await e2e.prisma.discUse.findFirstOrThrow()).discId;
+      expect((await deliver(used, edgar).expect(422)).body.code).toBe(
+        'DISC_NOT_AVAILABLE',
+      );
+    });
+
+    it('technicians cannot deliver (403)', async () => {
+      const id = (
+        await e2e.prisma.disc.findFirstOrThrow({
+          where: { series: { not: null }, status: 'AVAILABLE' },
+        })
+      ).id;
+      await e2e
+        .asTech(api().post(`${DISCS}/${id}/delivery`))
+        .send({ recipientId: edgar })
+        .expect(403);
+    });
+
+    it('concurrency: two simultaneous deliveries of the same disc — one wins, one use period, no half state', async () => {
+      const id = (
+        await e2e.prisma.disc.findFirstOrThrow({
+          where: { series: { not: null }, status: 'AVAILABLE' },
+        })
+      ).id;
+      const statuses = (
+        await Promise.all([deliver(id, edgar), deliver(id, edgar)])
+      )
+        .map((r) => r.status)
+        .sort((a, b) => a - b);
+      expect(statuses[0]).toBe(201);
+      expect([409, 422]).toContain(statuses[1]); // 409 si ambas pasaron la lectura; 422 si la segunda ya la vio en uso
+      expect(await e2e.prisma.discUse.count({ where: { discId: id } })).toBe(1);
+      expect(
+        (await e2e.prisma.disc.findUniqueOrThrow({ where: { id } })).status,
+      ).toBe('IN_USE');
+    });
+  });
 });

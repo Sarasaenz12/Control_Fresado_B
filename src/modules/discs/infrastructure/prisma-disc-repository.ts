@@ -5,6 +5,7 @@ import { formatSize } from '../../inventory/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   DiscRepository,
+  type DeliveryInput,
   type DiscFilter,
 } from '../application/disc-repository.js';
 import type { DiscRecord } from '../domain/disc.js';
@@ -118,5 +119,30 @@ export class PrismaDiscRepository extends DiscRepository {
       throw error;
     }
     return (await this.findById(id))!;
+  }
+
+  async deliver({ discId, recipientId, deliveredById, at }: DeliveryInput) {
+    return this.prisma.$transaction(async (tx) => {
+      // El filtro por estado es el candado: si otra petición entregó el disco antes, no cuenta ninguna fila.
+      const { count } = await tx.disc.updateMany({
+        where: { id: discId, status: 'AVAILABLE', series: { not: null } },
+        data: { status: 'IN_USE' },
+      });
+      if (count === 0) {
+        throw new Conflict(
+          'El disco ya no está disponible.',
+          'DISC_NOT_AVAILABLE',
+        );
+      }
+      await tx.discUse.create({
+        data: { discId, recipientId, deliveredById, deliveredAt: at },
+      });
+      return toRecord(
+        await tx.disc.findUniqueOrThrow({
+          where: { id: discId },
+          include: withReference,
+        }),
+      );
+    });
   }
 }

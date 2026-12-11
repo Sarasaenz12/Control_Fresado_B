@@ -11,6 +11,7 @@ import {
   type DiscSeries,
 } from '../domain/disc-number.js';
 import { DiscRepository, type DiscFilter } from './disc-repository.js';
+import { UserDirectory } from './user-directory.js';
 
 /** Lo único que sale por la API de un disco. */
 export interface DiscView {
@@ -23,6 +24,17 @@ export interface DiscView {
   referenceId: string;
   /** Medida corta de la referencia: `98×18 A2`. */
   reference: string;
+}
+
+/** Resultado de entregar un disco. */
+export interface DeliveryView {
+  discId: string;
+  number: string;
+  status: DiscRecord['status'];
+  /** Nombre de quien lo recibe. */
+  recipient: string;
+  /** Instante de la entrega (ISO 8601, UTC). */
+  deliveredAt: string;
 }
 
 export interface NumberSuggestion {
@@ -44,7 +56,12 @@ const toView = (d: DiscRecord): DiscView => ({
 });
 
 export class DiscsService {
-  constructor(private readonly discs: DiscRepository) {}
+  constructor(
+    private readonly discs: DiscRepository,
+    private readonly users: UserDirectory,
+    /** Reloj inyectable: las pruebas fijan la hora. */
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   list(filter: DiscFilter): Promise<DiscView[]> {
     return this.discs.list(filter).then((rows) => rows.map(toView));
@@ -103,6 +120,52 @@ export class DiscsService {
     return toView(
       await this.discs.setHistoricalCode(id, normalizeHistoricalCode(raw)),
     );
+  }
+
+  /**
+   * Entrega un disco a Edgar: disponible → en uso, descuenta stock y abre el periodo de uso con quién, cuándo
+   * y a quién. El disco debe tener número (Camila lo asigna antes) y el destinatario ser un técnico activo.
+   * La atomicidad la da el repositorio: si dos peticiones entregan el mismo disco, solo una lo logra.
+   */
+  async deliver(
+    id: string,
+    recipientId: string,
+    deliveredById: string,
+  ): Promise<DeliveryView> {
+    const disc = await this.require(id);
+    if (disc.status !== 'AVAILABLE') {
+      throw new BusinessRuleViolation(
+        'Solo se entrega un disco disponible.',
+        'DISC_NOT_AVAILABLE',
+      );
+    }
+    if (disc.series === null || disc.sequence === null) {
+      throw new BusinessRuleViolation(
+        'Asigna el número al disco antes de entregarlo.',
+        'DISC_NOT_NUMBERED',
+      );
+    }
+    const recipient = await this.users.findById(recipientId);
+    if (!recipient?.active || recipient.role !== 'TECHNICIAN') {
+      throw new BusinessRuleViolation(
+        'El destinatario debe ser un técnico activo.',
+        'RECIPIENT_INVALID',
+      );
+    }
+    const at = this.now();
+    const delivered = await this.discs.deliver({
+      discId: id,
+      recipientId,
+      deliveredById,
+      at,
+    });
+    return {
+      discId: delivered.id,
+      number: formatDiscNumber(disc.series, disc.sequence),
+      status: delivered.status,
+      recipient: recipient.name,
+      deliveredAt: at.toISOString(),
+    };
   }
 
   private async require(id: string) {

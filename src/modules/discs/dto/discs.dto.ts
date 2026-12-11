@@ -26,3 +26,9 @@ export const historicalCodeSchema = z.object({
   code: z.string().trim().max(40).nullable(),
 });
 export type HistoricalCodeDto = z.infer<typeof historicalCodeSchema>;
+
+export const deliverSchema = z.object({
+  /** Quien recibe el disco (Edgar). */
+  recipientId: z.string().uuid(),
+});
+export type DeliverDto = z.infer<typeof deliverSchema>;

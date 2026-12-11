@@ -1,10 +1,17 @@
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { DiscRecord } from '../../domain/disc.js';
 import type { DiscSeries } from '../../domain/disc-number.js';
-import { DiscRepository, type DiscFilter } from '../disc-repository.js';
+import {
+  DiscRepository,
+  type DeliveryInput,
+  type DiscFilter,
+} from '../disc-repository.js';
 
 /** Repositorio en memoria para las pruebas: lo único que se simula es la base de datos. */
 export class InMemoryDiscs extends DiscRepository {
+  /** Periodos de uso abiertos por las entregas. */
+  readonly uses: (DeliveryInput & { id: number })[] = [];
+
   constructor(private readonly rows: DiscRecord[] = []) {
     super();
   }
@@ -65,6 +72,18 @@ export class InMemoryDiscs extends DiscRepository {
       );
     }
     row.historicalCode = code;
+    return Promise.resolve({ ...row });
+  }
+
+  deliver(input: DeliveryInput) {
+    const row = this.rows.find((d) => d.id === input.discId)!;
+    if (row.status !== 'AVAILABLE' || row.series === null) {
+      return Promise.reject(
+        new Conflict('El disco ya no está disponible.', 'DISC_NOT_AVAILABLE'),
+      );
+    }
+    row.status = 'IN_USE';
+    this.uses.push({ ...input, id: this.uses.length + 1 });
     return Promise.resolve({ ...row });
   }
 }
