@@ -23,7 +23,8 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: vantia
-          POSTGRES_PASSWORD: vantia_ci
+          # Base efímera del runner: sin contraseña (trust), así no hay credenciales en el repo
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: vantia_test
         ports:
           - 5432:5432
@@ -33,7 +34,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://vantia:vantia_ci@localhost:5432/vantia_test?schema=public
+      DATABASE_URL: postgresql://vantia@localhost:5432/vantia_test?schema=public
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -50,8 +51,7 @@ jobs:
         run: npx prisma migrate deploy
       - name: Verificar que el esquema no tiene cambios sin migración
         env:
-          PGPASSWORD: vantia_ci
-          SHADOW_URL: postgresql://vantia:vantia_ci@localhost:5432/vantia_shadow?schema=public
+          SHADOW_URL: postgresql://vantia@localhost:5432/vantia_shadow?schema=public
         run: |
           psql -h localhost -U vantia -d vantia_test -c 'CREATE DATABASE vantia_shadow'
           npx prisma migrate diff \
