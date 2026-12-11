@@ -1,6 +1,6 @@
 # Inventario: catálogos y referencias
 
-Módulo `inventory` (M2). Hoy: catálogos de atributos (#69), referencias (#11), proveedores (#12) e ingresos (#13). Sigue existencias (#14).
+Módulo `inventory` (M2). Hoy: catálogos de atributos (#69), referencias (#11), proveedores (#12), ingresos (#13) y existencias (#14).
 
 ## Catálogos de atributos (configuración)
 
@@ -72,3 +72,17 @@ Reglas:
 - **Cantidades:** enteros de 1 a 1000 por línea (`400` si no; el dominio también rechaza ≤ 0). Una sola línea por referencia (`422 DUPLICATE_REFERENCE`).
 - Las referencias deben existir y estar activas (`422 REFERENCE_INVALID`).
 - **No se editan ni se borran.** Corregir un ingreso se hará con reversión y rastro (M8). El adjunto de la factura es opcional y llega con #15.
+
+## Existencias
+
+`GET /api/inventory/stock` (solo `ADMIN`, solo lectura): una fila por referencia activa con sus discos contados por estado.
+
+```json
+{ "referenceId": "…", "name": "98×18 A2", "material": "Zirconio", "brand": "Aidite", "discType": "Multicapa",
+  "available": 2, "inUse": 1, "retired": 4, "minStock": 3, "lowStock": true }
+```
+
+- **Se cuenta en una sola consulta agrupada** sobre `Disc` (referencia + estado); los discos `DELETED` no cuentan. Una referencia sin discos aparece en ceros.
+- **`lowStock`** = hay stock mínimo definido **y** `available < minStock` (regla pura en `domain/stock.ts`). Sin mínimo nunca avisa. El aviso vive solo en la app: no hay notificaciones externas en V1.
+- **Filtros:** `materialId`, `colorId`, `diameter`, `height` (tamaño) y `onlyLow=true` para ver solo las que están bajas.
+- Ruta en inglés y bajo `inventory`, como el resto (el issue decía `/api/inventario/existencias`).
