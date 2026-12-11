@@ -1,5 +1,6 @@
 import type { DiscRecord, DiscStatus } from '../domain/disc.js';
 import type { DiscSeries } from '../domain/disc-number.js';
+import type { ReturnOutcome } from '../domain/disc-return.js';
 
 export interface DeliveryInput {
   discId: string;
@@ -8,6 +9,15 @@ export interface DeliveryInput {
   /** Quien entrega (Camila). */
   deliveredById: string;
   at: Date;
+}
+
+export interface ReturnInput {
+  discId: string;
+  /** Día en que se terminó de usar (`AAAA-MM-DD`). */
+  endDate: string;
+  outcome: ReturnOutcome;
+  /** Quien registra la devolución (Camila). */
+  returnedById: string;
 }
 
 export interface DiscFilter {
@@ -47,4 +57,13 @@ export abstract class DiscRepository {
    * lo entregó antes lanza `Conflict` (`DISC_NOT_AVAILABLE`) y no queda nada a medias.
    */
   abstract deliver(input: DeliveryInput): Promise<DiscRecord>;
+
+  /** El periodo de uso abierto del disco (el que está en manos de Edgar), si lo hay. */
+  abstract findOpenUse(discId: string): Promise<{ deliveredAt: Date } | null>;
+  /**
+   * Devolución atómica: cierra el periodo abierto (fecha final, resultado, quién) y cambia el estado del disco
+   * (agotado → retirado; reutilizable → disponible, mismo número). Solo si el disco sigue en uso: si otra petición
+   * lo devolvió antes lanza `Conflict` (`DISC_NOT_IN_USE`) y no queda nada a medias.
+   */
+  abstract returnDisc(input: ReturnInput): Promise<DiscRecord>;
 }

@@ -4,6 +4,10 @@ import {
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import type { DiscRecord } from '../domain/disc.js';
+import {
+  findReturnDateProblem,
+  type ReturnOutcome,
+} from '../domain/disc-return.js';
 import { normalizeHistoricalCode } from '../domain/historical-code.js';
 import {
   formatDiscNumber,
@@ -35,6 +39,15 @@ export interface DeliveryView {
   recipient: string;
   /** Instante de la entrega (ISO 8601, UTC). */
   deliveredAt: string;
+}
+
+/** Resultado de devolver un disco. */
+export interface ReturnView {
+  discId: string;
+  number: string;
+  status: DiscRecord['status'];
+  outcome: ReturnOutcome;
+  endDate: string;
 }
 
 export interface NumberSuggestion {
@@ -165,6 +178,47 @@ export class DiscsService {
       status: delivered.status,
       recipient: recipient.name,
       deliveredAt: at.toISOString(),
+    };
+  }
+
+  /**
+   * Camila recibe el disco: fecha final obligatoria y resultado. «Agotado» lo retira (no vuelve a existencias);
+   * «reutilizable» lo deja disponible con el mismo número y la próxima entrega abrirá otro periodo de uso.
+   * Todo en una transacción (repositorio). No se estima el material que queda.
+   */
+  async returnDisc(
+    id: string,
+    endDate: string,
+    outcome: ReturnOutcome,
+    returnedById: string,
+  ): Promise<ReturnView> {
+    const disc = await this.require(id);
+    const open =
+      disc.status === 'IN_USE' ? await this.discs.findOpenUse(id) : null;
+    if (!open || disc.series === null || disc.sequence === null) {
+      throw new BusinessRuleViolation(
+        'Solo se devuelve un disco que está en uso.',
+        'DISC_NOT_IN_USE',
+      );
+    }
+    const problem = findReturnDateProblem(
+      endDate,
+      open.deliveredAt,
+      this.now(),
+    );
+    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
+    const updated = await this.discs.returnDisc({
+      discId: id,
+      endDate,
+      outcome,
+      returnedById,
+    });
+    return {
+      discId: id,
+      number: formatDiscNumber(disc.series, disc.sequence),
+      status: updated.status,
+      outcome,
+      endDate,
     };
   }
 

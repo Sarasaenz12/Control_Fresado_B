@@ -285,3 +285,86 @@ describe('DiscsService.deliver', () => {
     );
   });
 });
+
+describe('DiscsService.returnDisc', () => {
+  async function delivered() {
+    const ctx = setup(disc('a', { series: 'NUMERIC', sequence: 228 }));
+    await ctx.service.deliver('a', 'edgar', 'camila'); // entregado el 2026-12-11
+    return ctx;
+  }
+
+  it('exhausted: records the end date, retires the disc and it never returns to stock', async () => {
+    const { service, repo } = await delivered();
+    const view = await service.returnDisc(
+      'a',
+      '2026-12-11',
+      'EXHAUSTED',
+      'camila',
+    );
+    expect(view).toEqual({
+      discId: 'a',
+      number: '#228',
+      status: 'RETIRED',
+      outcome: 'EXHAUSTED',
+      endDate: '2026-12-11',
+    });
+    expect(repo.uses[0]).toMatchObject({
+      endDate: '2026-12-11',
+      outcome: 'EXHAUSTED',
+      returnedById: 'camila',
+    });
+    await expect(service.deliver('a', 'edgar', 'camila')).rejects.toMatchObject(
+      { code: 'DISC_NOT_AVAILABLE' },
+    );
+  });
+
+  it('reusable: becomes available again with the same number and the next delivery opens another period', async () => {
+    const { service, repo } = await delivered();
+    const view = await service.returnDisc(
+      'a',
+      '2026-12-11',
+      'REUSABLE',
+      'camila',
+    );
+    expect(view).toMatchObject({
+      status: 'AVAILABLE',
+      number: '#228',
+      outcome: 'REUSABLE',
+    });
+    await service.deliver('a', 'edgar', 'camila');
+    expect(repo.uses).toHaveLength(2);
+    expect(repo.uses[0].endDate).toBe('2026-12-11');
+    expect(repo.uses[1].endDate).toBeUndefined(); // el nuevo periodo está abierto
+    expect((await service.get('a')).number).toBe('#228'); // no se creó otro número
+  });
+
+  it('only a disc in use can be returned', async () => {
+    const { service } = setup(disc('a', { series: 'NUMERIC', sequence: 228 }));
+    await expect(
+      service.returnDisc('a', '2026-12-11', 'REUSABLE', 'camila'),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_IN_USE' });
+    await expect(
+      service.returnDisc('nope', '2026-12-11', 'REUSABLE', 'camila'),
+    ).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it('rejects an end date before the delivery or in the future and changes nothing', async () => {
+    const { service, repo } = await delivered();
+    await expect(
+      service.returnDisc('a', '2026-12-10', 'EXHAUSTED', 'camila'),
+    ).rejects.toMatchObject({ code: 'END_DATE_BEFORE_DELIVERY' });
+    await expect(
+      service.returnDisc('a', '2026-12-20', 'EXHAUSTED', 'camila'),
+    ).rejects.toMatchObject({ code: 'END_DATE_IN_FUTURE' });
+    expect((await service.get('a')).status).toBe('IN_USE');
+    expect(repo.uses[0].endDate).toBeUndefined();
+  });
+
+  it('a second return of the same disc is refused', async () => {
+    const { service } = await delivered();
+    await service.returnDisc('a', '2026-12-11', 'EXHAUSTED', 'camila');
+    await expect(
+      service.returnDisc('a', '2026-12-11', 'EXHAUSTED', 'camila'),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_IN_USE' });
+  });
+});

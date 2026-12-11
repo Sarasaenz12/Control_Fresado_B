@@ -17,11 +17,13 @@ import {
   deliverSchema,
   historicalCodeSchema,
   listDiscsQuerySchema,
+  returnDiscSchema,
   nextNumberQuerySchema,
   type AssignNumberDto,
   type DeliverDto,
   type HistoricalCodeDto,
   type ListDiscsQueryDto,
+  type ReturnDiscDto,
   type NextNumberQueryDto,
 } from './dto/discs.dto.js';
 import { z } from 'zod';
@@ -98,5 +100,23 @@ export class DiscsController {
   ) {
     // El guard de autenticación ya dejó al usuario; quien entrega es siempre quien hace la petición.
     return this.discs.deliver(id, body.recipientId, req.user!.userId);
+  }
+
+  @Post(':id/return')
+  @ApiOperation({
+    summary:
+      'Registra la devolución (fecha final obligatoria): agotado → retirado; reutilizable → disponible con el mismo número',
+  })
+  returnDisc(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: returnDiscSchema }) body: ReturnDiscDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.discs.returnDisc(
+      id,
+      body.endDate,
+      body.outcome,
+      req.user!.userId,
+    );
   }
 }

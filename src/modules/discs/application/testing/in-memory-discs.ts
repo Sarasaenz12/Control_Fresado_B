@@ -1,3 +1,4 @@
+import { statusAfterReturn } from '../../domain/disc-return.js';
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { DiscRecord } from '../../domain/disc.js';
 import type { DiscSeries } from '../../domain/disc-number.js';
@@ -5,12 +6,18 @@ import {
   DiscRepository,
   type DeliveryInput,
   type DiscFilter,
+  type ReturnInput,
 } from '../disc-repository.js';
 
 /** Repositorio en memoria para las pruebas: lo único que se simula es la base de datos. */
 export class InMemoryDiscs extends DiscRepository {
   /** Periodos de uso abiertos por las entregas. */
-  readonly uses: (DeliveryInput & { id: number })[] = [];
+  readonly uses: (DeliveryInput & {
+    id: number;
+    endDate?: string;
+    outcome?: string;
+    returnedById?: string;
+  })[] = [];
 
   constructor(private readonly rows: DiscRecord[] = []) {
     super();
@@ -84,6 +91,28 @@ export class InMemoryDiscs extends DiscRepository {
     }
     row.status = 'IN_USE';
     this.uses.push({ ...input, id: this.uses.length + 1 });
+    return Promise.resolve({ ...row });
+  }
+
+  findOpenUse(discId: string) {
+    const use = this.uses.find((u) => u.discId === discId && !u.endDate);
+    return Promise.resolve(use ? { deliveredAt: use.at } : null);
+  }
+
+  returnDisc(input: ReturnInput) {
+    const row = this.rows.find((d) => d.id === input.discId)!;
+    const use = this.uses.find((u) => u.discId === input.discId && !u.endDate);
+    if (row.status !== 'IN_USE' || !use) {
+      return Promise.reject(
+        new Conflict('El disco ya no está en uso.', 'DISC_NOT_IN_USE'),
+      );
+    }
+    Object.assign(use, {
+      endDate: input.endDate,
+      outcome: input.outcome,
+      returnedById: input.returnedById,
+    });
+    row.status = statusAfterReturn(input.outcome);
     return Promise.resolve({ ...row });
   }
 }

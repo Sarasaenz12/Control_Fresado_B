@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DISC_STATUSES } from '../domain/disc.js';
 import { DISC_SERIES } from '../domain/disc-number.js';
+import { RETURN_OUTCOMES } from '../domain/disc-return.js';
 
 const series = z.enum(DISC_SERIES);
 
@@ -32,3 +33,11 @@ export const deliverSchema = z.object({
   recipientId: z.string().uuid(),
 });
 export type DeliverDto = z.infer<typeof deliverSchema>;
+
+export const returnDiscSchema = z.object({
+  /** Fecha final, obligatoria (`AAAA-MM-DD`). */
+  endDate: z.iso.date(),
+  /** `EXHAUSTED` = agotado, retirar; `REUSABLE` = reutilizable, vuelve a disponible. */
+  outcome: z.enum(RETURN_OUTCOMES),
+});
+export type ReturnDiscDto = z.infer<typeof returnDiscSchema>;
