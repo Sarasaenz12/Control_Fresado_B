@@ -122,6 +122,13 @@ model IntakeLine {
   @@unique([intakeId, referenceId])
 }
 
+/// Series de numeración (cada una con su propio consecutivo): zirconio entero, PMMA «PM##», clínica «J##».
+enum DiscSeries {
+  NUMERIC
+  PM
+  J
+}
+
 /// Un disco físico. Nace disponible en un ingreso y conserva siempre su ingreso de origen.
 /// El número visible (#NNN) y las transiciones de estado llegan con M3.
 model Disc {
@@ -129,10 +136,15 @@ model Disc {
   referenceId String
   intakeId    String
   status      DiscStatus @default(AVAILABLE)
+  /// Número visible = serie + secuencia; Camila lo asigna antes de entregar. Nulo hasta entonces.
+  series      DiscSeries?
+  sequence    Int?
   createdAt   DateTime   @default(now())
 
   reference DiscReference @relation(fields: [referenceId], references: [id])
   intake    Intake        @relation(fields: [intakeId], references: [id])
 
+  /// Un número no se reutiliza jamás: la restricción cubre también a los retirados (nunca se borran filas).
+  @@unique([series, sequence])
   @@index([referenceId, status])
 }

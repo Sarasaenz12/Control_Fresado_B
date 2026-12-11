@@ -1,0 +1,163 @@
+import type request from 'supertest';
+import { keysOf, startE2eApp } from './helpers/e2e-app.js';
+
+const CATALOGS = '/api/inventory/catalogs';
+const DISCS = '/api/discs';
+
+describe('Discs and numbering (e2e)', () => {
+  let e2e: Awaited<ReturnType<typeof startE2eApp>>;
+  let ids: string[];
+
+  const api = () => e2e.api();
+  const asAdmin = (req: request.Test) => e2e.asAdmin(req);
+  const addCatalog = async (kind: string, name: string) =>
+    (
+      await asAdmin(api().post(`${CATALOGS}/${kind}`))
+        .send({ name })
+        .expect(201)
+    ).body.id as string;
+  const assign = (id: string, series: string, sequence: number) =>
+    asAdmin(api().put(`${DISCS}/${id}/number`)).send({ series, sequence });
+  const next = async (series: string) =>
+    (
+      await asAdmin(api().get(`${DISCS}/next-number?series=${series}`)).expect(
+        200,
+      )
+    ).body;
+
+  beforeAll(async () => {
+    e2e = await startE2eApp();
+    const reference = (
+      await asAdmin(api().post('/api/inventory/references'))
+        .send({
+          materialId: await addCatalog('materials', 'Zirconio'),
+          brandId: await addCatalog('brands', 'Aidite'),
+          discTypeId: await addCatalog('disc-types', 'Multicapa'),
+          colorId: await addCatalog('colors', 'A2'),
+          diameter: 98,
+          height: 18,
+        })
+        .expect(201)
+    ).body.id as string;
+    await asAdmin(api().post('/api/inventory/intakes'))
+      .send({
+        supplier: 'Dental Mayor',
+        invoiceNumber: 'D-1',
+        date: '2026-12-10',
+        items: [{ referenceId: reference, quantity: 8 }],
+      })
+      .expect(201);
+    ids = (
+      await asAdmin(api().get(`${DISCS}?unnumbered=true`)).expect(200)
+    ).body.map((d: { id: string }) => d.id);
+  });
+  afterAll(() => e2e.close());
+
+  it('is closed to anonymous (401) and technicians (403)', async () => {
+    await api().get(DISCS).expect(401);
+    await e2e.asTech(api().get(DISCS)).expect(403);
+  });
+
+  it('lists the discs an intake created, without number, with minimal fields', async () => {
+    expect(ids).toHaveLength(8);
+    const res = await asAdmin(api().get(`${DISCS}/${ids[0]}`)).expect(200);
+    expect(keysOf(res.body)).toEqual([
+      'id',
+      'number',
+      'reference',
+      'referenceId',
+      'status',
+    ]);
+    expect(res.body).toMatchObject({
+      number: null,
+      status: 'AVAILABLE',
+      reference: '98×18 A2',
+    });
+  });
+
+  it('suggests the first number of each series', async () => {
+    expect(await next('NUMERIC')).toEqual({
+      series: 'NUMERIC',
+      sequence: 228,
+      number: '#228',
+    });
+    expect((await next('PM')).number).toBe('PM10');
+    expect((await next('J')).number).toBe('J01');
+    await asAdmin(api().get(`${DISCS}/next-number?series=X`)).expect(400);
+    await asAdmin(api().get(`${DISCS}/next-number`)).expect(400);
+  });
+
+  it('assigns a number, then the suggestion moves on within that series only', async () => {
+    const res = await assign(ids[0], 'NUMERIC', 228).expect(200);
+    expect(res.body.number).toBe('#228');
+    expect((await next('NUMERIC')).number).toBe('#229');
+    expect((await next('PM')).number).toBe('PM10');
+    expect(
+      (await asAdmin(api().get(`${DISCS}?unnumbered=true`)).expect(200)).body,
+    ).toHaveLength(7);
+  });
+
+  it('refuses a repeated number in the same series, even if its disc was retired', async () => {
+    await e2e.prisma.disc.update({
+      where: { id: ids[0] },
+      data: { status: 'RETIRED' },
+    });
+    const res = await assign(ids[1], 'NUMERIC', 228).expect(409);
+    expect(res.body.code).toBe('NUMBER_TAKEN');
+    expect((await next('NUMERIC')).number).toBe('#229'); // el número del retirado sigue contando
+  });
+
+  it('allows the same sequence in a different series', async () => {
+    expect((await assign(ids[1], 'PM', 10).expect(200)).body.number).toBe(
+      'PM10',
+    );
+    expect((await assign(ids[2], 'J', 10).expect(200)).body.number).toBe('J10');
+  });
+
+  it('does not renumber, does not number unavailable discs and validates the body', async () => {
+    expect((await assign(ids[1], 'PM', 11).expect(409)).body.code).toBe(
+      'DISC_ALREADY_NUMBERED',
+    );
+    expect((await assign(ids[0], 'NUMERIC', 300).expect(422)).body.code).toBe(
+      'DISC_NOT_AVAILABLE',
+    ); // retirado
+    await assign(ids[3], 'PM', 0).expect(400);
+    await assign(ids[3], 'PM', 1.5).expect(400);
+    await assign(ids[3], 'ZZ', 5).expect(400);
+    await assign('123e4567-e89b-12d3-a456-426614174000', 'PM', 50).expect(404);
+  });
+
+  it('concurrency: two simultaneous assignments of the same number — exactly one wins', async () => {
+    const statuses = (
+      await Promise.all([assign(ids[3], 'J', 50), assign(ids[4], 'J', 50)])
+    )
+      .map((r) => r.status)
+      .sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+    expect(
+      await e2e.prisma.disc.count({ where: { series: 'J', sequence: 50 } }),
+    ).toBe(1);
+  });
+
+  it('concurrency: the same disc numbered twice at once ends with one number', async () => {
+    const statuses = (
+      await Promise.all([assign(ids[5], 'PM', 60), assign(ids[5], 'PM', 61)])
+    )
+      .map((r) => r.status)
+      .sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+    const disc = await e2e.prisma.disc.findUniqueOrThrow({
+      where: { id: ids[5] },
+    });
+    expect(disc.series).toBe('PM');
+    expect([60, 61]).toContain(disc.sequence);
+  });
+
+  it('filters by status and reference', async () => {
+    const retired = (
+      await asAdmin(api().get(`${DISCS}?status=RETIRED`)).expect(200)
+    ).body;
+    expect(retired.map((d: { id: string }) => d.id)).toEqual([ids[0]]);
+    await asAdmin(api().get(`${DISCS}?status=NOPE`)).expect(400);
+  });
+});
