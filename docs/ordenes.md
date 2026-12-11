@@ -22,6 +22,18 @@ La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rech
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/orders` | Lista, las más recientes primero. Filtros: `area`, `priority`, `authorization` (órdenes con algún procedimiento así), `number` y `client` (contienen el texto). Paginada: `limit` (1–200, por defecto 50) y `offset`. Responde `{ items, total }` |
+| `POST /api/orders` | Crea una orden a mano (ver abajo) |
 | `GET /api/orders/:id` | Una orden con sus procedimientos (`404 ORDER_NOT_FOUND`) |
 
-Crear órdenes a mano (#25), la autorización por procedimiento (#24), el cambio de área (#26) y la prioridad con fecha comprometida (#27) llegan en sus propios issues.
+La autorización por procedimiento (#24), el cambio de área (#26) y la prioridad con fecha comprometida (#27) llegan en sus propios issues.
+
+## Crear una orden a mano
+
+`POST /api/orders` `{ number, client, area, priority?, procedures: [{ workType, pieces }] }` → `201` con la orden.
+
+- **Área obligatoria y sin valor por defecto** (`LAB` o `CLINIC`): sin ella `400`. Las de clínica las crea Camila a mano.
+- **Número de orden:** de 1 a 5 dígitos, se guarda con 5 y ceros (`26` → `00026`). Es **único**: `26` y `00026` son la misma orden (`409 ORDER_NUMBER_TAKEN`); si no es un número válido, `422 ORDER_NUMBER_INVALID`. Camila lo escribe como viene en la orden física o digital; el sistema no lo inventa.
+- **Procedimientos:** al menos uno; cada uno con tipo de trabajo y piezas (≥ 1). Todos nacen **autorizados**.
+- **Prioridad:** `NORMAL` si no se indica.
+- **Atómica:** la orden y sus procedimientos se crean juntos o no se crea nada. Con dos peticiones simultáneas del mismo número gana una.
+- El estado de pago queda sin informar (`null`).

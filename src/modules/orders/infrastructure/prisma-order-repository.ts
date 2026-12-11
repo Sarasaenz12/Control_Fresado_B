@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { Conflict } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { OrderRecord } from '../domain/order.js';
 import {
   OrderRepository,
+  type NewOrder,
   type OrderFilter,
 } from '../application/order-repository.js';
 
@@ -64,5 +66,34 @@ export class PrismaOrderRepository extends OrderRepository {
       include: withProcedures,
     });
     return row ? toRecord(row) : null;
+  }
+
+  async create(order: NewOrder) {
+    try {
+      // Orden y procedimientos en una sola escritura anidada: o se crean todos o ninguno.
+      const row = await this.prisma.order.create({
+        data: {
+          number: order.number,
+          client: order.client,
+          area: order.area,
+          priority: order.priority,
+          receivedAt: order.receivedAt,
+          procedures: { create: order.procedures },
+        },
+        include: withProcedures,
+      });
+      return toRecord(row);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new Conflict(
+          'Ese número de orden ya existe.',
+          'ORDER_NUMBER_TAKEN',
+        );
+      }
+      throw error;
+    }
   }
 }

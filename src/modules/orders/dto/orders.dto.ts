@@ -16,3 +16,23 @@ export const listOrdersQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 export type ListOrdersQueryDto = z.infer<typeof listOrdersQuerySchema>;
+
+export const createOrderSchema = z.object({
+  /** Se escribe como llega en la orden; se normaliza a 5 dígitos (`26` → `00026`). */
+  number: z.string().trim().min(1).max(10),
+  client: z.string().trim().min(1).max(100),
+  /** Obligatoria y sin valor por defecto: Camila elige laboratorio o clínica. */
+  area: z.enum(ORDER_AREAS),
+  priority: z.enum(ORDER_PRIORITIES).optional(),
+  procedures: z
+    .array(
+      z.object({
+        workType: z.string().trim().min(1).max(60),
+        /** Unidad = pieza fresada, no diente. */
+        pieces: z.number().int().min(1).max(999),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+export type CreateOrderDto = z.infer<typeof createOrderSchema>;

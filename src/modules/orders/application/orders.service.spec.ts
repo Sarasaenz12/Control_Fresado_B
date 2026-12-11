@@ -1,6 +1,6 @@
 import { NotFound } from '../../../common/errors/domain-error.js';
 import type { OrderRecord } from '../domain/order.js';
-import { OrdersService } from './orders.service.js';
+import { OrdersService, type CreateOrderInput } from './orders.service.js';
 import { InMemoryOrders } from './testing/in-memory-orders.js';
 
 const order = (
@@ -123,5 +123,71 @@ describe('OrdersService', () => {
     expect(
       (await s.list({ limit: 2, offset: 2 })).items.map((o) => o.number),
     ).toEqual(['00001']);
+  });
+});
+
+describe('OrdersService.create', () => {
+  const NOW = new Date('2026-12-11T15:00:00Z');
+  const setup = (...rows: OrderRecord[]) => {
+    const repo = new InMemoryOrders(rows);
+    return { service: new OrdersService(repo, () => NOW), repo };
+  };
+  const input = (over: Partial<CreateOrderInput> = {}): CreateOrderInput => ({
+    number: '26',
+    client: '  Cliente   Demo ',
+    area: 'CLINIC',
+    procedures: [{ workType: ' Corona ', pieces: 2 }],
+    ...over,
+  });
+
+  it('creates an order with the chosen area, normal priority, authorized procedures and a five-digit number', async () => {
+    const view = await setup().service.create(input());
+    expect(view).toMatchObject({
+      number: '00026',
+      client: 'Cliente Demo',
+      area: 'CLINIC',
+      priority: 'NORMAL',
+      paymentStatus: null,
+      receivedAt: '2026-12-11T15:00:00.000Z',
+      countablePieces: 2,
+      pendingQuote: false,
+    });
+    expect(view.procedures).toEqual([
+      expect.objectContaining({
+        workType: 'Corona',
+        pieces: 2,
+        authorization: 'AUTHORIZED',
+      }),
+    ]);
+  });
+
+  it('keeps the priority Camila chooses', async () => {
+    expect(
+      (await setup().service.create(input({ priority: 'PRIME' }))).priority,
+    ).toBe('PRIME');
+  });
+
+  it('rejects a number that is not one to five digits', async () => {
+    for (const number of ['', 'JG', '123456', '0']) {
+      await expect(
+        setup().service.create(input({ number })),
+      ).rejects.toMatchObject({ code: 'ORDER_NUMBER_INVALID' });
+    }
+  });
+
+  it('rejects a duplicate number even when written with other zeros', async () => {
+    const { service } = setup(order('00026'));
+    await expect(service.create(input({ number: '26' }))).rejects.toMatchObject(
+      { code: 'ORDER_NUMBER_TAKEN' },
+    );
+    await expect(
+      service.create(input({ number: '00026' })),
+    ).rejects.toMatchObject({ code: 'ORDER_NUMBER_TAKEN' });
+  });
+
+  it('is findable after creation', async () => {
+    const { service } = setup();
+    const created = await service.create(input());
+    expect((await service.get(created.id)).number).toBe('00026');
   });
 });

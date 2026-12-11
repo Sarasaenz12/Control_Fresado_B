@@ -1,5 +1,10 @@
+import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { OrderRecord } from '../../domain/order.js';
-import { OrderRepository, type OrderFilter } from '../order-repository.js';
+import {
+  OrderRepository,
+  type NewOrder,
+  type OrderFilter,
+} from '../order-repository.js';
 
 /** Repositorio en memoria para las pruebas del servicio. */
 export class InMemoryOrders extends OrderRepository {
@@ -34,5 +39,29 @@ export class InMemoryOrders extends OrderRepository {
 
   findById(id: string) {
     return Promise.resolve(this.rows.find((o) => o.id === id) ?? null);
+  }
+
+  create(order: NewOrder) {
+    if (this.rows.some((o) => o.number === order.number)) {
+      return Promise.reject(
+        new Conflict('Ese número de orden ya existe.', 'ORDER_NUMBER_TAKEN'),
+      );
+    }
+    const created: OrderRecord = {
+      id: `order-${this.rows.length + 1}`,
+      number: order.number,
+      client: order.client,
+      area: order.area,
+      priority: order.priority,
+      paymentStatus: null,
+      receivedAt: order.receivedAt,
+      procedures: order.procedures.map((p, i) => ({
+        id: `proc-${this.rows.length + 1}-${i + 1}`,
+        ...p,
+        authorization: 'AUTHORIZED' as const,
+      })),
+    };
+    this.rows.push(created);
+    return Promise.resolve({ ...created });
   }
 }
