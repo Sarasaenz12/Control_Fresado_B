@@ -38,6 +38,8 @@ export interface MoveInput {
   from: ProductionState;
   to: ProductionState;
   changedById: string;
+  /** Motivo ya normalizado, o null. */
+  reason: string | null;
   at: Date;
 }
 
@@ -47,8 +49,9 @@ export abstract class ProductionRepository {
   abstract listStates(): Promise<StateRow[]>;
   abstract findState(procedureId: string): Promise<StateRow | null>;
   /**
-   * Cambia el estado solo si el procedimiento sigue en `from` (la base es el candado): si otra petición lo movió
-   * antes lanza `Conflict` (`PRODUCTION_STATE_CHANGED`) y no queda nada a medias.
+   * Cambia el estado y deja el rastro en el historial (de qué a qué, quién, cuándo, motivo) en una sola transacción.
+   * Solo si el procedimiento sigue en `from` (la base es el candado): si otra petición lo movió antes lanza
+   * `Conflict` (`PRODUCTION_STATE_CHANGED`) y no queda nada a medias.
    */
   abstract move(input: MoveInput): Promise<StateRow>;
 }

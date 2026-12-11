@@ -9,6 +9,8 @@ import {
 
 export class InMemoryProduction extends ProductionRepository {
   readonly rows = new Map<string, StateRow>();
+  /** Historial de cambios (solo se agrega). */
+  readonly changes: MoveInput[] = [];
 
   listStates() {
     return Promise.resolve([...this.rows.values()].map((r) => ({ ...r })));
@@ -32,6 +34,7 @@ export class InMemoryProduction extends ProductionRepository {
       updatedAt: input.at,
     };
     this.rows.set(input.procedureId, row);
+    this.changes.push({ ...input });
     return Promise.resolve({ ...row });
   }
 }

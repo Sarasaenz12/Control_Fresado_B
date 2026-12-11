@@ -23,8 +23,21 @@
 - Pendiente de cotización o rechazado: `PROCEDURE_NOT_AUTHORIZED` (422). Mismo estado: `STATE_UNCHANGED` (422).
 - La base es el candado: con dos movimientos simultáneos desde el mismo estado solo uno se aplica (`PRODUCTION_STATE_CHANGED`, 409).
 - Moverse **no toca el pago ni borra fresados**.
-- Las reglas de quién puede retroceder o reabrir (#36) y el historial (#37) vienen en los issues siguientes.
+
+## Quién puede mover qué (RF-041)
+
+| | Edgar (`TECHNICIAN`) | Camila (`ADMIN`) |
+|---|---|---|
+| Entre Recibida, En producción y Lista (adelante y atrás) | sí, sin motivo | sí |
+| Entregar (`DELIVERED`) | solo desde Lista (`DELIVERY_REQUIRES_READY`, 422) | desde cualquier estado |
+| Reabrir una Entregada | **no** (`DELIVERED_REOPEN_ADMIN_ONLY`, 403): para él es final | sí, **con motivo obligatorio** (`REOPEN_REASON_REQUIRED`, 422) |
+
+- El **motivo** (campo `reason`, 3 a 200 caracteres, espacios limpiados) es opcional en los demás cambios (por ejemplo, para explicar un retroceso). Si se escribe y no vale, se rechaza (`MOVE_REASON_INVALID`), no se ignora.
+- **Todo cambio queda en el historial** (`ProductionChange`, solo se agrega): procedimiento, orden, de qué estado a cuál, quién, cuándo y el motivo. Se escribe **en la misma transacción** que el cambio de estado: no hay cambio sin rastro ni rastro sin cambio, y un movimiento rechazado no deja nada.
+- Moverse no toca el pago ni borra fresados verificados.
+- La consulta del historial por día y por usuario (solo Camila) viene en #37.
 
 ## Pendientes de confirmar
 
+- Edgar entrega desde Lista (supuesto: «Entregada es final para Edgar» significa que puede llegar a ella pero no salir). Si la entrega la hace solo Camila, es un cambio en `findMoveProblem`.
 - El tablero recorre todas las órdenes; sirve para el volumen de un laboratorio pequeño. Si crece, se acota por fecha de recepción.
