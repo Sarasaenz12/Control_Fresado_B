@@ -105,3 +105,23 @@ El detalle del ingreso trae `attachment` (`null` si no hay).
 - **Almacenamiento intercambiable:** el servicio depende del puerto `FileStorage`; hoy lo implementa `LocalFileStorage` (carpeta `UPLOADS_DIR`, por defecto `./uploads`, ignorada por git y **fuera del código**). Para S3 se escribe otro adaptador con el mismo puerto y se cambia el cableado del módulo; nada más se toca.
 - Al reemplazar o quitar, el archivo anterior se borra del almacenamiento; si falla el registro en la base, no queda un archivo huérfano.
 - **Respaldo:** la carpeta de adjuntos hay que incluirla en el respaldo junto con la base de datos.
+
+## Importación inicial desde el Excel de Camila
+
+Carga el inventario de zirconio de `INVENTARIO ZIRCONIO 2026.xlsx` como **ingresos**. Solo `ADMIN`. Dos pasos, siempre con el archivo (el servidor no guarda nada entre ellos):
+
+| Endpoint (multipart) | Campos | Qué hace |
+|---|---|---|
+| `POST /api/inventory/import/preview` | `file`, `date`, `mappings` | Calcula y muestra el plan. **No escribe nada.** |
+| `POST /api/inventory/import/apply` | lo mismo + `confirm=true` | Aplica. Sin `confirm=true` responde 400 y no escribe. |
+
+- **Qué lee:** las tablas de compras, que se reconocen por la cabecera `TAMAÑO` seguida de `# FACTURA` (en el archivo real: «ZIRCONIO NUEVO ST», «…DUO ML» y «…AIDITE Y CERCON»). Cada fila es un disco: medida (`98X18A2`) y factura (`MASTERDENT 5317` = proveedor + número). La tabla de **salidas** (uso de cada disco `#165`…) no se importa: eso es M3.
+- **`date`:** el Excel no trae la fecha de compra, así que Camila indica la que se registra en los ingresos. No se inventa.
+- **`mappings`:** el archivo no dice material, marca ni tipo de disco. Camila los asigna **por tabla**, en JSON: `{"ZIRCONIO NUEVO ST": {"materialId": "…", "brandId": "…", "discTypeId": "…"}}` (los ids salen de `/inventory/catalogs/...`). Una tabla sin asignar va completa a revisión.
+- **Plan:** las filas se agrupan por proveedor + factura → **un ingreso por factura**, con una línea por referencia (cantidad = número de filas). Las referencias que no existen se crean (sin stock mínimo); las que existen se reutilizan sin tocarlas. Los proveedores nuevos entran al catálogo.
+- **Cola de revisión (nada se inventa, RF-032):** cada fila que no se entiende se devuelve con su número de fila de Excel, la tabla y el motivo, y **no se escribe**: `SIZE_UNREADABLE` (p. ej. `98X18A2 AIDITE`), `INVOICE_MISSING`, `INVOICE_NUMBER_MISSING` (solo el proveedor), `SUPPLIER_MISSING`, `COLOR_UNKNOWN` (el color no está en el catálogo: se crea primero), `REFERENCE_INACTIVE`, `BLOCK_UNMAPPED`.
+- **Reimportar no duplica:** un ingreso es único por proveedor + factura, así que lo ya cargado se cuenta como `alreadyImported`. Cada ingreso es atómico; si la importación se corta a medias, basta repetirla.
+- **Validación pendiente (P8):** falta el conteo físico por referencia para comparar. La vista previa trae el total por referencia para esa comparación **antes** de aplicar.
+- **Límites:** archivo `.xlsx` (se comprueba que sea un zip), máximo `MAX_IMPORT_BYTES` (10 MB por defecto). Los Excel reales **no entran al repositorio ni a las pruebas**: las pruebas generan uno sintético.
+
+Resultado con el archivo real (solo cifras): de 39 filas de compras, 25 quedan listas y 14 van a revisión (9 sin número de factura y 5 con la marca pegada a la medida).

@@ -11,6 +11,10 @@ import { FileStorage } from './application/file-storage.js';
 import { IntakeAttachmentsService } from './application/intake-attachments.service.js';
 import { LocalFileStorage } from './infrastructure/local-file-storage.js';
 import { IntakeAttachmentsController } from './intake-attachments.controller.js';
+import { InventoryImportService } from './application/inventory-import.service.js';
+import { SpreadsheetReader } from './application/spreadsheet-reader.js';
+import { ExcelSpreadsheetReader } from './infrastructure/excel-spreadsheet-reader.js';
+import { InventoryImportController } from './inventory-import.controller.js';
 import { StockRepository } from './application/stock-repository.js';
 import { StockService } from './application/stock.service.js';
 import { PrismaStockRepository } from './infrastructure/prisma-stock-repository.js';
@@ -30,6 +34,7 @@ import { ReferencesController } from './references.controller.js';
     IntakesController,
     IntakeAttachmentsController,
     StockController,
+    InventoryImportController,
   ],
   providers: [
     { provide: CatalogRepository, useClass: PrismaCatalogRepository },
@@ -58,6 +63,37 @@ import { ReferencesController } from './references.controller.js';
           intakes,
           storage,
           config.get('MAX_UPLOAD_BYTES'),
+        ),
+    },
+    { provide: SpreadsheetReader, useClass: ExcelSpreadsheetReader },
+    {
+      provide: InventoryImportService,
+      inject: [
+        SpreadsheetReader,
+        CatalogRepository,
+        ReferenceRepository,
+        ReferencesService,
+        IntakeRepository,
+        IntakesService,
+        ConfigService,
+      ],
+      useFactory: (
+        sheets: SpreadsheetReader,
+        catalogRepo: CatalogRepository,
+        referenceRepo: ReferenceRepository,
+        references: ReferencesService,
+        intakeRepo: IntakeRepository,
+        intakes: IntakesService,
+        config: ConfigService<Env, true>,
+      ) =>
+        new InventoryImportService(
+          sheets,
+          catalogRepo,
+          referenceRepo,
+          references,
+          intakeRepo,
+          intakes,
+          config.get('MAX_IMPORT_BYTES'),
         ),
     },
     { provide: StockRepository, useClass: PrismaStockRepository },

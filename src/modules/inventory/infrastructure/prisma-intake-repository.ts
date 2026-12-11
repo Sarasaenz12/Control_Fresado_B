@@ -50,6 +50,14 @@ export class PrismaIntakeRepository extends IntakeRepository {
     return row ? toRecord(row) : null;
   }
 
+  async findByInvoice(supplierId: string, invoiceNumber: string) {
+    const row = await this.prisma.intake.findUnique({
+      where: { supplierId_invoiceNumber: { supplierId, invoiceNumber } },
+      include: withLines,
+    });
+    return row ? toRecord(row) : null;
+  }
+
   async setAttachment(id: string, attachment: AttachmentMeta | null) {
     const row = await this.prisma.intake.update({
       where: { id },
