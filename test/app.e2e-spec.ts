@@ -20,6 +20,7 @@ import {
 import { Public } from '../src/common/security/access-control.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cleanDatabase } from './helpers/database.js';
+import { keysOf } from './helpers/e2e-app.js';
 
 const inputSchema = z.object({
   number: z.coerce.number().int().positive(),
@@ -98,11 +99,7 @@ describe('API (e2e, with the test database)', () => {
         status: 404,
         code: 'NOT_FOUND',
       });
-      expect(Object.keys(res.body).sort()).toEqual([
-        'code',
-        'message',
-        'status',
-      ]);
+      expect(keysOf(res.body)).toEqual(['code', 'message', 'status']);
       expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     });
 
