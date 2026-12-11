@@ -515,14 +515,20 @@ describe('Discs and numbering (e2e)', () => {
   describe('number correction', () => {
     const correct = (id: string, body: object) =>
       asAdmin(api().put(`${DISCS}/${id}/number/correction`)).send(body);
-    const numbered = () =>
-      e2e.prisma.disc.findFirstOrThrow({
-        where: { series: 'NUMERIC', status: { not: 'DELETED' } },
-        orderBy: { sequence: 'asc' },
+    /** Disco propio de cada prueba (así no dependen de lo que dejaron las otras); `sequence` null = sin número. */
+    const fresh = async (sequence: number | null) => {
+      const base = await e2e.prisma.disc.findFirstOrThrow();
+      return e2e.prisma.disc.create({
+        data: {
+          referenceId: base.referenceId,
+          intakeId: base.intakeId,
+          series: sequence === null ? null : 'NUMERIC',
+          sequence,
+        },
       });
-
+    };
     it('moves to a free number, burns the old one with reason, who and when, and keeps the disc id', async () => {
-      const disc = await numbered();
+      const disc = await fresh(8001);
       const res = await correct(disc.id, {
         series: 'NUMERIC',
         sequence: 5000,
@@ -549,9 +555,7 @@ describe('Discs and numbering (e2e)', () => {
 
     it('never reuses a burned number, and the suggestion skips it', async () => {
       const burned = await e2e.prisma.burnedNumber.findFirstOrThrow();
-      const other = await e2e.prisma.disc.findFirstOrThrow({
-        where: { series: 'NUMERIC', sequence: { not: burned.sequence } },
-      });
+      const other = await fresh(8002);
       expect(
         (
           await correct(other.id, {
@@ -561,18 +565,13 @@ describe('Discs and numbering (e2e)', () => {
           }).expect(409)
         ).body.code,
       ).toBe('NUMBER_BURNED');
-      const unnumbered = await e2e.prisma.disc.findFirstOrThrow({
-        where: { series: null, status: 'AVAILABLE' },
-      });
+      const unnumbered = await fresh(null);
       expect(
         (await assign(unnumbered.id, 'NUMERIC', burned.sequence).expect(409))
           .body.code,
       ).toBe('NUMBER_BURNED');
       // corregir el disco más alto deja su número quemado y la sugerencia sigue más allá
-      const top = await e2e.prisma.disc.findFirstOrThrow({
-        where: { series: 'NUMERIC' },
-        orderBy: { sequence: 'desc' },
-      });
+      const top = await fresh(9500);
       await correct(top.id, {
         series: 'NUMERIC',
         sequence: 1,
@@ -587,10 +586,7 @@ describe('Discs and numbering (e2e)', () => {
     });
 
     it("refuses another disc's number, a missing reason, the same number, an unnumbered disc and technicians", async () => {
-      const [a, b] = await e2e.prisma.disc.findMany({
-        where: { series: 'NUMERIC' },
-        take: 2,
-      });
+      const [a, b] = [await fresh(8003), await fresh(8004)];
       expect(
         (
           await correct(a.id, {
@@ -615,9 +611,7 @@ describe('Discs and numbering (e2e)', () => {
           }).expect(422)
         ).body.code,
       ).toBe('NUMBER_UNCHANGED');
-      const bare = await e2e.prisma.disc.findFirstOrThrow({
-        where: { series: null },
-      });
+      const bare = await fresh(null);
       expect(
         (
           await correct(bare.id, {
@@ -638,9 +632,17 @@ describe('Discs and numbering (e2e)', () => {
     });
 
     it('works on a disc in use and keeps its use period linked', async () => {
+      const disc = await fresh(8005);
+      const edgar = (
+        await e2e.prisma.user.findUniqueOrThrow({
+          where: { email: 'tech@test.lab' },
+        })
+      ).id;
+      await asAdmin(api().post(`${DISCS}/${disc.id}/delivery`))
+        .send({ recipientId: edgar })
+        .expect(201);
       const use = await e2e.prisma.discUse.findFirstOrThrow({
-        where: { endedAt: null },
-        include: { disc: true },
+        where: { discId: disc.id },
       });
       await correct(use.discId, {
         series: 'J',
@@ -660,11 +662,7 @@ describe('Discs and numbering (e2e)', () => {
     });
 
     it('concurrency: two discs corrected to the same free number — one wins, the other conflicts', async () => {
-      const [a, b] = await e2e.prisma.disc.findMany({
-        where: { series: 'NUMERIC', status: { not: 'DELETED' } },
-        take: 2,
-        orderBy: { sequence: 'desc' },
-      });
+      const [a, b] = [await fresh(8006), await fresh(8007)];
       const statuses = (
         await Promise.all([
           correct(a.id, {
