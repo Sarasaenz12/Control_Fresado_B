@@ -8,6 +8,7 @@ import {
   findReturnDateProblem,
   type ReturnOutcome,
 } from '../domain/disc-return.js';
+import { normalizeReason } from '../domain/number-correction.js';
 import { normalizeHistoricalCode } from '../domain/historical-code.js';
 import {
   formatDiscNumber,
@@ -116,6 +117,55 @@ export class DiscsService {
       );
     }
     return toView(await this.discs.assignNumber(id, series, sequence));
+  }
+
+  /**
+   * Corrige el número de un disco ya numerado (solo Camila, con motivo). Va a un número libre: ni de otro disco
+   * (retirados incluidos) ni quemado. El número abandonado queda quemado y no se reutiliza. Se permite aunque el
+   * disco esté en uso o tenga fresados: estos se enlazan por el id interno, que no cambia.
+   */
+  async correctNumber(
+    id: string,
+    series: DiscSeries,
+    sequence: number,
+    rawReason: string,
+    correctedById: string,
+  ): Promise<DiscView> {
+    const reason = normalizeReason(rawReason);
+    if (reason === null) {
+      throw new BusinessRuleViolation(
+        'Escribe el motivo de la corrección.',
+        'REASON_REQUIRED',
+      );
+    }
+    const disc = await this.require(id);
+    if (disc.status === 'DELETED') {
+      throw new BusinessRuleViolation(
+        'El disco está eliminado.',
+        'DISC_NOT_AVAILABLE',
+      );
+    }
+    if (disc.series === null || disc.sequence === null) {
+      throw new BusinessRuleViolation(
+        'El disco no tiene número; asígnalo en lugar de corregirlo.',
+        'DISC_NOT_NUMBERED',
+      );
+    }
+    if (disc.series === series && disc.sequence === sequence) {
+      throw new BusinessRuleViolation(
+        'El número nuevo es el mismo que el actual.',
+        'NUMBER_UNCHANGED',
+      );
+    }
+    return toView(
+      await this.discs.correctNumber({
+        discId: id,
+        series,
+        sequence,
+        reason,
+        correctedById,
+      }),
+    );
   }
 
   /**

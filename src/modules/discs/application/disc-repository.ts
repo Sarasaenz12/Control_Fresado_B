@@ -20,6 +20,16 @@ export interface ReturnInput {
   returnedById: string;
 }
 
+export interface CorrectionInput {
+  discId: string;
+  series: DiscSeries;
+  sequence: number;
+  /** Motivo ya normalizado. */
+  reason: string;
+  /** Quien corrige (Camila). */
+  correctedById: string;
+}
+
 export interface DiscFilter {
   status?: DiscStatus;
   referenceId?: string;
@@ -31,7 +41,7 @@ export interface DiscFilter {
 export abstract class DiscRepository {
   abstract list(filter: DiscFilter): Promise<DiscRecord[]>;
   abstract findById(id: string): Promise<DiscRecord | null>;
-  /** Mayor secuencia usada en la serie (de cualquier disco, retirados incluidos), o null si no hay. */
+  /** Mayor secuencia usada en la serie (de cualquier disco, retirados y números quemados incluidos), o null si no hay. */
   abstract highestSequence(series: DiscSeries): Promise<number | null>;
   /**
    * Asigna el número solo si el disco aún no tiene uno. La base garantiza la unicidad por (serie, secuencia):
@@ -66,4 +76,12 @@ export abstract class DiscRepository {
    * lo devolvió antes lanza `Conflict` (`DISC_NOT_IN_USE`) y no queda nada a medias.
    */
   abstract returnDisc(input: ReturnInput): Promise<DiscRecord>;
+
+  /**
+   * Corrige el número de un disco ya numerado, en una transacción: el número anterior queda **quemado** (con motivo,
+   * quién y cuándo) y el disco pasa al nuevo. El nuevo debe estar libre: ni de otro disco, ni retirado, ni quemado.
+   * Lanza `Conflict`: `NUMBER_TAKEN` (de otro disco), `NUMBER_BURNED` (quemado) o `DISC_NOT_NUMBERED`.
+   * El disco conserva su id interno, así que sus fresados siguen enlazados.
+   */
+  abstract correctNumber(input: CorrectionInput): Promise<DiscRecord>;
 }

@@ -29,6 +29,7 @@ model User {
   usesReceived  DiscUse[] @relation("UseRecipient")
   usesDelivered DiscUse[] @relation("UseDeliveredBy")
   usesReturned  DiscUse[] @relation("UseReturnedBy")
+  burnedNumbers BurnedNumber[]
 }
 
 /// Listas administrables (material, marca, tipo de disco, color) que usan las referencias.
@@ -150,6 +151,7 @@ model Disc {
   reference DiscReference @relation(fields: [referenceId], references: [id])
   intake    Intake        @relation(fields: [intakeId], references: [id])
   uses      DiscUse[]
+  burned    BurnedNumber[]
 
   /// Un número no se reutiliza jamás: la restricción cubre también a los retirados (nunca se borran filas).
   @@unique([series, sequence])
@@ -185,4 +187,23 @@ model DiscUse {
 
   @@index([discId])
   @@index([recipientId, endedAt])
+}
+
+/// Número abandonado por una corrección: queda quemado y no se reutiliza jamás (como el de un retirado).
+/// Guarda el motivo, quién y cuándo (rastro de la corrección hasta que exista la auditoría general, M8).
+model BurnedNumber {
+  id         String     @id @default(uuid())
+  series     DiscSeries
+  sequence   Int
+  reason     String
+  /// El disco que tenía ese número.
+  discId     String
+  burnedById String
+  burnedAt   DateTime   @default(now())
+
+  disc     Disc @relation(fields: [discId], references: [id])
+  burnedBy User @relation(fields: [burnedById], references: [id])
+
+  @@unique([series, sequence])
+  @@index([discId])
 }

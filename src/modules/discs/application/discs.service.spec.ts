@@ -368,3 +368,118 @@ describe('DiscsService.returnDisc', () => {
     ).rejects.toMatchObject({ code: 'DISC_NOT_IN_USE' });
   });
 });
+
+describe('DiscsService.correctNumber', () => {
+  const two = () =>
+    setup(
+      disc('a', { series: 'NUMERIC', sequence: 228 }),
+      disc('b', { series: 'NUMERIC', sequence: 229 }),
+    );
+
+  it('moves the disc to a free number, burns the old one and keeps the disc id', async () => {
+    const { service, repo } = two();
+    const view = await service.correctNumber(
+      'a',
+      'NUMERIC',
+      300,
+      '  Se escribió mal   en el disco ',
+      'camila',
+    );
+    expect(view).toMatchObject({ id: 'a', number: '#300' });
+    expect(repo.burned).toEqual([
+      {
+        series: 'NUMERIC',
+        sequence: 228,
+        reason: 'Se escribió mal en el disco',
+        discId: 'a',
+        byId: 'camila',
+      },
+    ]);
+  });
+
+  it('a burned number is never reused: not by correction, not by assignment, not by the suggestion', async () => {
+    const { service } = setup(
+      disc('a', { series: 'NUMERIC', sequence: 228 }),
+      disc('b', { series: 'NUMERIC', sequence: 300 }),
+      disc('c'),
+    );
+    await service.correctNumber(
+      'a',
+      'NUMERIC',
+      400,
+      'Corrección de prueba',
+      'camila',
+    ); // quema el #228
+    await expect(
+      service.correctNumber('b', 'NUMERIC', 228, 'Volver al viejo', 'camila'),
+    ).rejects.toMatchObject({ code: 'NUMBER_BURNED' });
+    await expect(
+      service.assignNumber('c', 'NUMERIC', 228),
+    ).rejects.toMatchObject({ code: 'NUMBER_BURNED' });
+    // si el mayor quemado fuera el último, la sugerencia tampoco lo reutiliza
+    await service.correctNumber(
+      'a',
+      'NUMERIC',
+      10,
+      'Bajar por error de serie',
+      'camila',
+    ); // quema el #400
+    expect((await service.suggestNumber('NUMERIC')).sequence).toBe(401);
+  });
+
+  it('refuses the number of another disc, retired ones included', async () => {
+    const { service } = setup(
+      disc('a', { series: 'NUMERIC', sequence: 228 }),
+      disc('b', { series: 'NUMERIC', sequence: 229, status: 'RETIRED' }),
+    );
+    await expect(
+      service.correctNumber('a', 'NUMERIC', 229, 'Quiero ese', 'camila'),
+    ).rejects.toMatchObject({ code: 'NUMBER_TAKEN' });
+  });
+
+  it('can change the series too, and refuses the same number', async () => {
+    const { service } = two();
+    expect(
+      await service.correctNumber(
+        'a',
+        'PM',
+        10,
+        'Era un disco de PMMA',
+        'camila',
+      ),
+    ).toMatchObject({ number: 'PM10' });
+    await expect(
+      service.correctNumber('b', 'NUMERIC', 229, 'Sin cambio real', 'camila'),
+    ).rejects.toMatchObject({ code: 'NUMBER_UNCHANGED' });
+  });
+
+  it('requires a reason', async () => {
+    const { service, repo } = two();
+    for (const reason of ['', '  ', 'x']) {
+      await expect(
+        service.correctNumber('a', 'NUMERIC', 300, reason, 'camila'),
+      ).rejects.toMatchObject({ code: 'REASON_REQUIRED' });
+    }
+    expect(repo.burned).toHaveLength(0);
+  });
+
+  it('works on a disc that is in use, but not on an unnumbered, an unknown or a deleted one', async () => {
+    const { service } = setup(
+      disc('a', { series: 'NUMERIC', sequence: 228, status: 'IN_USE' }),
+      disc('u'),
+      disc('d', { series: 'NUMERIC', sequence: 229, status: 'DELETED' }),
+    );
+    expect(
+      await service.correctNumber('a', 'NUMERIC', 300, 'Mal anotado', 'camila'),
+    ).toMatchObject({ number: '#300', status: 'IN_USE' });
+    await expect(
+      service.correctNumber('u', 'NUMERIC', 301, 'Sin número aún', 'camila'),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_NUMBERED' });
+    await expect(
+      service.correctNumber('d', 'NUMERIC', 302, 'Eliminado', 'camila'),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_AVAILABLE' });
+    await expect(
+      service.correctNumber('nope', 'NUMERIC', 303, 'No existe', 'camila'),
+    ).rejects.toBeInstanceOf(NotFound);
+  });
+});

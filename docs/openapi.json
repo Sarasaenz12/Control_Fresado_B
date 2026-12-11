@@ -1162,6 +1162,67 @@
         ]
       }
     },
+    "/api/discs/{id}/number/correction": {
+      "put": {
+        "operationId": "DiscsController_correct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "series": {
+                    "type": "string",
+                    "enum": [
+                      "NUMERIC",
+                      "PM",
+                      "J"
+                    ]
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999999
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "series",
+                  "sequence",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Corrige el número (motivo obligatorio): va a un número libre y el anterior queda quemado",
+        "tags": [
+          "discs"
+        ]
+      }
+    },
     "/api/discs/{id}/historical-code": {
       "put": {
         "operationId": "DiscsController_setHistoricalCode",
