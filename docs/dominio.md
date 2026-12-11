@@ -13,3 +13,7 @@ Decididas por Sara; no reabrir sin que lo pida. Detalle y motivos en el reposito
 9. Unidad de conteo: pieza fresada válida (no diente).
 10. Fuera de V1: integración con la fresadora, desgaste/capacidad restante, notificaciones externas, facturación fiscal, precios y cobros.
 11. Lo inventado nunca entra: la lectura automática (OCR) no completa datos faltantes.
+
+## Alcance de Edgar (laboratorio)
+
+Decisión de Sara, 11-dic-2026: Edgar (`TECHNICIAN`) **solo ve el tablero de producción, nada más**. No hay «Mis discos» ni historial propio; no consulta discos, existencias, ingresos ni catálogos. Lo que haga en el tablero se audita como cualquier cambio. Camila (`ADMIN`) conserva todo.

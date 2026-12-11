@@ -38,7 +38,7 @@ Dos guards globales, en este orden: `JwtAuthGuard` (sesión → 401) y `RolesGua
 | Ruta | Anónimo | Camila (ADMIN) | Edgar (TECHNICIAN) |
 |---|---|---|---|
 | `@Public()` | 200 | 200 | 200 |
-| `@Roles('ADMIN','TECHNICIAN')` (p. ej. «mis discos») | 401 | 200 | 200 |
+| `@Roles('ADMIN','TECHNICIAN')` (p. ej. el tablero de producción) | 401 | 200 | 200 |
 | `@Roles('ADMIN')` (inventario, reportes, configuración) | 401 | 200 | **403** |
 | sin `@Roles` | 401 | 200 | **403** |
 
