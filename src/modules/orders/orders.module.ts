@@ -15,6 +15,7 @@ import { OrderSheetReader } from './application/order-sheet-reader.js';
 import { OrderSyncService } from './application/order-sync.service.js';
 import { UnconfiguredOrderSheetReader } from './application/unconfigured-order-sheet-reader.js';
 import { GoogleSheetsReader } from './infrastructure/google-sheets-reader.js';
+import { OrdersLookup } from './application/orders-lookup.js';
 import { OrdersService } from './application/orders.service.js';
 import { PrismaOrderRepository } from './infrastructure/prisma-order-repository.js';
 import { OrdersController } from './orders.controller.js';
@@ -22,8 +23,10 @@ import { OrdersController } from './orders.controller.js';
 /** Módulo Orders. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
   controllers: [OrdersController, OrderDocumentsController],
+  exports: [OrdersLookup],
   providers: [
     { provide: OrderRepository, useClass: PrismaOrderRepository },
+    { provide: OrdersLookup, useExisting: OrderRepository },
     {
       provide: OrderDocumentRepository,
       useClass: PrismaOrderDocumentRepository,

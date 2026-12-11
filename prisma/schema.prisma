@@ -26,13 +26,14 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  usesReceived  DiscUse[] @relation("UseRecipient")
-  usesDelivered DiscUse[] @relation("UseDeliveredBy")
-  usesReturned  DiscUse[] @relation("UseReturnedBy")
+  usesReceived         DiscUse[]             @relation("UseRecipient")
+  usesDelivered        DiscUse[]             @relation("UseDeliveredBy")
+  usesReturned         DiscUse[]             @relation("UseReturnedBy")
   authorizationChanges AuthorizationChange[]
   areaChanges          AreaChange[]
   orderDocuments       OrderDocument[]
-  burnedNumbers BurnedNumber[]
+  verifications        Verification[]
+  burnedNumbers        BurnedNumber[]
 }
 
 /// Listas administrables (material, marca, tipo de disco, color) que usan las referencias.
@@ -77,10 +78,10 @@ model DiscReference {
   code       String?
   active     Boolean @default(true)
 
-  material CatalogItem @relation("ReferenceMaterial", fields: [materialId], references: [id])
-  brand    CatalogItem @relation("ReferenceBrand", fields: [brandId], references: [id])
-  discType CatalogItem @relation("ReferenceDiscType", fields: [discTypeId], references: [id])
-  color    CatalogItem @relation("ReferenceColor", fields: [colorId], references: [id])
+  material CatalogItem  @relation("ReferenceMaterial", fields: [materialId], references: [id])
+  brand    CatalogItem  @relation("ReferenceBrand", fields: [brandId], references: [id])
+  discType CatalogItem  @relation("ReferenceDiscType", fields: [discTypeId], references: [id])
+  color    CatalogItem  @relation("ReferenceColor", fields: [colorId], references: [id])
   lines    IntakeLine[]
   discs    Disc[]
 
@@ -140,21 +141,22 @@ enum DiscSeries {
 /// Un disco físico. Nace disponible en un ingreso y conserva siempre su ingreso de origen.
 /// El número visible (#NNN) y las transiciones de estado llegan con M3.
 model Disc {
-  id          String     @id @default(uuid())
-  referenceId String
-  intakeId    String
-  status      DiscStatus @default(AVAILABLE)
+  id             String      @id @default(uuid())
+  referenceId    String
+  intakeId       String
+  status         DiscStatus  @default(AVAILABLE)
   /// Número visible = serie + secuencia; Camila lo asigna antes de entregar. Nulo hasta entonces.
-  series      DiscSeries?
-  sequence    Int?
+  series         DiscSeries?
+  sequence       Int?
   /// Etiqueta antigua fuera de las series (`#191JG`, `122 PMMA`): opcional, única y no entra a ningún contador.
-  historicalCode String? @unique
-  createdAt   DateTime   @default(now())
+  historicalCode String?     @unique
+  createdAt      DateTime    @default(now())
 
-  reference DiscReference @relation(fields: [referenceId], references: [id])
-  intake    Intake        @relation(fields: [intakeId], references: [id])
-  uses      DiscUse[]
-  burned    BurnedNumber[]
+  reference     DiscReference  @relation(fields: [referenceId], references: [id])
+  intake        Intake         @relation(fields: [intakeId], references: [id])
+  uses          DiscUse[]
+  verifications Verification[]
+  burned        BurnedNumber[]
 
   /// Un número no se reutiliza jamás: la restricción cubre también a los retirados (nunca se borran filas).
   @@unique([series, sequence])
@@ -170,22 +172,22 @@ enum UseOutcome {
 /// Periodo de uso de un disco: se abre al entregarlo a Edgar y se cierra al devolverlo (#20).
 /// Un disco puede tener varios periodos (reutilizable). Aquí queda quién, cuándo y a quién (auditoría de la entrega).
 model DiscUse {
-  id            String    @id @default(uuid())
+  id            String      @id @default(uuid())
   discId        String
   /// Quien recibe el disco (Edgar).
   recipientId   String
   /// Quien lo entrega (Camila).
   deliveredById String
-  deliveredAt   DateTime  @default(now())
+  deliveredAt   DateTime    @default(now())
   /// Fecha final (solo el día) y resultado: nulos mientras el periodo está abierto.
-  endedAt       DateTime? @db.Date
+  endedAt       DateTime?   @db.Date
   outcome       UseOutcome?
   /// Quien registró la devolución (Camila).
   returnedById  String?
 
-  disc        Disc @relation(fields: [discId], references: [id])
-  recipient   User @relation("UseRecipient", fields: [recipientId], references: [id])
-  deliveredBy User @relation("UseDeliveredBy", fields: [deliveredById], references: [id])
+  disc        Disc  @relation(fields: [discId], references: [id])
+  recipient   User  @relation("UseRecipient", fields: [recipientId], references: [id])
+  deliveredBy User  @relation("UseDeliveredBy", fields: [deliveredById], references: [id])
   returnedBy  User? @relation("UseReturnedBy", fields: [returnedById], references: [id])
 
   @@index([discId])
@@ -250,9 +252,10 @@ model Order {
   receivedAt    DateTime       @default(now())
   createdAt     DateTime       @default(now())
 
-  procedures OrderProcedure[]
-  areaChanges AreaChange[]
-  documents  OrderDocument[]
+  procedures    OrderProcedure[]
+  areaChanges   AreaChange[]
+  documents     OrderDocument[]
+  verifications Verification[]
 
   @@index([area])
   @@index([receivedAt])
@@ -266,8 +269,9 @@ model OrderProcedure {
   pieces        Int
   authorization Authorization @default(AUTHORIZED)
 
-  order   Order                @relation(fields: [orderId], references: [id])
-  changes AuthorizationChange[]
+  order         Order                 @relation(fields: [orderId], references: [id])
+  changes       AuthorizationChange[]
+  verifications Verification[]
 
   @@index([orderId])
   @@index([authorization])
@@ -346,4 +350,31 @@ model OrderDocument {
   /// Una orden tiene a lo más un PDF de cada clase (los pendientes, con orderId nulo, no cuentan).
   @@unique([orderId, kind])
   @@index([reviewReason])
+}
+
+/// Fresado confirmado por Camila: piezas válidas de un procedimiento hechas con un disco (RF-010).
+/// Enlaza por el id interno del disco. Las áreas quedan «congeladas» al verificar: los reportes cuentan por
+/// `orderArea` (el área del cliente de la orden), y `areaWarning` guarda la advertencia (no bloquea).
+model Verification {
+  id           String     @id @default(uuid())
+  orderId      String
+  procedureId  String
+  discId       String
+  pieces       Int
+  /// Para quién se pidió el disco (hoy se deduce de la serie: J = clínica); nulo si no se sabe.
+  discArea     OrderArea?
+  orderArea    OrderArea
+  areaWarning  Boolean
+  verifiedById String
+  verifiedAt   DateTime   @default(now())
+
+  order      Order          @relation(fields: [orderId], references: [id])
+  procedure  OrderProcedure @relation(fields: [procedureId], references: [id])
+  disc       Disc           @relation(fields: [discId], references: [id])
+  verifiedBy User           @relation(fields: [verifiedById], references: [id])
+
+  /// Un procedimiento se confirma una sola vez por disco (el doble clic no cuenta dos veces).
+  @@unique([procedureId, discId])
+  @@index([orderId])
+  @@index([discId])
 }
