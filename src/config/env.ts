@@ -18,6 +18,18 @@ const schema = z.object({
   UPLOADS_DIR: z.string().min(1).default('./uploads'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5_242_880), // 5 MB
   MAX_IMPORT_BYTES: z.coerce.number().int().positive().default(10_485_760), // 10 MB por Excel
+  // Zona horaria del laboratorio (IANA): define el «día» de recepción de una orden y su fecha comprometida.
+  LAB_TIMEZONE: z
+    .string()
+    .default('America/Bogota')
+    .refine((zone) => {
+      try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'LAB_TIMEZONE debe ser una zona horaria IANA válida (p. ej. America/Bogota)'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 min
   REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()

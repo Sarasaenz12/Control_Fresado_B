@@ -65,6 +65,7 @@ describe('OrdersService', () => {
       priority: 'NORMAL',
       paymentStatus: 'PARTIAL',
       receivedAt: '2026-12-10T10:00:00.000Z',
+      dueDate: '2026-12-15', // jueves + 3 días hábiles
       procedures: [
         { id: 'a', workType: 'Corona', pieces: 2, authorization: 'AUTHORIZED' },
         {
@@ -361,5 +362,38 @@ describe('OrdersService.changeArea', () => {
       service.changeArea('nope', 'CLINIC', 'camila'),
     ).rejects.toBeInstanceOf(NotFound);
     expect(repo.areaChanges).toHaveLength(0);
+  });
+});
+
+describe('OrdersService due date', () => {
+  const view = (
+    priority: 'NORMAL' | 'PRIME',
+    receivedAt: string,
+    timeZone?: string,
+  ) =>
+    new OrdersService(
+      new InMemoryOrders([
+        order('00026', { priority, receivedAt: new Date(receivedAt) }),
+      ]),
+      () => new Date(),
+      timeZone,
+    ).get('id-00026');
+
+  it('Normal is three business days, Prime one, skipping the weekend', async () => {
+    expect((await view('NORMAL', '2026-12-11T15:00:00Z')).dueDate).toBe(
+      '2026-12-16',
+    );
+    expect((await view('PRIME', '2026-12-11T15:00:00Z')).dueDate).toBe(
+      '2026-12-14',
+    );
+  });
+
+  it('counts the day of reception in the laboratory time zone', async () => {
+    expect((await view('PRIME', '2026-12-11T03:00:00Z')).dueDate).toBe(
+      '2026-12-11',
+    );
+    expect((await view('PRIME', '2026-12-11T03:00:00Z', 'UTC')).dueDate).toBe(
+      '2026-12-14',
+    );
   });
 });

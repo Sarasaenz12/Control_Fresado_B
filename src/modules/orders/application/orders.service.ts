@@ -2,6 +2,7 @@ import {
   BusinessRuleViolation,
   NotFound,
 } from '../../../common/errors/domain-error.js';
+import { dueDay } from '../domain/due-date.js';
 import { normalizeOrderNumber } from '../domain/order-number.js';
 import {
   countablePieces,
@@ -25,6 +26,8 @@ export interface OrderView {
   paymentStatus: OrderRecord['paymentStatus'];
   /** Instante de recepción (ISO 8601, UTC). */
   receivedAt: string;
+  /** Fecha comprometida (`AAAA-MM-DD`): Normal 3 días hábiles, Prime 1, desde el día de recepción. */
+  dueDate: string;
   procedures: ProcedureRecord[];
   /** Piezas que cuentan (sin los procedimientos rechazados). */
   countablePieces: number;
@@ -48,7 +51,7 @@ export interface OrderListView {
   total: number;
 }
 
-const toView = (o: OrderRecord): OrderView => ({
+const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   id: o.id,
   number: o.number,
   client: o.client,
@@ -56,6 +59,7 @@ const toView = (o: OrderRecord): OrderView => ({
   priority: o.priority,
   paymentStatus: o.paymentStatus,
   receivedAt: o.receivedAt.toISOString(),
+  dueDate: dueDay(o.priority, o.receivedAt, timeZone),
   procedures: o.procedures.map((p) => ({ ...p })),
   countablePieces: countablePieces(o.procedures),
   pendingQuote: hasPendingQuote(o.procedures),
@@ -66,7 +70,13 @@ export class OrdersService {
     private readonly orders: OrderRepository,
     /** Reloj inyectable: las pruebas fijan la hora. */
     private readonly now: () => Date = () => new Date(),
+    /** Zona horaria del laboratorio: de ella depende el día de recepción y, con él, la fecha comprometida. */
+    private readonly timeZone: string = 'America/Bogota',
   ) {}
+
+  private view(order: OrderRecord): OrderView {
+    return toView(order, this.timeZone);
+  }
 
   /**
    * Camila crea una orden a mano (p. ej. las de clínica). Número de 5 dígitos único; todos los procedimientos
@@ -91,18 +101,18 @@ export class OrdersService {
         pieces: p.pieces,
       })),
     });
-    return toView(created);
+    return this.view(created);
   }
 
   async list(filter: OrderFilter): Promise<OrderListView> {
     const { items, total } = await this.orders.list(filter);
-    return { items: items.map(toView), total };
+    return { items: items.map((o) => this.view(o)), total };
   }
 
   async get(id: string): Promise<OrderView> {
     const order = await this.orders.findById(id);
     if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
-    return toView(order);
+    return this.view(order);
   }
 
   /**
@@ -131,7 +141,7 @@ export class OrdersService {
         'AUTHORIZATION_UNCHANGED',
       );
     }
-    return toView(
+    return this.view(
       await this.orders.changeAuthorization({
         orderId,
         procedureId,
@@ -160,7 +170,7 @@ export class OrdersService {
         'AREA_UNCHANGED',
       );
     }
-    return toView(
+    return this.view(
       await this.orders.changeArea({
         orderId,
         from: order.area,

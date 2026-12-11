@@ -14,6 +14,16 @@ describe('validateEnv', () => {
     expect(env.CORS_ORIGIN).toBe('http://localhost:5173');
     expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
     expect(env.REFRESH_TOKEN_TTL_SECONDS).toBe(604_800);
+    expect(env.LAB_TIMEZONE).toBe('America/Bogota');
+  });
+
+  it('validates the laboratory time zone', () => {
+    expect(validateEnv({ ...base, LAB_TIMEZONE: 'UTC' }).LAB_TIMEZONE).toBe(
+      'UTC',
+    );
+    expect(() =>
+      validateEnv({ ...base, LAB_TIMEZONE: 'Mars/Olympus' }),
+    ).toThrow(/LAB_TIMEZONE/);
   });
 
   it('requires the token secrets and a minimum length for them', () => {

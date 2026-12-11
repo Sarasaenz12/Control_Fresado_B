@@ -443,4 +443,28 @@ describe('Orders (e2e)', () => {
       ).toBe(1);
     });
   });
+
+  describe('due date', () => {
+    it('Prime and Normal get their committed date from the business days after reception', async () => {
+      // 2026-12-11 es viernes: Prime = lunes, Normal = miércoles.
+      const make = (number: string, priority: 'NORMAL' | 'PRIME') =>
+        e2e.prisma.order.create({
+          data: {
+            number,
+            client: 'Cliente Fecha',
+            area: 'LAB',
+            priority,
+            receivedAt: new Date('2026-12-11T15:00:00Z'),
+            procedures: { create: [{ workType: 'Corona', pieces: 1 }] },
+          },
+        });
+      const prime = await make('00071', 'PRIME');
+      const normal = await make('00072', 'NORMAL');
+      const due = async (id: string) =>
+        (await e2e.asAdmin(api().get(`${ORDERS}/${id}`)).expect(200)).body
+          .dueDate;
+      expect(await due(prime.id)).toBe('2026-12-14');
+      expect(await due(normal.id)).toBe('2026-12-16');
+    });
+  });
 });
