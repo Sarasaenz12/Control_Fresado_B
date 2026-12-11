@@ -54,7 +54,7 @@ export class CatalogsService {
   ): Promise<CatalogItemView> {
     const { name, key } = normalizeCatalogName(kind, rawName);
     const existing = await this.repo.findByKey(kind, key);
-    if (!existing) return toView(await this.repo.create({ kind, name, key }));
+    if (!existing) return toView(await this.createOrReuse(kind, name, key));
     if (!existing.active) {
       throw new BusinessRuleViolation(
         'Ese elemento está desactivado; reactívalo para usarlo.',
@@ -62,6 +62,18 @@ export class CatalogsService {
       );
     }
     return toView(existing);
+  }
+
+  /** Si otra petición creó el mismo elemento justo antes, la base lo rechaza: se usa el que ya existe. */
+  private async createOrReuse(kind: CatalogKind, name: string, key: string) {
+    try {
+      return await this.repo.create({ kind, name, key });
+    } catch (error) {
+      const winner =
+        error instanceof Conflict ? await this.repo.findByKey(kind, key) : null;
+      if (!winner) throw error;
+      return winner;
+    }
   }
 
   async update(

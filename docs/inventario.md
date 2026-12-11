@@ -1,6 +1,6 @@
 # Inventario: catálogos y referencias
 
-Módulo `inventory` (M2). Hoy: catálogos de atributos (#69), referencias (#11) y proveedores (#12). Siguen ingresos (#13) y existencias (#14).
+Módulo `inventory` (M2). Hoy: catálogos de atributos (#69), referencias (#11), proveedores (#12) e ingresos (#13). Sigue existencias (#14).
 
 ## Catálogos de atributos (configuración)
 
@@ -52,3 +52,23 @@ Reglas:
 - **No hay DELETE:** se desactiva. Así nunca se pierde una referencia que ya tiene discos.
 - `minStock` es opcional (`null` = sin mínimo). El aviso de stock bajo vive solo en la app (#14).
 - Normalización de medidas: `formatSize` y `parseSize` (`domain/size.ts`) entienden `98X18A2`, `98x18 a2` y `98×18 A2`. `parseSize` lo usará la importación de Excel (#16); lo que no se entiende devuelve `null`, no se inventa.
+
+## Ingresos
+
+Un **ingreso** es una compra de discos de una o varias referencias, con proveedor, número de factura y fecha. Sin ubicaciones ni precios. Solo `ADMIN`.
+
+| Endpoint | Qué hace |
+|---|---|
+| `POST /api/inventory/intakes` | `{ supplier, invoiceNumber, date, items: [{ referenceId, quantity }] }` |
+| `GET /api/inventory/intakes` | Lista, el más reciente primero: `{ id, supplier, invoiceNumber, date, total }` |
+| `GET /api/inventory/intakes/:id` | Detalle con líneas: `items: [{ referenceId, name, quantity }]` |
+
+Reglas:
+
+- **El stock son los discos:** el ingreso crea **un disco `AVAILABLE` por cada unidad**, todo en **una transacción** (ingreso + líneas + discos). Si algo falla no queda nada a medias. No hay contador que se pueda pisar: dos ingresos simultáneos suman sus discos sin perder ninguno.
+- **Cada disco guarda su ingreso de origen** (`Disc.intakeId`) y su referencia. El número visible `#NNN` y los cambios de estado llegan con M3 (`discs`), que usará esta tabla.
+- **Factura única por proveedor:** `409 INVOICE_EXISTS`. El número se guarda normalizado (sin espacios sobrantes, en mayúscula): ` fe-100 `, `fe-100` y `FE-100` son el mismo número (pero `FE-100` y `FE 100` no: no se adivina). Lo garantiza la base de datos, también con dos peticiones simultáneas.
+- **Proveedor por nombre:** si es nuevo se agrega al catálogo; si ya existe (aunque se escriba distinto) se reutiliza. Un proveedor desactivado no se reutiliza en silencio (`422 CATALOG_ITEM_INACTIVE`). Un ingreso rechazado no crea el proveedor.
+- **Cantidades:** enteros de 1 a 1000 por línea (`400` si no; el dominio también rechaza ≤ 0). Una sola línea por referencia (`422 DUPLICATE_REFERENCE`).
+- Las referencias deben existir y estar activas (`422 REFERENCE_INVALID`).
+- **No se editan ni se borran.** Corregir un ingreso se hará con reversión y rastro (M8). El adjunto de la factura es opcional y llega con #15.

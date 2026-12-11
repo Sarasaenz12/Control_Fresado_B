@@ -23,6 +23,7 @@ export default defineConfig({
         'src/openapi.ts',
         'src/scripts/**',
         // Adaptadores sin lógica (HTTP y Prisma): los cubren las pruebas e2e contra PostgreSQL real.
+        'src/**/testing/**', // repositorios en memoria de las pruebas
         'src/**/*.controller.ts',
         'src/**/infrastructure/prisma-*.ts',
       ],

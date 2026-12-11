@@ -1,0 +1,84 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { Conflict } from '../../../common/errors/domain-error.js';
+import { PrismaService } from '../../../prisma/prisma.service.js';
+import {
+  IntakeRepository,
+  type IntakeRecord,
+  type NewIntake,
+} from '../application/intake-repository.js';
+
+const withLines = {
+  lines: { select: { referenceId: true, quantity: true } },
+} as const;
+type IntakeRow = Prisma.IntakeGetPayload<{ include: typeof withLines }>;
+
+const toRecord = (row: IntakeRow): IntakeRecord => ({
+  id: row.id,
+  supplierId: row.supplierId,
+  invoiceNumber: row.invoiceNumber,
+  date: row.date.toISOString().slice(0, 10),
+  items: row.lines,
+});
+
+@Injectable()
+export class PrismaIntakeRepository extends IntakeRepository {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async list() {
+    return (await this.prisma.intake.findMany({ include: withLines })).map(
+      toRecord,
+    );
+  }
+
+  async findById(id: string) {
+    const row = await this.prisma.intake.findUnique({
+      where: { id },
+      include: withLines,
+    });
+    return row ? toRecord(row) : null;
+  }
+
+  /**
+   * Una sola transacción: ingreso + líneas + un disco por unidad. Si algo falla no queda nada a medias.
+   * La unicidad (proveedor, factura) la garantiza la base de datos, así dos peticiones simultáneas no pasan las dos.
+   */
+  async create(data: NewIntake) {
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        const intake = await tx.intake.create({
+          data: {
+            supplierId: data.supplierId,
+            invoiceNumber: data.invoiceNumber,
+            date: new Date(data.date),
+            lines: { create: data.items },
+          },
+          include: withLines,
+        });
+        await tx.disc.createMany({
+          data: data.items.flatMap(({ referenceId, quantity }) =>
+            Array.from({ length: quantity }, () => ({
+              referenceId,
+              intakeId: intake.id,
+            })),
+          ),
+        });
+        return intake;
+      });
+      return toRecord(row);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new Conflict(
+          'Esa factura ya está registrada para ese proveedor.',
+          'INVOICE_EXISTS',
+        );
+      }
+      throw error;
+    }
+  }
+}
