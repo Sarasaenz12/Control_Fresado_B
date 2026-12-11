@@ -1,0 +1,22 @@
+name: Funcionalidad
+description: Una pieza nueva de un módulo
+labels: [feature]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué
+      description: Qué debe hacer, en términos del dominio (órdenes, discos, inventario…).
+    validations: { required: true }
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Lista verificable. Incluye los casos de rechazo.
+      placeholder: "- [ ] ..."
+    validations: { required: true }
+  - type: textarea
+    id: pendiente
+    attributes:
+      label: Pendiente de confirmar con Camila
+      description: Lo que no está decidido NO se inventa; anótalo aquí y añade la etiqueta `pendiente-camila`.

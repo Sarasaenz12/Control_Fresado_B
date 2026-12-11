@@ -13,6 +13,8 @@ Todo PR hacia `main` debe pasar dos checks de GitHub Actions: **`verificar`** y 
 | | `typecheck` (tsc) | hay errores de tipos |
 | | `arquitectura` (dependency-cruiser) | un módulo rompe los límites (ver `arquitectura.md`) |
 | | `build` | no compila |
+| | `test:e2e` (Vitest + PostgreSQL) | falla una prueba de la API contra la base real |
+| | Contrato OpenAPI | `docs/openapi.json` no coincide con el código (`npm run openapi`) |
 | | `test:cov` (Vitest) | falla una prueba o la cobertura baja del mínimo (80 % líneas/funciones, 70 % ramas) |
 | | SonarQube Cloud | la puerta de calidad no pasa |
 | `seguridad` | `npm audit` (producción) | hay vulnerabilidades altas o críticas |
