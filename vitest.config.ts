@@ -22,6 +22,9 @@ export default defineConfig({
         'src/app.setup.ts', // se prueba en e2e
         'src/openapi.ts',
         'src/scripts/**',
+        // Adaptadores sin lógica (HTTP y Prisma): los cubren las pruebas e2e contra PostgreSQL real.
+        'src/**/*.controller.ts',
+        'src/**/infrastructure/prisma-*.ts',
       ],
       // Umbral mínimo; sube a medida que entra la lógica de negocio (domain/ debería rondar 90 %+).
       thresholds: { lines: 80, functions: 80, branches: 70, statements: 80 },
