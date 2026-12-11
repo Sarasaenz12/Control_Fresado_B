@@ -6,6 +6,15 @@ import {
 import type { DiscRecord } from '../domain/disc.js';
 import { DiscsService } from './discs.service.js';
 import { InMemoryDiscs } from './testing/in-memory-discs.js';
+import { InMemoryUsers } from './testing/in-memory-users.js';
+import type { DirectoryUser } from './user-directory.js';
+
+const users: DirectoryUser[] = [
+  { id: 'edgar', name: 'Edgar', role: 'TECHNICIAN', active: true },
+  { id: 'camila', name: 'Camila', role: 'ADMIN', active: true },
+  { id: 'old', name: 'Antiguo', role: 'TECHNICIAN', active: false },
+];
+const NOW = new Date('2026-12-11T15:00:00Z');
 
 const disc = (id: string, over: Partial<DiscRecord> = {}): DiscRecord => ({
   id,
@@ -20,7 +29,10 @@ const disc = (id: string, over: Partial<DiscRecord> = {}): DiscRecord => ({
 
 function setup(...discs: DiscRecord[]) {
   const repo = new InMemoryDiscs(discs);
-  return { service: new DiscsService(repo), repo };
+  return {
+    service: new DiscsService(repo, new InMemoryUsers(users), () => NOW),
+    repo,
+  };
 }
 
 describe('DiscsService.suggestNumber', () => {
@@ -200,5 +212,76 @@ describe('DiscsService.setHistoricalCode', () => {
     await expect(service.setHistoricalCode('d', 'X1')).rejects.toMatchObject({
       code: 'DISC_NOT_AVAILABLE',
     });
+  });
+});
+
+describe('DiscsService.deliver', () => {
+  const numbered = (over: Partial<DiscRecord> = {}) =>
+    disc('a', { series: 'PM', sequence: 10, ...over });
+
+  it('moves the disc to in use and opens a use period with who, when and to whom', async () => {
+    const { service, repo } = setup(numbered());
+    const view = await service.deliver('a', 'edgar', 'camila');
+    expect(view).toEqual({
+      discId: 'a',
+      number: 'PM10',
+      status: 'IN_USE',
+      recipient: 'Edgar',
+      deliveredAt: '2026-12-11T15:00:00.000Z',
+    });
+    expect(repo.uses).toEqual([
+      {
+        id: 1,
+        discId: 'a',
+        recipientId: 'edgar',
+        deliveredById: 'camila',
+        at: NOW,
+      },
+    ]);
+    expect((await service.get('a')).status).toBe('IN_USE');
+  });
+
+  it('refuses a disc that has no number yet: Camila assigns it before delivering', async () => {
+    const { service, repo } = setup(disc('a'));
+    await expect(service.deliver('a', 'edgar', 'camila')).rejects.toMatchObject(
+      { code: 'DISC_NOT_NUMBERED' },
+    );
+    expect(repo.uses).toHaveLength(0);
+  });
+
+  it.each(['IN_USE', 'RETIRED', 'DELETED'] as const)(
+    'only an available disc can be delivered, not a %s one',
+    async (status) => {
+      const { service, repo } = setup(numbered({ status }));
+      await expect(
+        service.deliver('a', 'edgar', 'camila'),
+      ).rejects.toMatchObject({ code: 'DISC_NOT_AVAILABLE' });
+      expect(repo.uses).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ['an unknown person', 'nobody'],
+    ['a deactivated user', 'old'],
+    ['an administrator', 'camila'],
+  ])('refuses %s as the recipient', async (_n, recipientId) => {
+    const { service, repo } = setup(numbered());
+    const error = await service
+      .deliver('a', recipientId, 'camila')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BusinessRuleViolation);
+    expect(error).toMatchObject({ code: 'RECIPIENT_INVALID' });
+    expect(repo.uses).toHaveLength(0);
+  });
+
+  it('reports an unknown disc as not found and a second delivery as a conflict', async () => {
+    const { service } = setup(numbered());
+    await expect(
+      service.deliver('nope', 'edgar', 'camila'),
+    ).rejects.toBeInstanceOf(NotFound);
+    await service.deliver('a', 'edgar', 'camila');
+    await expect(service.deliver('a', 'edgar', 'camila')).rejects.toMatchObject(
+      { code: 'DISC_NOT_AVAILABLE' },
+    );
   });
 });

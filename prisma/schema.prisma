@@ -25,6 +25,9 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  usesReceived  DiscUse[] @relation("UseRecipient")
+  usesDelivered DiscUse[] @relation("UseDeliveredBy")
 }
 
 /// Listas administrables (material, marca, tipo de disco, color) que usan las referencias.
@@ -145,8 +148,30 @@ model Disc {
 
   reference DiscReference @relation(fields: [referenceId], references: [id])
   intake    Intake        @relation(fields: [intakeId], references: [id])
+  uses      DiscUse[]
 
   /// Un número no se reutiliza jamás: la restricción cubre también a los retirados (nunca se borran filas).
   @@unique([series, sequence])
   @@index([referenceId, status])
+}
+
+/// Periodo de uso de un disco: se abre al entregarlo a Edgar y se cierra al devolverlo (#20).
+/// Un disco puede tener varios periodos (reutilizable). Aquí queda quién, cuándo y a quién (auditoría de la entrega).
+model DiscUse {
+  id            String    @id @default(uuid())
+  discId        String
+  /// Quien recibe el disco (Edgar).
+  recipientId   String
+  /// Quien lo entrega (Camila).
+  deliveredById String
+  deliveredAt   DateTime  @default(now())
+  /// Nulo mientras el periodo está abierto.
+  endedAt       DateTime?
+
+  disc        Disc @relation(fields: [discId], references: [id])
+  recipient   User @relation("UseRecipient", fields: [recipientId], references: [id])
+  deliveredBy User @relation("UseDeliveredBy", fields: [deliveredById], references: [id])
+
+  @@index([discId])
+  @@index([recipientId, endedAt])
 }

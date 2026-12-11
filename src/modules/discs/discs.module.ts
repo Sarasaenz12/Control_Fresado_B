@@ -1,18 +1,24 @@
 import { Module } from '@nestjs/common';
 import { DiscRepository } from './application/disc-repository.js';
 import { DiscsService } from './application/discs.service.js';
+import { UsersModule } from '../users/index.js';
+import { UserDirectory } from './application/user-directory.js';
+import { UsersDirectory } from './infrastructure/users-directory.js';
 import { DiscsController } from './discs.controller.js';
 import { PrismaDiscRepository } from './infrastructure/prisma-disc-repository.js';
 
 /** Módulo Discs. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
+  imports: [UsersModule],
   controllers: [DiscsController],
   providers: [
     { provide: DiscRepository, useClass: PrismaDiscRepository },
+    { provide: UserDirectory, useClass: UsersDirectory },
     {
       provide: DiscsService,
-      inject: [DiscRepository],
-      useFactory: (discs: DiscRepository) => new DiscsService(discs),
+      inject: [DiscRepository, UserDirectory],
+      useFactory: (discs: DiscRepository, users: UserDirectory) =>
+        new DiscsService(discs, users),
     },
   ],
 })

@@ -1,13 +1,25 @@
-import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { AuthenticatedRequest } from '../auth/index.js';
 import { Roles } from '../../common/security/access-control.js';
 import { DiscsService } from './application/discs.service.js';
 import {
   assignNumberSchema,
+  deliverSchema,
   historicalCodeSchema,
   listDiscsQuerySchema,
   nextNumberQuerySchema,
   type AssignNumberDto,
+  type DeliverDto,
   type HistoricalCodeDto,
   type ListDiscsQueryDto,
   type NextNumberQueryDto,
@@ -72,5 +84,19 @@ export class DiscsController {
     @Body({ schema: historicalCodeSchema }) body: HistoricalCodeDto,
   ) {
     return this.discs.setHistoricalCode(id, body.code);
+  }
+
+  @Post(':id/delivery')
+  @ApiOperation({
+    summary:
+      'Entrega el disco a un técnico: disponible → en uso y abre el periodo de uso (quién, cuándo, a quién)',
+  })
+  deliver(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: deliverSchema }) body: DeliverDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    // El guard de autenticación ya dejó al usuario; quien entrega es siempre quien hace la petición.
+    return this.discs.deliver(id, body.recipientId, req.user!.userId);
   }
 }

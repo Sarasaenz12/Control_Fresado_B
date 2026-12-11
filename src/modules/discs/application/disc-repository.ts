@@ -1,6 +1,15 @@
 import type { DiscRecord, DiscStatus } from '../domain/disc.js';
 import type { DiscSeries } from '../domain/disc-number.js';
 
+export interface DeliveryInput {
+  discId: string;
+  /** Quien recibe (Edgar). */
+  recipientId: string;
+  /** Quien entrega (Camila). */
+  deliveredById: string;
+  at: Date;
+}
+
 export interface DiscFilter {
   status?: DiscStatus;
   referenceId?: string;
@@ -32,4 +41,10 @@ export abstract class DiscRepository {
     id: string,
     code: string | null,
   ): Promise<DiscRecord>;
+  /**
+   * Entrega atómica: en una sola transacción pasa el disco de disponible a en uso y abre su periodo de uso
+   * (quién, cuándo y a quién). Solo si el disco sigue disponible y numerado en ese instante: si otra petición
+   * lo entregó antes lanza `Conflict` (`DISC_NOT_AVAILABLE`) y no queda nada a medias.
+   */
+  abstract deliver(input: DeliveryInput): Promise<DiscRecord>;
 }

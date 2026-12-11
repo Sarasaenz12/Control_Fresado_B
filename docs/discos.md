@@ -24,6 +24,7 @@ No hay un contador global: hay **un consecutivo por serie**, y Camila **elige la
 | `GET /api/discs/:id` | Un disco |
 | `GET /api/discs/next-number?series=NUMERIC\|PM\|J` | `{ series, sequence, number }` sugerido |
 | `PUT /api/discs/:id/number` | `{ series, sequence }` asigna el número |
+| `POST /api/discs/:id/delivery` | `{ recipientId }` entrega el disco a un técnico |
 | `PUT /api/discs/:id/historical-code` | `{ code }` pone, cambia o quita (`null` o vacío) el código histórico |
 
 Vista de un disco (mínima): `{ id, number, historicalCode, status, referenceId, reference }`; `number` es `null` hasta que se asigna.
@@ -38,3 +39,14 @@ Etiqueta antigua de un disco que no encaja en ninguna serie (`#191JG`, `122 PMMA
 - **No participa en ningún contador:** ni la sugerencia ni la unicidad de las series lo miran. (Las etiquetas `PM01`–`PM09` sí son de la serie `PM` y se cargan como números de esa serie, no como históricos.)
 - **Único:** `409 HISTORICAL_CODE_TAKEN` si otro disco ya lo tiene. Se guarda normalizado (sin espacios sobrantes, en mayúscula): `#191jg` y `#191JG` son el mismo código.
 - Se puede quitar (`null`) o cambiar; no se toca en discos eliminados (`422 DISC_NOT_AVAILABLE`). Máximo 40 caracteres.
+
+## Entrega de un disco
+
+`POST /api/discs/:id/delivery` `{ recipientId }` (solo `ADMIN`) → `201 { discId, number, status: "IN_USE", recipient, deliveredAt }`.
+
+- **Atómica:** en **una transacción** el disco pasa de `AVAILABLE` a `IN_USE` (el stock disponible baja y el «en uso» sube, porque el stock son los discos) y se abre un **periodo de uso** (`DiscUse`). Si algo falla no queda nada a medias.
+- **Candado:** el cambio de estado es una actualización condicionada a que el disco siga disponible y numerado. Con dos entregas simultáneas del mismo disco, solo una lo logra (la otra recibe `409`/`422 DISC_NOT_AVAILABLE`) y queda un único periodo.
+- **Quién, cuándo y a quién:** el periodo guarda quien entrega (siempre el usuario autenticado, no un dato del cuerpo), el instante y el destinatario. Es el rastro de la entrega hasta que exista el registro de auditoría general (M8).
+- **Reglas:** el disco debe estar **disponible** (`422 DISC_NOT_AVAILABLE`) y **tener número** (`422 DISC_NOT_NUMBERED`: Camila lo asigna antes); el destinatario debe ser un **técnico activo** (`422 RECIPIENT_INVALID`).
+- **Un disco puede tener varios periodos** (reutilizable): cada entrega abre uno nuevo; el cierre llega con la devolución (#20).
+- Edgar **no** consulta discos: solo ve el tablero de producción (decisión de Sara, 11-dic-2026).
