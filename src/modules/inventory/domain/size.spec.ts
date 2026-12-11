@@ -14,6 +14,7 @@ describe('parseSize', () => {
     ['98×18 A2', 98, 18, 'A2'],
     ['  98 X 18  A1 ', 98, 18, 'A1'],
     ['95X20B3', 95, 20, 'B3'],
+    ['98X16WHITE', 98, 16, 'WHITE'],
   ])('reads %j as %i × %i %s', (text, diameter, height, color) => {
     expect(parseSize(text)).toEqual({ diameter, height, color });
   });

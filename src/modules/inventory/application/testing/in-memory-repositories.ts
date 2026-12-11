@@ -1,3 +1,5 @@
+import type { Grid } from '../../domain/inventory-import.js';
+import { SpreadsheetReader } from '../spreadsheet-reader.js';
 import type { AttachmentMeta } from '../../domain/attachment.js';
 import { FileStorage } from '../file-storage.js';
 import { StockRepository, type StockCount } from '../stock-repository.js';
@@ -129,6 +131,16 @@ export class InMemoryIntakes extends IntakeRepository {
   findById(id: string) {
     return Promise.resolve(this.copyOf(this.rows.find((r) => r.id === id)));
   }
+  findByInvoice(supplierId: string, invoiceNumber: string) {
+    return Promise.resolve(
+      this.copyOf(
+        this.rows.find(
+          (r) =>
+            r.supplierId === supplierId && r.invoiceNumber === invoiceNumber,
+        ),
+      ),
+    );
+  }
   /** Como la base de datos: cada lectura devuelve un objeto nuevo, no el que está guardado. */
   private copyOf(row?: IntakeRecord) {
     return row ? { ...row } : null;
@@ -181,6 +193,16 @@ export class InMemoryStorage extends FileStorage {
   remove(key: string) {
     this.files.delete(key);
     return Promise.resolve();
+  }
+}
+
+export class InMemorySheets extends SpreadsheetReader {
+  /** Hojas que «contiene» el archivo; si es null, el archivo se considera ilegible. */
+  sheets: Grid[] | null = [];
+  read() {
+    return this.sheets
+      ? Promise.resolve(this.sheets)
+      : Promise.reject(new Error('corrupto'));
   }
 }
 

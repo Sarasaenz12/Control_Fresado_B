@@ -17,6 +17,7 @@ const schema = z.object({
   // Carpeta de los adjuntos (fuera del repo) y tamaño máximo por archivo.
   UPLOADS_DIR: z.string().min(1).default('./uploads'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5_242_880), // 5 MB
+  MAX_IMPORT_BYTES: z.coerce.number().int().positive().default(10_485_760), // 10 MB por Excel
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 min
   REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()

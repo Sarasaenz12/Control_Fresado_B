@@ -19,6 +19,11 @@ export type NewIntake = Omit<IntakeRecord, 'id' | 'attachment'>;
 export abstract class IntakeRepository {
   abstract list(): Promise<IntakeRecord[]>;
   abstract findById(id: string): Promise<IntakeRecord | null>;
+  /** El ingreso de ese proveedor con esa factura (ya normalizada), si existe. */
+  abstract findByInvoice(
+    supplierId: string,
+    invoiceNumber: string,
+  ): Promise<IntakeRecord | null>;
   /**
    * Atómico: guarda el ingreso, sus líneas y **un disco disponible por cada unidad**, cada uno ligado a este ingreso.
    * Lanza `Conflict` (`INVOICE_EXISTS`) si ese proveedor ya tiene esa factura, incluso con dos peticiones simultáneas.
