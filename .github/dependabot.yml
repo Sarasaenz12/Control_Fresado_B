@@ -5,6 +5,22 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Los saltos de versión mayor de estas piezas rompen el proyecto (p. ej. Prisma 7 cambia
+    # cómo se genera y conecta el cliente; TypeScript 7 y Vitest 5 cambian la toolchain).
+    # Se migran a mano, en un PR propio, cuando toque.
+    ignore:
+      - dependency-name: prisma
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/client'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: vitest
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@vitest/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       nest:
         patterns: ['@nestjs/*']
