@@ -44,6 +44,14 @@ export class InMemoryOrders extends OrderRepository {
     });
   }
 
+  listAll() {
+    return Promise.resolve(
+      [...this.rows].sort(
+        (a, b) => a.receivedAt.getTime() - b.receivedAt.getTime(),
+      ),
+    );
+  }
+
   findById(id: string) {
     return Promise.resolve(this.rows.find((o) => o.id === id) ?? null);
   }

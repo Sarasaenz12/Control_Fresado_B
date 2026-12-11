@@ -1,0 +1,45 @@
+import { Body, Controller, Get, Param, Put, Req } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { Roles } from '../../common/security/access-control.js';
+import type { AuthenticatedRequest } from '../auth/index.js';
+import { ProductionService } from './application/production.service.js';
+import { moveSchema, type MoveDto } from './dto/production.dto.js';
+
+const idSchema = z.string().uuid();
+
+/** Tablero de producción: Camila y Edgar (Edgar solo ve esto). */
+@ApiTags('production')
+@Roles('ADMIN', 'TECHNICIAN')
+@Controller('production')
+export class ProductionController {
+  constructor(private readonly production: ProductionService) {}
+
+  @Get('board')
+  @ApiOperation({
+    summary:
+      'Tablero: una tarjeta por procedimiento, agrupada por estado y ordenada por prioridad (Prime primero, luego la más antigua)',
+  })
+  board() {
+    return this.production.board();
+  }
+
+  @Put('orders/:orderId/procedures/:procedureId/state')
+  @ApiOperation({
+    summary:
+      'Mueve un procedimiento de estado. Pendiente de cotización o rechazado no se mueven',
+  })
+  move(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Param('procedureId', { schema: idSchema }) procedureId: string,
+    @Body({ schema: moveSchema }) body: MoveDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.production.move(
+      orderId,
+      procedureId,
+      body.state,
+      req.user!.userId,
+    );
+  }
+}

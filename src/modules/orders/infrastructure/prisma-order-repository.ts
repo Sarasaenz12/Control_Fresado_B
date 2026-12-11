@@ -62,6 +62,14 @@ export class PrismaOrderRepository extends OrderRepository {
     return { items: rows.map(toRecord), total };
   }
 
+  async listAll() {
+    const rows = await this.prisma.order.findMany({
+      include: withProcedures,
+      orderBy: [{ receivedAt: 'asc' }, { number: 'asc' }],
+    });
+    return rows.map(toRecord);
+  }
+
   async findById(id: string) {
     const row = await this.prisma.order.findUnique({
       where: { id },
