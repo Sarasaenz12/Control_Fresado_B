@@ -41,3 +41,11 @@ export const returnDiscSchema = z.object({
   outcome: z.enum(RETURN_OUTCOMES),
 });
 export type ReturnDiscDto = z.infer<typeof returnDiscSchema>;
+
+export const correctNumberSchema = z.object({
+  series,
+  sequence: z.number().int().min(1).max(999_999),
+  /** Motivo obligatorio de la corrección. */
+  reason: z.string().trim().min(3).max(500),
+});
+export type CorrectNumberDto = z.infer<typeof correctNumberSchema>;

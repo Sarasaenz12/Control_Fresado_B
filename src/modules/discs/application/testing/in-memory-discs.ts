@@ -4,6 +4,7 @@ import type { DiscRecord } from '../../domain/disc.js';
 import type { DiscSeries } from '../../domain/disc-number.js';
 import {
   DiscRepository,
+  type CorrectionInput,
   type DeliveryInput,
   type DiscFilter,
   type ReturnInput,
@@ -12,6 +13,15 @@ import {
 /** Repositorio en memoria para las pruebas: lo único que se simula es la base de datos. */
 export class InMemoryDiscs extends DiscRepository {
   /** Periodos de uso abiertos por las entregas. */
+  /** Números quemados por correcciones. */
+  readonly burned: {
+    series: DiscSeries;
+    sequence: number;
+    reason: string;
+    discId: string;
+    byId: string;
+  }[] = [];
+
   readonly uses: (DeliveryInput & {
     id: number;
     endDate?: string;
@@ -42,9 +52,10 @@ export class InMemoryDiscs extends DiscRepository {
   }
 
   highestSequence(series: DiscSeries) {
-    const used = this.rows
-      .filter((d) => d.series === series)
-      .map((d) => d.sequence!);
+    const used = [
+      ...this.rows.filter((d) => d.series === series).map((d) => d.sequence!),
+      ...this.burned.filter((b) => b.series === series).map((b) => b.sequence),
+    ];
     return Promise.resolve(used.length ? Math.max(...used) : null);
   }
 
@@ -55,11 +66,8 @@ export class InMemoryDiscs extends DiscRepository {
         new Conflict('El disco ya tiene número.', 'DISC_ALREADY_NUMBERED'),
       );
     }
-    if (this.rows.some((d) => d.series === series && d.sequence === sequence)) {
-      return Promise.reject(
-        new Conflict('Ese número ya está en uso.', 'NUMBER_TAKEN'),
-      );
-    }
+    const refusal = this.refusalFor(series, sequence);
+    if (refusal) return Promise.reject(refusal);
     row.series = series;
     row.sequence = sequence;
     return Promise.resolve({ ...row });
@@ -114,5 +122,42 @@ export class InMemoryDiscs extends DiscRepository {
     });
     row.status = statusAfterReturn(input.outcome);
     return Promise.resolve({ ...row });
+  }
+
+  correctNumber(input: CorrectionInput) {
+    const row = this.rows.find((d) => d.id === input.discId)!;
+    if (row.series === null || row.sequence === null) {
+      return Promise.reject(
+        new Conflict('El disco no tiene número.', 'DISC_NOT_NUMBERED'),
+      );
+    }
+    const refusal = this.refusalFor(input.series, input.sequence);
+    if (refusal) return Promise.reject(refusal);
+    this.burned.push({
+      series: row.series,
+      sequence: row.sequence,
+      reason: input.reason,
+      discId: row.id,
+      byId: input.correctedById,
+    });
+    row.series = input.series;
+    row.sequence = input.sequence;
+    return Promise.resolve({ ...row });
+  }
+
+  /** Por qué un número no está libre: de otro disco o quemado. */
+  private refusalFor(series: DiscSeries, sequence: number) {
+    if (
+      this.burned.some((b) => b.series === series && b.sequence === sequence)
+    ) {
+      return new Conflict(
+        'Ese número está quemado y no se reutiliza.',
+        'NUMBER_BURNED',
+      );
+    }
+    if (this.rows.some((d) => d.series === series && d.sequence === sequence)) {
+      return new Conflict('Ese número ya está en uso.', 'NUMBER_TAKEN');
+    }
+    return null;
   }
 }

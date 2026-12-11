@@ -14,12 +14,14 @@ import { Roles } from '../../common/security/access-control.js';
 import { DiscsService } from './application/discs.service.js';
 import {
   assignNumberSchema,
+  correctNumberSchema,
   deliverSchema,
   historicalCodeSchema,
   listDiscsQuerySchema,
   returnDiscSchema,
   nextNumberQuerySchema,
   type AssignNumberDto,
+  type CorrectNumberDto,
   type DeliverDto,
   type HistoricalCodeDto,
   type ListDiscsQueryDto,
@@ -74,6 +76,25 @@ export class DiscsController {
     @Body({ schema: assignNumberSchema }) body: AssignNumberDto,
   ) {
     return this.discs.assignNumber(id, body.series, body.sequence);
+  }
+
+  @Put(':id/number/correction')
+  @ApiOperation({
+    summary:
+      'Corrige el número (motivo obligatorio): va a un número libre y el anterior queda quemado',
+  })
+  correct(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: correctNumberSchema }) body: CorrectNumberDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.discs.correctNumber(
+      id,
+      body.series,
+      body.sequence,
+      body.reason,
+      req.user!.userId,
+    );
   }
 
   @Put(':id/historical-code')

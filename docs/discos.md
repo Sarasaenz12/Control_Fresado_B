@@ -26,6 +26,7 @@ No hay un contador global: hay **un consecutivo por serie**, y Camila **elige la
 | `PUT /api/discs/:id/number` | `{ series, sequence }` asigna el número |
 | `POST /api/discs/:id/delivery` | `{ recipientId }` entrega el disco a un técnico |
 | `POST /api/discs/:id/return` | `{ endDate, outcome }` registra la devolución |
+| `PUT /api/discs/:id/number/correction` | `{ series, sequence, reason }` corrige el número |
 | `PUT /api/discs/:id/historical-code` | `{ code }` pone, cambia o quita (`null` o vacío) el código histórico |
 
 Vista de un disco (mínima): `{ id, number, historicalCode, status, referenceId, reference }`; `number` es `null` hasta que se asigna.
@@ -62,3 +63,13 @@ Etiqueta antigua de un disco que no encaja en ninguna serie (`#191JG`, `122 PMMA
   - `REUSABLE` («reutilizable, volver a disponible») → vuelve a **disponible con el mismo número** (no se crea otro; el stock sube en uno). La siguiente entrega abre **otro periodo de uso**, así que un disco acumula varios ciclos.
 - **Atómica:** una transacción cierra el periodo abierto (fecha final, resultado y quién lo registró) y cambia el estado. Con dos devoluciones simultáneas del mismo disco gana una (la otra recibe `409`/`422 DISC_NOT_IN_USE`) y nunca queda el estado cambiado sin cerrar el periodo.
 - Solo se devuelve un disco **en uso** (`422 DISC_NOT_IN_USE`). **No se estima** cuánto material queda (fuera de V1).
+
+## Corrección de un número y números quemados
+
+`PUT /api/discs/:id/number/correction` `{ series, sequence, reason }` (solo `ADMIN`) → `200` con el disco.
+
+- **Motivo obligatorio** (mínimo 3 caracteres; sin él `400`/`422 REASON_REQUIRED`).
+- **Solo hacia un número libre:** no de otro disco (retirados incluidos, `409 NUMBER_TAKEN`) ni **quemado** (`409 NUMBER_BURNED`). Se puede cambiar también de serie. El mismo número se rechaza (`422 NUMBER_UNCHANGED`).
+- **El número abandonado queda quemado:** se guarda en `BurnedNumber` con serie, secuencia, motivo, quién y cuándo. No se reutiliza jamás: ni por corrección, ni por asignación, y la **sugerencia** del siguiente número lo cuenta como usado (se deja el hueco).
+- **Atómica y serializable:** quemar el viejo y mover el disco es una sola transacción; dos correcciones al mismo número solo dejan pasar una.
+- **Los fresados siguen enlazados:** el disco conserva su id interno; se corrige aunque esté en uso o tenga periodos de uso. No aplica a discos sin número (se asignan) ni eliminados.

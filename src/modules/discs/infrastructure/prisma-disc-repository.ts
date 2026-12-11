@@ -5,6 +5,7 @@ import { formatSize } from '../../inventory/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   DiscRepository,
+  type CorrectionInput,
   type DeliveryInput,
   type DiscFilter,
   type ReturnInput,
@@ -67,17 +68,27 @@ export class PrismaDiscRepository extends DiscRepository {
   }
 
   async highestSequence(series: DiscSeries) {
-    const result = await this.prisma.disc.aggregate({
-      where: { series },
-      _max: { sequence: true },
-    });
-    return result._max.sequence;
+    const [discs, burned] = await Promise.all([
+      this.prisma.disc.aggregate({
+        where: { series },
+        _max: { sequence: true },
+      }),
+      this.prisma.burnedNumber.aggregate({
+        where: { series },
+        _max: { sequence: true },
+      }),
+    ]);
+    const used = [discs._max.sequence, burned._max.sequence].filter(
+      (n): n is number => n !== null,
+    );
+    return used.length ? Math.max(...used) : null;
   }
 
   async assignNumber(id: string, series: DiscSeries, sequence: number) {
-    try {
+    return this.inFreeNumberTransaction(async (tx) => {
+      await this.requireNotBurned(tx, series, sequence);
       // `series: null` en el filtro: si otra petición numeró este disco antes, no se pisa (count = 0).
-      const { count } = await this.prisma.disc.updateMany({
+      const { count } = await tx.disc.updateMany({
         where: { id, series: null },
         data: { series, sequence },
       });
@@ -87,10 +98,97 @@ export class PrismaDiscRepository extends DiscRepository {
           'DISC_ALREADY_NUMBERED',
         );
       }
+      return toRecord(
+        await tx.disc.findUniqueOrThrow({
+          where: { id },
+          include: withReference,
+        }),
+      );
+    });
+  }
+
+  async correctNumber({
+    discId,
+    series,
+    sequence,
+    reason,
+    correctedById,
+  }: CorrectionInput) {
+    return this.inFreeNumberTransaction(async (tx) => {
+      const current = await tx.disc.findUniqueOrThrow({
+        where: { id: discId },
+      });
+      if (current.series === null || current.sequence === null) {
+        throw new Conflict('El disco no tiene número.', 'DISC_NOT_NUMBERED');
+      }
+      await this.requireNotBurned(tx, series, sequence);
+      // Quema el número viejo y mueve el disco: o ambas cosas o ninguna. La unicidad de (serie, secuencia) en
+      // `Disc` rechaza un número de otro disco (P2002 → NUMBER_TAKEN).
+      await tx.burnedNumber.create({
+        data: {
+          series: current.series,
+          sequence: current.sequence,
+          reason,
+          discId,
+          burnedById: correctedById,
+        },
+      });
+      const { count } = await tx.disc.updateMany({
+        where: {
+          id: discId,
+          series: current.series,
+          sequence: current.sequence,
+        },
+        data: { series, sequence },
+      });
+      if (count === 0) {
+        throw new Conflict(
+          'El número del disco cambió; intenta de nuevo.',
+          'NUMBER_TAKEN',
+        );
+      }
+      return toRecord(
+        await tx.disc.findUniqueOrThrow({
+          where: { id: discId },
+          include: withReference,
+        }),
+      );
+    });
+  }
+
+  /** Un número quemado no vuelve a salir, ni asignado ni por corrección. */
+  private async requireNotBurned(
+    tx: Prisma.TransactionClient,
+    series: DiscSeries,
+    sequence: number,
+  ) {
+    const burned = await tx.burnedNumber.findUnique({
+      where: { series_sequence: { series, sequence } },
+    });
+    if (burned) {
+      throw new Conflict(
+        'Ese número está quemado y no se reutiliza.',
+        'NUMBER_BURNED',
+      );
+    }
+  }
+
+  /**
+   * Transacción serializable: «está libre» (ni de otro disco ni quemado) y el cambio se deciden sobre la misma
+   * foto, así dos peticiones simultáneas no se cuelan por el hueco entre leer y escribir.
+   * Choque de unicidad (P2002) o de serialización (P2034) → `Conflict`.
+   */
+  private async inFreeNumberTransaction<T>(
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.prisma.$transaction(work, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
+        (error.code === 'P2002' || error.code === 'P2034')
       ) {
         throw new Conflict(
           'Ese número ya está en uso en la serie.',
@@ -99,7 +197,6 @@ export class PrismaDiscRepository extends DiscRepository {
       }
       throw error;
     }
-    return (await this.findById(id))!;
   }
 
   async setHistoricalCode(id: string, code: string | null) {

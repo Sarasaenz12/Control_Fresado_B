@@ -511,4 +511,182 @@ describe('Discs and numbering (e2e)', () => {
       );
     });
   });
+
+  describe('number correction', () => {
+    const correct = (id: string, body: object) =>
+      asAdmin(api().put(`${DISCS}/${id}/number/correction`)).send(body);
+    const numbered = () =>
+      e2e.prisma.disc.findFirstOrThrow({
+        where: { series: 'NUMERIC', status: { not: 'DELETED' } },
+        orderBy: { sequence: 'asc' },
+      });
+
+    it('moves to a free number, burns the old one with reason, who and when, and keeps the disc id', async () => {
+      const disc = await numbered();
+      const res = await correct(disc.id, {
+        series: 'NUMERIC',
+        sequence: 5000,
+        reason: 'Se escribió mal',
+      }).expect(200);
+      expect(res.body).toMatchObject({ id: disc.id, number: '#5000' });
+      const burned = await e2e.prisma.burnedNumber.findUniqueOrThrow({
+        where: {
+          series_sequence: { series: 'NUMERIC', sequence: disc.sequence! },
+        },
+        include: { burnedBy: true },
+      });
+      expect(burned).toMatchObject({
+        discId: disc.id,
+        reason: 'Se escribió mal',
+      });
+      expect(burned.burnedBy.email).toBe('admin@test.lab');
+      // el mismo disco (mismo id) sigue siendo el que tiene sus fresados y periodos de uso
+      expect(
+        (await e2e.prisma.disc.findUniqueOrThrow({ where: { id: disc.id } }))
+          .sequence,
+      ).toBe(5000);
+    });
+
+    it('never reuses a burned number, and the suggestion skips it', async () => {
+      const burned = await e2e.prisma.burnedNumber.findFirstOrThrow();
+      const other = await e2e.prisma.disc.findFirstOrThrow({
+        where: { series: 'NUMERIC', sequence: { not: burned.sequence } },
+      });
+      expect(
+        (
+          await correct(other.id, {
+            series: 'NUMERIC',
+            sequence: burned.sequence,
+            reason: 'Probar quemado',
+          }).expect(409)
+        ).body.code,
+      ).toBe('NUMBER_BURNED');
+      const unnumbered = await e2e.prisma.disc.findFirstOrThrow({
+        where: { series: null, status: 'AVAILABLE' },
+      });
+      expect(
+        (await assign(unnumbered.id, 'NUMERIC', burned.sequence).expect(409))
+          .body.code,
+      ).toBe('NUMBER_BURNED');
+      // corregir el disco más alto deja su número quemado y la sugerencia sigue más allá
+      const top = await e2e.prisma.disc.findFirstOrThrow({
+        where: { series: 'NUMERIC' },
+        orderBy: { sequence: 'desc' },
+      });
+      await correct(top.id, {
+        series: 'NUMERIC',
+        sequence: 1,
+        reason: 'Bajar el número',
+      }).expect(200);
+      const next = (
+        await asAdmin(api().get(`${DISCS}/next-number?series=NUMERIC`)).expect(
+          200,
+        )
+      ).body;
+      expect(next.sequence).toBeGreaterThan(top.sequence!);
+    });
+
+    it("refuses another disc's number, a missing reason, the same number, an unnumbered disc and technicians", async () => {
+      const [a, b] = await e2e.prisma.disc.findMany({
+        where: { series: 'NUMERIC' },
+        take: 2,
+      });
+      expect(
+        (
+          await correct(a.id, {
+            series: 'NUMERIC',
+            sequence: b.sequence,
+            reason: 'Quiero ese',
+          }).expect(409)
+        ).body.code,
+      ).toBe('NUMBER_TAKEN');
+      await correct(a.id, { series: 'NUMERIC', sequence: 6000 }).expect(400);
+      await correct(a.id, {
+        series: 'NUMERIC',
+        sequence: 6000,
+        reason: ' ',
+      }).expect(400);
+      expect(
+        (
+          await correct(a.id, {
+            series: 'NUMERIC',
+            sequence: a.sequence,
+            reason: 'Sin cambio',
+          }).expect(422)
+        ).body.code,
+      ).toBe('NUMBER_UNCHANGED');
+      const bare = await e2e.prisma.disc.findFirstOrThrow({
+        where: { series: null },
+      });
+      expect(
+        (
+          await correct(bare.id, {
+            series: 'NUMERIC',
+            sequence: 6001,
+            reason: 'Sin número',
+          }).expect(422)
+        ).body.code,
+      ).toBe('DISC_NOT_NUMBERED');
+      await e2e
+        .asTech(api().put(`${DISCS}/${a.id}/number/correction`))
+        .send({ series: 'NUMERIC', sequence: 6002, reason: 'No puedo' })
+        .expect(403);
+      expect(
+        (await e2e.prisma.disc.findUniqueOrThrow({ where: { id: a.id } }))
+          .sequence,
+      ).toBe(a.sequence); // nada cambió
+    });
+
+    it('works on a disc in use and keeps its use period linked', async () => {
+      const use = await e2e.prisma.discUse.findFirstOrThrow({
+        where: { endedAt: null },
+        include: { disc: true },
+      });
+      await correct(use.discId, {
+        series: 'J',
+        sequence: 77,
+        reason: 'Era de la clínica',
+      }).expect(200);
+      const after = await e2e.prisma.discUse.findUniqueOrThrow({
+        where: { id: use.id },
+        include: { disc: true },
+      });
+      expect(after.disc).toMatchObject({
+        id: use.discId,
+        series: 'J',
+        sequence: 77,
+        status: 'IN_USE',
+      });
+    });
+
+    it('concurrency: two discs corrected to the same free number — one wins, the other conflicts', async () => {
+      const [a, b] = await e2e.prisma.disc.findMany({
+        where: { series: 'NUMERIC', status: { not: 'DELETED' } },
+        take: 2,
+        orderBy: { sequence: 'desc' },
+      });
+      const statuses = (
+        await Promise.all([
+          correct(a.id, {
+            series: 'NUMERIC',
+            sequence: 7000,
+            reason: 'Carrera uno',
+          }),
+          correct(b.id, {
+            series: 'NUMERIC',
+            sequence: 7000,
+            reason: 'Carrera dos',
+          }),
+        ])
+      )
+        .map((r) => r.status)
+        .sort((x, y) => x - y);
+      expect(statuses).toEqual([200, 409]);
+      expect(
+        await e2e.prisma.disc.count({
+          where: { series: 'NUMERIC', sequence: 7000 },
+        }),
+      ).toBe(1);
+    });
+  });
 });
