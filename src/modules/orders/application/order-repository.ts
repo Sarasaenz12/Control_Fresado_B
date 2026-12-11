@@ -5,6 +5,16 @@ import type {
   OrderRecord,
 } from '../domain/order.js';
 
+export interface NewOrder {
+  /** Ya normalizado (5 dígitos). */
+  number: string;
+  client: string;
+  area: OrderArea;
+  priority: OrderPriority;
+  receivedAt: Date;
+  procedures: { workType: string; pieces: number }[];
+}
+
 export interface OrderFilter {
   area?: OrderArea;
   priority?: OrderPriority;
@@ -29,4 +39,9 @@ export abstract class OrderRepository {
   /** Más recientes primero (por fecha de recepción y luego por número). */
   abstract list(filter: OrderFilter): Promise<OrderPage>;
   abstract findById(id: string): Promise<OrderRecord | null>;
+  /**
+   * Crea la orden con sus procedimientos (todos autorizados) en una transacción.
+   * Lanza `Conflict` (`ORDER_NUMBER_TAKEN`) si el número ya existe: lo decide la base, no una lectura previa.
+   */
+  abstract create(order: NewOrder): Promise<OrderRecord>;
 }
