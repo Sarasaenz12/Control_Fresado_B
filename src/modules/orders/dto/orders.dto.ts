@@ -42,3 +42,9 @@ export const setAuthorizationSchema = z.object({
   authorization: z.enum(AUTHORIZATIONS),
 });
 export type SetAuthorizationDto = z.infer<typeof setAuthorizationSchema>;
+
+export const changeAreaSchema = z.object({
+  /** `LAB` o `CLINIC`. */
+  area: z.enum(ORDER_AREAS),
+});
+export type ChangeAreaDto = z.infer<typeof changeAreaSchema>;

@@ -2,6 +2,7 @@ import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { OrderRecord } from '../../domain/order.js';
 import {
   OrderRepository,
+  type AreaChangeInput,
   type AuthorizationChangeInput,
   type NewOrder,
   type OrderFilter,
@@ -11,6 +12,8 @@ import {
 export class InMemoryOrders extends OrderRepository {
   /** Rastro de los cambios de autorización. */
   readonly changes: AuthorizationChangeInput[] = [];
+  /** Rastro de los cambios de área. */
+  readonly areaChanges: AreaChangeInput[] = [];
 
   constructor(private readonly rows: OrderRecord[] = []) {
     super();
@@ -82,6 +85,21 @@ export class InMemoryOrders extends OrderRepository {
     }
     procedure.authorization = input.to;
     this.changes.push(input);
+    return Promise.resolve({
+      ...order,
+      procedures: order.procedures.map((p) => ({ ...p })),
+    });
+  }
+
+  changeArea(input: AreaChangeInput) {
+    const order = this.rows.find((o) => o.id === input.orderId)!;
+    if (order.area !== input.from) {
+      return Promise.reject(
+        new Conflict('El área cambió; intenta de nuevo.', 'AREA_CHANGED'),
+      );
+    }
+    order.area = input.to;
+    this.areaChanges.push(input);
     return Promise.resolve({
       ...order,
       procedures: order.procedures.map((p) => ({ ...p })),

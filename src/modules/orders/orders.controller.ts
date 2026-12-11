@@ -14,9 +14,11 @@ import type { AuthenticatedRequest } from '../auth/index.js';
 import { Roles } from '../../common/security/access-control.js';
 import { OrdersService } from './application/orders.service.js';
 import {
+  changeAreaSchema,
   createOrderSchema,
   listOrdersQuerySchema,
   setAuthorizationSchema,
+  type ChangeAreaDto,
   type CreateOrderDto,
   type ListOrdersQueryDto,
   type SetAuthorizationDto,
@@ -72,5 +74,18 @@ export class OrdersController {
       body.authorization,
       req.user!.userId,
     );
+  }
+
+  @Put(':id/area')
+  @ApiOperation({
+    summary:
+      'Cambia el área de la orden (laboratorio ↔ clínica); solo Camila, con rastro de anterior, nueva, quién y cuándo',
+  })
+  changeArea(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: changeAreaSchema }) body: ChangeAreaDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.changeArea(id, body.area, req.user!.userId);
   }
 }
