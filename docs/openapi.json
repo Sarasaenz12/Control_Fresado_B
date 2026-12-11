@@ -2134,6 +2134,42 @@
         ]
       }
     },
+    "/api/production/history": {
+      "get": {
+        "operationId": "ProductionController_history",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Historial de un día (zona horaria del laboratorio) y, si se pide, de un usuario. Solo Camila: Edgar solo ve el tablero",
+        "tags": [
+          "production"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "HealthController_live",

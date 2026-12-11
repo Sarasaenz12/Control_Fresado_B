@@ -2,6 +2,7 @@ import { Conflict } from '../../../../common/errors/domain-error.js';
 import {
   OrderDirectory,
   ProductionRepository,
+  UserDirectory,
   type MoveInput,
   type OrderSnapshot,
   type StateRow,
@@ -14,6 +15,28 @@ export class InMemoryProduction extends ProductionRepository {
 
   listStates() {
     return Promise.resolve([...this.rows.values()].map((r) => ({ ...r })));
+  }
+
+  listChanges(filter: { from: Date; to: Date; changedById?: string }) {
+    return Promise.resolve(
+      this.changes
+        .filter(
+          (c) =>
+            c.at >= filter.from &&
+            c.at < filter.to &&
+            (!filter.changedById || c.changedById === filter.changedById),
+        )
+        .map((c, i) => ({
+          id: `chg-${i + 1}`,
+          orderId: c.orderId,
+          procedureId: c.procedureId,
+          from: c.from,
+          to: c.to,
+          reason: c.reason,
+          changedById: c.changedById,
+          changedAt: c.at,
+        })),
+    );
   }
 
   findState(procedureId: string) {
@@ -36,6 +59,19 @@ export class InMemoryProduction extends ProductionRepository {
     this.rows.set(input.procedureId, row);
     this.changes.push({ ...input });
     return Promise.resolve({ ...row });
+  }
+}
+
+export class InMemoryUserDirectory extends UserDirectory {
+  constructor(private readonly users: Record<string, string>) {
+    super();
+  }
+  names(ids: string[]) {
+    return Promise.resolve(
+      new Map(
+        ids.filter((id) => id in this.users).map((id) => [id, this.users[id]]),
+      ),
+    );
   }
 }
 

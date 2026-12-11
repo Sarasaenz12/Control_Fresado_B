@@ -265,6 +265,93 @@ describe('Production board (e2e)', () => {
     });
   });
 
+  describe('daily history', () => {
+    const HISTORY = '/api/production/history';
+    const today = () =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(
+        new Date(),
+      );
+
+    it('is only for Camila: Edgar (403) and anonymous (401) are refused', async () => {
+      await api().get(`${HISTORY}?date=${today()}`).expect(401);
+      expect(
+        (await e2e.asTech(api().get(`${HISTORY}?date=${today()}`)).expect(403))
+          .body.code,
+      ).toBe('FORBIDDEN');
+    });
+
+    it("lists the day's changes with order, who, from → to and reason, plus how much reached each state", async () => {
+      const res = await e2e
+        .asAdmin(api().get(`${HISTORY}?date=${today()}`))
+        .expect(200);
+      expect(res.body.date).toBe(today());
+      const mine = res.body.changes.filter(
+        (c: { orderNumber: string }) => c.orderNumber === '00052',
+      );
+      expect(
+        mine.map(
+          (c: { from: string; to: string; changedByName: string | null }) =>
+            `${c.from}>${c.to}`,
+        ),
+      ).toEqual([
+        'RECEIVED>READY',
+        'READY>IN_PRODUCTION',
+        'IN_PRODUCTION>READY',
+        'READY>DELIVERED',
+        'DELIVERED>READY',
+      ]);
+      expect(mine[1]).toMatchObject({
+        workType: 'Corona',
+        pieces: 1,
+        reason: 'Falta repasar el borde',
+      });
+      expect(mine[4]).toMatchObject({ reason: 'Vuelve a ajuste de color' });
+      expect(res.body.byState.READY.changes).toBeGreaterThanOrEqual(3);
+      expect(res.body.reopened).toBeGreaterThanOrEqual(1);
+      expect(keysOf(res.body)).toEqual([
+        'byState',
+        'changes',
+        'date',
+        'reopened',
+        'userId',
+      ]);
+    });
+
+    it('filters by user', async () => {
+      const edgar = (
+        await e2e.prisma.user.findUniqueOrThrow({
+          where: { email: 'tech@test.lab' },
+        })
+      ).id;
+      const res = await e2e
+        .asAdmin(api().get(`${HISTORY}?date=${today()}&userId=${edgar}`))
+        .expect(200);
+      expect(res.body.userId).toBe(edgar);
+      expect(res.body.changes.length).toBeGreaterThan(0);
+      expect(
+        res.body.changes.every(
+          (c: { changedById: string }) => c.changedById === edgar,
+        ),
+      ).toBe(true);
+      expect(res.body.reopened).toBe(0); // la reapertura fue de Camila
+    });
+
+    it('another day is empty; a bad date or user id is refused', async () => {
+      expect(
+        (await e2e.asAdmin(api().get(`${HISTORY}?date=2020-01-01`)).expect(200))
+          .body.changes,
+      ).toEqual([]);
+      expect(
+        (await e2e.asAdmin(api().get(`${HISTORY}?date=2026-02-30`)).expect(422))
+          .body.code,
+      ).toBe('HISTORY_DATE_INVALID');
+      await e2e.asAdmin(api().get(HISTORY)).expect(400);
+      await e2e
+        .asAdmin(api().get(`${HISTORY}?date=${today()}&userId=no`))
+        .expect(400);
+    });
+  });
+
   it('concurrency: two simultaneous identical moves — exactly one is applied, the other is refused', async () => {
     const puente = (
       await e2e.prisma.orderProcedure.findFirstOrThrow({
