@@ -76,6 +76,7 @@ describe('IntakesService.create', () => {
       invoiceNumber: 'FE-100',
       date: '2026-12-10',
       total: 7,
+      attachment: null,
       items: [
         { referenceId: r98.id, name: '98×18 A2', quantity: 5 },
         { referenceId: r95.id, name: '95×18 A2', quantity: 2 },

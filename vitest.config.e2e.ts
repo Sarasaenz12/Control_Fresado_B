@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 
 // .env + variables del proceso; las e2e usan TEST_DATABASE_URL si existe (nunca la base de desarrollo por accidente).
@@ -9,7 +11,12 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['test/**/*.e2e-spec.ts'],
-    env: { DATABASE_URL: env.TEST_DATABASE_URL ?? env.DATABASE_URL ?? '' },
+    env: {
+      DATABASE_URL: env.TEST_DATABASE_URL ?? env.DATABASE_URL ?? '',
+      // Los adjuntos de las pruebas van a una carpeta temporal y con un límite chico para probar «demasiado grande».
+      UPLOADS_DIR: join(tmpdir(), 'vantia-e2e-uploads'),
+      MAX_UPLOAD_BYTES: '2048',
+    },
     // Las pruebas comparten una base de datos: se ejecutan una a una.
     fileParallelism: false,
     testTimeout: 20_000,

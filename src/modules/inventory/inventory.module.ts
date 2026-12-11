@@ -5,6 +5,12 @@ import { IntakeRepository } from './application/intake-repository.js';
 import { IntakesService } from './application/intakes.service.js';
 import { PrismaIntakeRepository } from './infrastructure/prisma-intake-repository.js';
 import { IntakesController } from './intakes.controller.js';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env.js';
+import { FileStorage } from './application/file-storage.js';
+import { IntakeAttachmentsService } from './application/intake-attachments.service.js';
+import { LocalFileStorage } from './infrastructure/local-file-storage.js';
+import { IntakeAttachmentsController } from './intake-attachments.controller.js';
 import { StockRepository } from './application/stock-repository.js';
 import { StockService } from './application/stock.service.js';
 import { PrismaStockRepository } from './infrastructure/prisma-stock-repository.js';
@@ -22,6 +28,7 @@ import { ReferencesController } from './references.controller.js';
     CatalogsController,
     ReferencesController,
     IntakesController,
+    IntakeAttachmentsController,
     StockController,
   ],
   providers: [
@@ -32,6 +39,26 @@ import { ReferencesController } from './references.controller.js';
       inject: [ReferenceRepository, CatalogRepository],
       useFactory: (refs: ReferenceRepository, catalogs: CatalogRepository) =>
         new ReferencesService(refs, catalogs),
+    },
+    {
+      provide: FileStorage,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new LocalFileStorage(config.get('UPLOADS_DIR')),
+    },
+    {
+      provide: IntakeAttachmentsService,
+      inject: [IntakeRepository, FileStorage, ConfigService],
+      useFactory: (
+        intakes: IntakeRepository,
+        storage: FileStorage,
+        config: ConfigService<Env, true>,
+      ) =>
+        new IntakeAttachmentsService(
+          intakes,
+          storage,
+          config.get('MAX_UPLOAD_BYTES'),
+        ),
     },
     { provide: StockRepository, useClass: PrismaStockRepository },
     {

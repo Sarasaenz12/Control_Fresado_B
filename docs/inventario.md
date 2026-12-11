@@ -71,7 +71,7 @@ Reglas:
 - **Proveedor por nombre:** si es nuevo se agrega al catálogo; si ya existe (aunque se escriba distinto) se reutiliza. Un proveedor desactivado no se reutiliza en silencio (`422 CATALOG_ITEM_INACTIVE`). Un ingreso rechazado no crea el proveedor.
 - **Cantidades:** enteros de 1 a 1000 por línea (`400` si no; el dominio también rechaza ≤ 0). Una sola línea por referencia (`422 DUPLICATE_REFERENCE`).
 - Las referencias deben existir y estar activas (`422 REFERENCE_INVALID`).
-- **No se editan ni se borran.** Corregir un ingreso se hará con reversión y rastro (M8). El adjunto de la factura es opcional y llega con #15.
+- **No se editan ni se borran.** Corregir un ingreso se hará con reversión y rastro (M8). El documento de la factura es opcional (ver «Adjunto de factura»).
 
 ## Existencias
 
@@ -86,3 +86,22 @@ Reglas:
 - **`lowStock`** = hay stock mínimo definido **y** `available < minStock` (regla pura en `domain/stock.ts`). Sin mínimo nunca avisa. El aviso vive solo en la app: no hay notificaciones externas en V1.
 - **Filtros:** `materialId`, `colorId`, `diameter`, `height` (tamaño) y `onlyLow=true` para ver solo las que están bajas.
 - Ruta en inglés y bajo `inventory`, como el resto (el issue decía `/api/inventario/existencias`).
+
+## Adjunto de factura
+
+Cada ingreso puede llevar **un** documento (la factura). Solo `ADMIN`, también para descargarlo.
+
+| Endpoint | Qué hace |
+|---|---|
+| `PUT /api/inventory/intakes/:id/attachment` | Sube o **reemplaza** (multipart, campo `file`). Devuelve `{ name, mimeType, size }` |
+| `GET /api/inventory/intakes/:id/attachment` | Descarga (`Content-Disposition: attachment`, `nosniff`) |
+| `DELETE /api/inventory/intakes/:id/attachment` | Quita el documento (204); el ingreso se conserva |
+
+El detalle del ingreso trae `attachment` (`null` si no hay).
+
+- **Solo PDF, PNG o JPEG**, validado por el **contenido** (primeros bytes), no por el `Content-Type` ni la extensión que declare el cliente: `422 ATTACHMENT_TYPE_INVALID`. Vacío: `ATTACHMENT_EMPTY`. Sin campo `file`: `ATTACHMENT_MISSING`.
+- **Tamaño máximo configurable:** `MAX_UPLOAD_BYTES` (por defecto 5 MB) → `422 ATTACHMENT_TOO_LARGE`.
+- **El servidor decide el nombre en disco** (un UUID); el nombre original solo se guarda para mostrarlo y se limpia de carpetas y caracteres de control. El almacenamiento rechaza cualquier clave que no sea un UUID, así no hay recorrido de rutas.
+- **Almacenamiento intercambiable:** el servicio depende del puerto `FileStorage`; hoy lo implementa `LocalFileStorage` (carpeta `UPLOADS_DIR`, por defecto `./uploads`, ignorada por git y **fuera del código**). Para S3 se escribe otro adaptador con el mismo puerto y se cambia el cableado del módulo; nada más se toca.
+- Al reemplazar o quitar, el archivo anterior se borra del almacenamiento; si falla el registro en la base, no queda un archivo huérfano.
+- **Respaldo:** la carpeta de adjuntos hay que incluirla en el respaldo junto con la base de datos.

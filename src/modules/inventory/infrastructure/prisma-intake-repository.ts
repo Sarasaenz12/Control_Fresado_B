@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
+import type { AttachmentMeta, AttachmentType } from '../domain/attachment.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   IntakeRepository,
@@ -19,6 +20,14 @@ const toRecord = (row: IntakeRow): IntakeRecord => ({
   invoiceNumber: row.invoiceNumber,
   date: row.date.toISOString().slice(0, 10),
   items: row.lines,
+  attachment: row.attachmentKey
+    ? {
+        key: row.attachmentKey,
+        name: row.attachmentName ?? 'factura',
+        mimeType: row.attachmentMime as AttachmentType,
+        size: row.attachmentSize ?? 0,
+      }
+    : null,
 });
 
 @Injectable()
@@ -39,6 +48,20 @@ export class PrismaIntakeRepository extends IntakeRepository {
       include: withLines,
     });
     return row ? toRecord(row) : null;
+  }
+
+  async setAttachment(id: string, attachment: AttachmentMeta | null) {
+    const row = await this.prisma.intake.update({
+      where: { id },
+      data: {
+        attachmentKey: attachment?.key ?? null,
+        attachmentName: attachment?.name ?? null,
+        attachmentMime: attachment?.mimeType ?? null,
+        attachmentSize: attachment?.size ?? null,
+      },
+      include: withLines,
+    });
+    return toRecord(row);
   }
 
   /**
