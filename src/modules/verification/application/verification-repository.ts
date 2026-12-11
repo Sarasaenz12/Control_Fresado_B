@@ -19,6 +19,7 @@ export type NewVerification = Omit<VerificationRecord, 'id'>;
 export abstract class VerificationRepository {
   /** Lanza `Conflict` (`VERIFICATION_EXISTS`) si ese procedimiento ya se confirmó con ese disco. */
   abstract create(input: NewVerification): Promise<VerificationRecord>;
+  abstract findById(id: string): Promise<VerificationRecord | null>;
   /** De la orden, en el orden en que se confirmaron. */
   abstract listByOrder(orderId: string): Promise<VerificationRecord[]>;
 }

@@ -14,6 +14,12 @@ export interface VerifiedInput {
   pieces: number;
 }
 
+/** Un reproceso: se rehízo una pieza ya verificada. Suma a las piezas físicas, nunca a las válidas. */
+export interface ReprocessInput {
+  procedureId: string;
+  pieces: number;
+}
+
 export type LineStatus =
   'PENDING' | 'VERIFIED' | 'DISCREPANCY' | 'PENDING_QUOTE' | 'REJECTED';
 
@@ -26,6 +32,8 @@ export interface LineAssessment {
   requested: number;
   /** Piezas fresadas válidas confirmadas (suma de los discos). */
   valid: number;
+  /** Piezas rehechas (reprocesos): no cuentan como válidas. */
+  reprocessed: number;
   /** `valid - requested`: negativo = faltan, positivo = sobran. */
   difference: number;
   status: LineStatus;
@@ -39,6 +47,8 @@ export interface OrderAssessment {
     /** Piezas pedidas sin contar los procedimientos rechazados. */
     requested: number;
     valid: number;
+    /** Piezas fabricadas en total: válidas + reprocesadas (de los procedimientos que cuentan). */
+    physical: number;
     verifiedLines: number;
     /** Procedimientos autorizados (los que se pueden verificar). */
     totalLines: number;
@@ -50,10 +60,14 @@ export interface OrderAssessment {
 function assessLine(
   procedure: ProcedureInput,
   verified: VerifiedInput[],
+  reprocesses: ReprocessInput[],
 ): LineAssessment {
   const valid = verified
     .filter((v) => v.procedureId === procedure.id)
     .reduce((total, v) => total + v.pieces, 0);
+  const reprocessed = reprocesses
+    .filter((r) => r.procedureId === procedure.id)
+    .reduce((total, r) => total + r.pieces, 0);
   const hasVerification = verified.some((v) => v.procedureId === procedure.id);
   const difference = valid - procedure.pieces;
   const base = {
@@ -61,6 +75,7 @@ function assessLine(
     workType: procedure.workType,
     requested: procedure.pieces,
     valid,
+    reprocessed,
     difference,
   };
 
@@ -88,8 +103,9 @@ function assessLine(
 export function assessOrder(
   procedures: ProcedureInput[],
   verified: VerifiedInput[],
+  reprocesses: ReprocessInput[] = [],
 ): OrderAssessment {
-  const lines = procedures.map((p) => assessLine(p, verified));
+  const lines = procedures.map((p) => assessLine(p, verified, reprocesses));
   const count = (status: LineStatus) =>
     lines.filter((l) => l.status === status).length;
 
@@ -114,6 +130,9 @@ export function assessOrder(
       valid: counted
         .filter((l) => l.status !== 'PENDING_QUOTE')
         .reduce((total, l) => total + l.valid, 0),
+      physical: counted
+        .filter((l) => l.status !== 'PENDING_QUOTE')
+        .reduce((total, l) => total + l.valid + l.reprocessed, 0),
       verifiedLines,
       totalLines: toMill,
       pendingQuoteLines,

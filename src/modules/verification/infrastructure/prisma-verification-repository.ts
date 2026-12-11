@@ -31,6 +31,10 @@ export class PrismaVerificationRepository extends VerificationRepository {
     }
   }
 
+  findById(id: string) {
+    return this.prisma.verification.findUnique({ where: { id } });
+  }
+
   listByOrder(orderId: string) {
     return this.prisma.verification.findMany({
       where: { orderId },

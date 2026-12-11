@@ -334,6 +334,128 @@ describe('Milling verification (e2e)', () => {
       .expect(403);
   });
 
+  describe('reprocesses', () => {
+    const reprocess = (orderId: string, procId: string, body: object) =>
+      e2e
+        .asAdmin(
+          api().post(`/api/orders/${orderId}/procedures/${procId}/reprocesses`),
+        )
+        .send(body);
+    let originalId: string;
+
+    beforeAll(async () => {
+      originalId = (
+        await e2e.prisma.verification.findFirstOrThrow({
+          where: { procedureId: procedureId('Corona'), discId: delivered.lab },
+        })
+      ).id;
+    });
+
+    it('records the reprocess with its reason, leaves the original milling untouched and does not add valid pieces', async () => {
+      const before = await e2e
+        .asAdmin(api().get(`/api/orders/${order.id}/verification-status`))
+        .expect(200);
+      const res = await reprocess(order.id, procedureId('Corona'), {
+        originalVerificationId: originalId,
+        discId: delivered.clinic,
+        pieces: 1,
+        reason: '  Fresa rota  en la pieza ',
+      }).expect(201);
+      expect(res.body).toMatchObject({
+        orderId: order.id,
+        originalVerificationId: originalId,
+        discId: delivered.clinic,
+        pieces: 1,
+        reason: 'Fresa rota en la pieza',
+      });
+      expect(keysOf(res.body)).toEqual([
+        'createdAt',
+        'createdById',
+        'discId',
+        'id',
+        'orderId',
+        'originalVerificationId',
+        'pieces',
+        'procedureId',
+        'reason',
+      ]);
+
+      const original = await e2e.prisma.verification.findUniqueOrThrow({
+        where: { id: originalId },
+      });
+      expect(original).toMatchObject({ pieces: 3, discId: delivered.lab });
+
+      const after = (
+        await e2e
+          .asAdmin(api().get(`/api/orders/${order.id}/verification-status`))
+          .expect(200)
+      ).body;
+      expect(after.progress.valid).toBe(before.body.progress.valid); // no se cuenta dos veces
+      expect(after.progress.physical).toBe(before.body.progress.physical + 1);
+      expect(
+        after.lines.find((l: { workType: string }) => l.workType === 'Corona')
+          .reprocessed,
+      ).toBe(1);
+
+      const list = await e2e
+        .asAdmin(api().get(`/api/orders/${order.id}/reprocesses`))
+        .expect(200);
+      expect(list.body).toHaveLength(1);
+    });
+
+    it('requires a reason and validates the rest', async () => {
+      const ok = {
+        originalVerificationId: originalId,
+        discId: delivered.lab,
+        pieces: 1,
+        reason: 'Pieza fracturada',
+      };
+      expect(
+        (
+          await reprocess(order.id, procedureId('Corona'), {
+            ...ok,
+            reason: '  ',
+          }).expect(422)
+        ).body.code,
+      ).toBe('REPROCESS_REASON_REQUIRED');
+      await reprocess(order.id, procedureId('Corona'), {
+        ...ok,
+        pieces: 0,
+      }).expect(400);
+      await reprocess(order.id, procedureId('Corona'), {
+        ...ok,
+        discId: 'x',
+      }).expect(400);
+      expect(
+        (
+          await reprocess(order.id, procedureId('Corona'), {
+            ...ok,
+            discId: unsent,
+          }).expect(422)
+        ).body.code,
+      ).toBe('DISC_NOT_DELIVERED');
+      expect(
+        (await reprocess(order.id, procedureId('Apoyo'), ok).expect(404)).body
+          .code,
+      ).toBe('VERIFICATION_NOT_FOUND');
+      expect(await e2e.prisma.reprocess.count()).toBe(1);
+    });
+
+    it('is closed to technicians and anonymous, and 404 for an unknown order', async () => {
+      await e2e
+        .asTech(api().get(`/api/orders/${order.id}/reprocesses`))
+        .expect(403);
+      await api().get(`/api/orders/${order.id}/reprocesses`).expect(401);
+      await e2e
+        .asAdmin(
+          api().get(
+            '/api/orders/123e4567-e89b-12d3-a456-426614174000/reprocesses',
+          ),
+        )
+        .expect(404);
+    });
+  });
+
   it('concurrency: two simultaneous confirmations of the same procedure and disc — exactly one counts', async () => {
     const proc = procedureId('Corona');
     // un disco más: se entrega y se prueba con él

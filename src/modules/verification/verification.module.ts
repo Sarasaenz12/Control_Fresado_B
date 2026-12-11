@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { DiscsModule } from '../discs/index.js';
 import { OrdersModule } from '../orders/index.js';
 import { DiscDirectory, OrderDirectory } from './application/directories.js';
+import { ReprocessRepository } from './application/reprocess-repository.js';
+import { ReprocessService } from './application/reprocess.service.js';
+import { PrismaReprocessRepository } from './infrastructure/prisma-reprocess-repository.js';
 import { VerificationRepository } from './application/verification-repository.js';
 import { VerificationService } from './application/verification.service.js';
 import { DiscsDirectory } from './infrastructure/discs-directory.js';
@@ -15,16 +18,38 @@ import { VerificationController } from './verification.controller.js';
   controllers: [VerificationController],
   providers: [
     { provide: VerificationRepository, useClass: PrismaVerificationRepository },
+    { provide: ReprocessRepository, useClass: PrismaReprocessRepository },
     { provide: OrderDirectory, useClass: OrdersDirectory },
     { provide: DiscDirectory, useClass: DiscsDirectory },
     {
       provide: VerificationService,
-      inject: [VerificationRepository, OrderDirectory, DiscDirectory],
+      inject: [
+        VerificationRepository,
+        ReprocessRepository,
+        OrderDirectory,
+        DiscDirectory,
+      ],
       useFactory: (
+        verifications: VerificationRepository,
+        reprocesses: ReprocessRepository,
+        orders: OrderDirectory,
+        discs: DiscDirectory,
+      ) => new VerificationService(verifications, reprocesses, orders, discs),
+    },
+    {
+      provide: ReprocessService,
+      inject: [
+        ReprocessRepository,
+        VerificationRepository,
+        OrderDirectory,
+        DiscDirectory,
+      ],
+      useFactory: (
+        reprocesses: ReprocessRepository,
         verifications: VerificationRepository,
         orders: OrderDirectory,
         discs: DiscDirectory,
-      ) => new VerificationService(verifications, orders, discs),
+      ) => new ReprocessService(reprocesses, verifications, orders, discs),
     },
   ],
 })

@@ -3,6 +3,7 @@ import { VerificationService } from './verification.service.js';
 import {
   InMemoryDiscDirectory,
   InMemoryOrderDirectory,
+  InMemoryReprocesses,
   InMemoryVerifications,
 } from './testing/in-memory-verifications.js';
 
@@ -54,7 +55,13 @@ const setup = () => {
     { id: 'fresh', series: null, everDelivered: false },
   ]);
   return {
-    service: new VerificationService(repo, orders, discs, () => NOW),
+    service: new VerificationService(
+      repo,
+      new InMemoryReprocesses(),
+      orders,
+      discs,
+      () => NOW,
+    ),
     repo,
   };
 };

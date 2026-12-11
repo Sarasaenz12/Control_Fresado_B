@@ -5,6 +5,11 @@ import {
   type DiscTarget,
 } from '../directories.js';
 import {
+  ReprocessRepository,
+  type NewReprocess,
+  type ReprocessRecord,
+} from '../reprocess-repository.js';
+import {
   VerificationRepository,
   type NewVerification,
   type VerificationRecord,
@@ -27,6 +32,11 @@ export class InMemoryVerifications extends VerificationRepository {
     const row = { id: `ver-${this.rows.length + 1}`, ...input };
     this.rows.push(row);
     return Promise.resolve({ ...row });
+  }
+
+  findById(id: string) {
+    const row = this.rows.find((r) => r.id === id);
+    return Promise.resolve(row ? { ...row } : null);
   }
 
   listByOrder(orderId: string) {
@@ -74,5 +84,21 @@ export class InMemoryDiscDirectory extends DiscDirectory {
 
   find(id: string) {
     return Promise.resolve(this.discs.find((d) => d.id === id) ?? null);
+  }
+}
+
+export class InMemoryReprocesses extends ReprocessRepository {
+  readonly rows: ReprocessRecord[] = [];
+
+  create(input: NewReprocess) {
+    const row = { id: `rep-${this.rows.length + 1}`, ...input };
+    this.rows.push(row);
+    return Promise.resolve({ ...row });
+  }
+
+  listByOrder(orderId: string) {
+    return Promise.resolve(
+      this.rows.filter((r) => r.orderId === orderId).map((r) => ({ ...r })),
+    );
   }
 }

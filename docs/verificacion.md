@@ -38,3 +38,18 @@ Por procedimiento (`lines`): `requested`, `valid` (suma de los discos), `differe
 Estado de la orden (`status`): `NOT_REQUIRED` (todo rechazado) · `DISCREPANCIES` (algún procedimiento con discrepancia) · `COMPLETE` (todos los autorizados verificados y sin pendientes de cotización) · `PARTIAL` (alguno verificado, o todo verificado pero queda un pendiente de cotización: los demás avanzan) · `PENDING`.
 
 `progress`: piezas pedidas (**sin contar los rechazados**, que no cuentan para el avance: la orden puede cerrarse sin ellos), piezas válidas, procedimientos verificados / autorizados y porcentaje. Los reprocesos (#34) no suman aquí.
+
+## Reprocesos (RF-012)
+
+Un **reproceso** es rehacer una pieza ya verificada. Solo Camila.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /api/orders/:orderId/procedures/:procedureId/reprocesses` | `{ originalVerificationId, discId, pieces, reason }` |
+| `GET /api/orders/:orderId/reprocesses` | Reprocesos de la orden, en el orden en que se registraron |
+
+- **El motivo es obligatorio** (3 a 200 caracteres, se limpian los espacios): `REPROCESS_REASON_REQUIRED`.
+- **Enlaza el fresado original** (`originalVerificationId`, del mismo procedimiento) y **no lo toca**: la verificación original sigue igual. El disco del reproceso puede ser otro; debe haber salido a producción.
+- Solo sobre un procedimiento autorizado (como la verificación).
+- **No cuenta dos veces:** el reproceso suma a las piezas físicas (`progress.physical`, `lines[].reprocessed`) y a la trazabilidad, **nunca** a las piezas válidas, así que ni la discrepancia ni el consolidado cambian.
+- No hay edición ni borrado de reprocesos en esta versión (no hay DELETE en la API); un reproceso mal registrado se resolverá con la anulación de la auditoría general (M8).
