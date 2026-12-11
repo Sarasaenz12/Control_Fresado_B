@@ -2,6 +2,7 @@ import {
   compareCards,
   findMoveProblem,
   isVisibleOnBoard,
+  normalizeMoveReason,
   type CardOrder,
 } from './production.js';
 
@@ -33,35 +34,97 @@ describe('compareCards — priority board order', () => {
 });
 
 describe('findMoveProblem', () => {
-  it('lets an authorized procedure move to another state', () => {
-    expect(
-      findMoveProblem({
-        authorization: 'AUTHORIZED',
-        from: 'RECEIVED',
-        to: 'IN_PRODUCTION',
-      }),
-    ).toBeNull();
+  const base = {
+    authorization: 'AUTHORIZED',
+    from: 'RECEIVED',
+    to: 'IN_PRODUCTION',
+    role: 'TECHNICIAN',
+    reason: null,
+  } as const;
+
+  it('lets an authorized procedure move', () => {
+    expect(findMoveProblem(base)).toBeNull();
   });
   it.each(['PENDING_QUOTE', 'REJECTED'] as const)(
-    'a %s procedure does not move',
+    'a %s procedure does not move, for anyone',
     (authorization) => {
-      expect(
-        findMoveProblem({
-          authorization,
-          from: 'RECEIVED',
-          to: 'IN_PRODUCTION',
-        })?.code,
-      ).toBe('PROCEDURE_NOT_AUTHORIZED');
+      for (const role of ['ADMIN', 'TECHNICIAN'] as const) {
+        expect(findMoveProblem({ ...base, authorization, role })?.code).toBe(
+          'PROCEDURE_NOT_AUTHORIZED',
+        );
+      }
     },
   );
   it('refuses a move to the state it already has', () => {
-    expect(
-      findMoveProblem({
-        authorization: 'AUTHORIZED',
-        from: 'READY',
-        to: 'READY',
-      })?.code,
-    ).toBe('STATE_UNCHANGED');
+    expect(findMoveProblem({ ...base, from: 'READY', to: 'READY' })?.code).toBe(
+      'STATE_UNCHANGED',
+    );
+  });
+
+  describe('Edgar (TECHNICIAN)', () => {
+    it.each([
+      ['RECEIVED', 'IN_PRODUCTION'],
+      ['IN_PRODUCTION', 'READY'],
+      ['READY', 'IN_PRODUCTION'],
+      ['IN_PRODUCTION', 'RECEIVED'],
+      ['READY', 'RECEIVED'],
+      ['RECEIVED', 'READY'],
+    ] as const)('moves %s → %s without a reason', (from, to) => {
+      expect(findMoveProblem({ ...base, from, to })).toBeNull();
+    });
+    it('delivers only from Ready', () => {
+      expect(
+        findMoveProblem({ ...base, from: 'READY', to: 'DELIVERED' }),
+      ).toBeNull();
+      for (const from of ['RECEIVED', 'IN_PRODUCTION'] as const) {
+        expect(findMoveProblem({ ...base, from, to: 'DELIVERED' })?.code).toBe(
+          'DELIVERY_REQUIRES_READY',
+        );
+      }
+    });
+    it('can never reopen a delivered one: forbidden, with or without a reason', () => {
+      for (const reason of [null, 'Se devolvió']) {
+        expect(
+          findMoveProblem({ ...base, from: 'DELIVERED', to: 'READY', reason }),
+        ).toMatchObject({
+          code: 'DELIVERED_REOPEN_ADMIN_ONLY',
+          kind: 'FORBIDDEN',
+        });
+      }
+    });
+  });
+
+  describe('Camila (ADMIN)', () => {
+    const admin = { ...base, role: 'ADMIN' } as const;
+    it('reopens a delivered one only with a reason', () => {
+      expect(
+        findMoveProblem({ ...admin, from: 'DELIVERED', to: 'READY' }),
+      ).toMatchObject({ code: 'REOPEN_REASON_REQUIRED', kind: 'RULE' });
+      expect(
+        findMoveProblem({
+          ...admin,
+          from: 'DELIVERED',
+          to: 'READY',
+          reason: 'Volvió a ajuste',
+        }),
+      ).toBeNull();
+    });
+    it('moves anywhere else without a reason, including straight to Delivered', () => {
+      expect(
+        findMoveProblem({ ...admin, from: 'RECEIVED', to: 'DELIVERED' }),
+      ).toBeNull();
+      expect(
+        findMoveProblem({ ...admin, from: 'READY', to: 'RECEIVED' }),
+      ).toBeNull();
+    });
+  });
+});
+
+describe('normalizeMoveReason', () => {
+  it('cleans spaces and enforces 3 to 200 characters', () => {
+    expect(normalizeMoveReason('  Ajuste   de color ')).toBe('Ajuste de color');
+    for (const bad of ['', '  ', 'ab', 'x'.repeat(201)])
+      expect(normalizeMoveReason(bad)).toBeNull();
   });
 });
 

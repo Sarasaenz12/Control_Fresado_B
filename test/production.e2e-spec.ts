@@ -31,11 +31,14 @@ describe('Production board (e2e)', () => {
     orderId: string,
     procedureId: string,
     state: string,
+    reason?: string,
   ) => {
     const req = api().put(
       `/api/production/orders/${orderId}/procedures/${procedureId}/state`,
     );
-    return (asTech ? e2e.asTech(req) : e2e.asAdmin(req)).send({ state });
+    return (asTech ? e2e.asTech(req) : e2e.asAdmin(req)).send(
+      reason === undefined ? { state } : { state, reason },
+    );
   };
   const board = async (asTech = true) =>
     (
@@ -165,6 +168,101 @@ describe('Production board (e2e)', () => {
     expect(
       (await move(true, primeId, unknown, 'READY').expect(404)).body.code,
     ).toBe('PROCEDURE_NOT_FOUND');
+  });
+
+  describe('Entregada es final para Edgar; solo Camila la reabre, con motivo; todo queda en el historial', () => {
+    let procedureId: string;
+    let orderId: string;
+    beforeAll(async () => {
+      const created = await createOrder('00052', 'NORMAL', [
+        { workType: 'Corona', pieces: 1 },
+      ]);
+      orderId = created.id;
+      procedureId = created.procedures[0].id;
+    });
+    const history = () =>
+      e2e.prisma.productionChange.findMany({
+        where: { procedureId },
+        orderBy: { changedAt: 'asc' },
+        include: { changedBy: true },
+      });
+
+    it('Edgar delivers only from Ready', async () => {
+      expect(
+        (await move(true, orderId, procedureId, 'DELIVERED').expect(422)).body
+          .code,
+      ).toBe('DELIVERY_REQUIRES_READY');
+      await move(true, orderId, procedureId, 'READY').expect(200);
+      await move(
+        true,
+        orderId,
+        procedureId,
+        'IN_PRODUCTION',
+        'Falta repasar el borde',
+      ).expect(200); // retroceso
+      await move(true, orderId, procedureId, 'READY').expect(200);
+      await move(true, orderId, procedureId, 'DELIVERED').expect(200);
+    });
+
+    it('Edgar cannot reopen a delivered one (403), with or without a reason', async () => {
+      expect(
+        (await move(true, orderId, procedureId, 'READY').expect(403)).body.code,
+      ).toBe('DELIVERED_REOPEN_ADMIN_ONLY');
+      await move(true, orderId, procedureId, 'READY', 'Me equivoqué').expect(
+        403,
+      );
+      expect(
+        (
+          await e2e.prisma.procedureProduction.findUniqueOrThrow({
+            where: { procedureId },
+          })
+        ).state,
+      ).toBe('DELIVERED');
+    });
+
+    it('Camila reopens it with a reason; without one it is refused (422)', async () => {
+      expect(
+        (await move(false, orderId, procedureId, 'READY').expect(422)).body
+          .code,
+      ).toBe('REOPEN_REASON_REQUIRED');
+      expect(
+        (await move(false, orderId, procedureId, 'READY', 'ab').expect(422))
+          .body.code,
+      ).toBe('MOVE_REASON_INVALID');
+      await move(
+        false,
+        orderId,
+        procedureId,
+        'READY',
+        'Vuelve a ajuste de color',
+      ).expect(200);
+    });
+
+    it('every change is in the history, with who, from → to and the reason; refused moves leave nothing', async () => {
+      const rows = await history();
+      expect(
+        rows.map(
+          (r) =>
+            `${r.fromState}>${r.toState}:${r.changedBy.email}:${r.reason ?? ''}`,
+        ),
+      ).toEqual([
+        'RECEIVED>READY:tech@test.lab:',
+        'READY>IN_PRODUCTION:tech@test.lab:Falta repasar el borde',
+        'IN_PRODUCTION>READY:tech@test.lab:',
+        'READY>DELIVERED:tech@test.lab:',
+        'DELIVERED>READY:admin@test.lab:Vuelve a ajuste de color',
+      ]);
+    });
+
+    it('moving does not touch the payment or the verified milling', async () => {
+      const order = await e2e.prisma.order.findUniqueOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.paymentStatus).toBeNull();
+      expect(await e2e.prisma.verification.count({ where: { orderId } })).toBe(
+        0,
+      );
+    });
   });
 
   it('concurrency: two simultaneous identical moves — exactly one is applied, the other is refused', async () => {

@@ -24,6 +24,9 @@ const order = (
   ...over,
 });
 
+const edgar = { userId: 'edgar', role: 'TECHNICIAN' } as const;
+const camila = { userId: 'camila', role: 'ADMIN' } as const;
+
 const setup = (orders: OrderSnapshot[]) => {
   const repo = new InMemoryProduction();
   return {
@@ -111,7 +114,7 @@ describe('ProductionService.board', () => {
       order({ id: 'a', number: '00026' }),
       order({ id: 'b', number: '00027' }),
     ]);
-    await service.move('a', 'a-p1', 'IN_PRODUCTION', 'edgar');
+    await service.move('a', 'a-p1', 'IN_PRODUCTION', edgar);
     expect(
       (await service.board()).IN_PRODUCTION.map((c) => c.orderNumber),
     ).toEqual(['00026']);
@@ -127,11 +130,11 @@ describe('ProductionService.board', () => {
 describe('ProductionService.move', () => {
   it('moves forward and back among states', async () => {
     const { service } = setup([order({ id: 'a', number: '00026' })]);
-    expect(await service.move('a', 'a-p1', 'READY', 'edgar')).toEqual({
+    expect(await service.move('a', 'a-p1', 'READY', edgar)).toEqual({
       procedureId: 'a-p1',
       state: 'READY',
     });
-    expect((await service.move('a', 'a-p1', 'RECEIVED', 'edgar')).state).toBe(
+    expect((await service.move('a', 'a-p1', 'RECEIVED', edgar)).state).toBe(
       'RECEIVED',
     );
   });
@@ -164,25 +167,110 @@ describe('ProductionService.move', () => {
       }),
     ]);
     await expect(
-      service.move('a', 'quote', 'IN_PRODUCTION', 'e'),
+      service.move('a', 'quote', 'IN_PRODUCTION', edgar),
     ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_AUTHORIZED' });
     await expect(
-      service.move('a', 'rej', 'IN_PRODUCTION', 'e'),
+      service.move('a', 'rej', 'IN_PRODUCTION', edgar),
     ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_AUTHORIZED' });
-    await service.move('a', 'ok', 'IN_PRODUCTION', 'e');
+    await service.move('a', 'ok', 'IN_PRODUCTION', edgar);
     expect([...repo.rows.keys()]).toEqual(['ok']);
   });
 
   it('refuses the state it already has, and unknown order or procedure', async () => {
     const { service } = setup([order({ id: 'a', number: '00026' })]);
     await expect(
-      service.move('a', 'a-p1', 'RECEIVED', 'e'),
+      service.move('a', 'a-p1', 'RECEIVED', edgar),
     ).rejects.toMatchObject({ code: 'STATE_UNCHANGED' });
     await expect(
-      service.move('nope', 'a-p1', 'READY', 'e'),
+      service.move('nope', 'a-p1', 'READY', edgar),
     ).rejects.toMatchObject({ code: 'ORDER_NOT_FOUND' });
-    await expect(service.move('a', 'nope', 'READY', 'e')).rejects.toMatchObject(
-      { code: 'PROCEDURE_NOT_FOUND' },
+    await expect(
+      service.move('a', 'nope', 'READY', edgar),
+    ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_FOUND' });
+  });
+});
+
+describe('ProductionService.move — retrocesos, entrega y reapertura (#36)', () => {
+  const one = () => setup([order({ id: 'a', number: '00026' })]);
+
+  it('every change is recorded: who, when, from → to, and the reason', async () => {
+    const { service, repo } = one();
+    await service.move('a', 'a-p1', 'IN_PRODUCTION', edgar);
+    await service.move(
+      'a',
+      'a-p1',
+      'RECEIVED',
+      edgar,
+      '  Falta   el archivo STL ',
     );
+    expect(repo.changes).toEqual([
+      expect.objectContaining({
+        from: 'RECEIVED',
+        to: 'IN_PRODUCTION',
+        changedById: 'edgar',
+        reason: null,
+        at: NOW,
+      }),
+      expect.objectContaining({
+        from: 'IN_PRODUCTION',
+        to: 'RECEIVED',
+        changedById: 'edgar',
+        reason: 'Falta el archivo STL',
+      }),
+    ]);
+  });
+
+  it('a refused move leaves no trace and no change', async () => {
+    const { service, repo } = one();
+    await expect(
+      service.move('a', 'a-p1', 'DELIVERED', edgar),
+    ).rejects.toMatchObject({ code: 'DELIVERY_REQUIRES_READY' });
+    expect(repo.changes).toHaveLength(0);
+    expect(repo.rows.size).toBe(0);
+  });
+
+  it('Edgar delivers from Ready, but can never reopen it (403)', async () => {
+    const { service } = one();
+    await service.move('a', 'a-p1', 'READY', edgar);
+    await service.move('a', 'a-p1', 'DELIVERED', edgar);
+    await expect(
+      service.move('a', 'a-p1', 'READY', edgar, 'Lo devolvieron'),
+    ).rejects.toMatchObject({
+      code: 'DELIVERED_REOPEN_ADMIN_ONLY',
+      status: 403,
+    });
+  });
+
+  it('Camila reopens a delivered one only with a reason, and it stays in the history', async () => {
+    const { service, repo } = one();
+    await service.move('a', 'a-p1', 'READY', edgar);
+    await service.move('a', 'a-p1', 'DELIVERED', edgar);
+    await expect(
+      service.move('a', 'a-p1', 'READY', camila),
+    ).rejects.toMatchObject({ code: 'REOPEN_REASON_REQUIRED', status: 422 });
+    expect(
+      (
+        await service.move(
+          'a',
+          'a-p1',
+          'READY',
+          camila,
+          'Vuelve a ajuste de color',
+        )
+      ).state,
+    ).toBe('READY');
+    expect(repo.changes.at(-1)).toMatchObject({
+      from: 'DELIVERED',
+      to: 'READY',
+      changedById: 'camila',
+      reason: 'Vuelve a ajuste de color',
+    });
+  });
+
+  it('a reason that is written but invalid is refused, not ignored', async () => {
+    const { service } = one();
+    await expect(
+      service.move('a', 'a-p1', 'IN_PRODUCTION', edgar, 'x'),
+    ).rejects.toMatchObject({ code: 'MOVE_REASON_INVALID' });
   });
 });

@@ -1,15 +1,18 @@
 import {
   BusinessRuleViolation,
+  Forbidden,
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import {
   compareCards,
   findMoveProblem,
   isVisibleOnBoard,
+  normalizeMoveReason,
   PRODUCTION_STATES,
   type Authorization,
   type Priority,
   type ProductionState,
+  type Role,
 } from '../domain/production.js';
 import { OrderDirectory, ProductionRepository } from './ports.js';
 
@@ -106,7 +109,8 @@ export class ProductionService {
     orderId: string,
     procedureId: string,
     to: ProductionState,
-    changedById: string,
+    actor: { userId: string; role: Role },
+    rawReason?: string,
   ): Promise<MoveResult> {
     const order = await this.orders.get(orderId);
     if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
@@ -119,11 +123,24 @@ export class ProductionService {
     }
     const from =
       (await this.production.findState(procedureId))?.state ?? 'RECEIVED';
+    // Un motivo escrito pero inválido no se ignora en silencio: se avisa (el obligatorio lo exige la regla).
+    const reason =
+      rawReason === undefined ? null : normalizeMoveReason(rawReason);
+    if (rawReason !== undefined && reason === null) {
+      throw new BusinessRuleViolation(
+        'El motivo debe tener de 3 a 200 caracteres.',
+        'MOVE_REASON_INVALID',
+      );
+    }
     const problem = findMoveProblem({
       authorization: procedure.authorization,
       from,
       to,
+      role: actor.role,
+      reason,
     });
+    if (problem?.kind === 'FORBIDDEN')
+      throw new Forbidden(problem.message, problem.code);
     if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
 
     const row = await this.production.move({
@@ -131,7 +148,8 @@ export class ProductionService {
       procedureId,
       from,
       to,
-      changedById,
+      changedById: actor.userId,
+      reason,
       at: this.now(),
     });
     return { procedureId, state: row.state };

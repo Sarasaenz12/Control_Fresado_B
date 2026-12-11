@@ -27,7 +27,7 @@ export class ProductionController {
   @Put('orders/:orderId/procedures/:procedureId/state')
   @ApiOperation({
     summary:
-      'Mueve un procedimiento de estado. Pendiente de cotización o rechazado no se mueven',
+      'Mueve un procedimiento de estado. Edgar va y viene entre Recibida, En producción y Lista y entrega desde Lista; solo Camila reabre una Entregada, con motivo. Pendiente de cotización o rechazado no se mueven',
   })
   move(
     @Param('orderId', { schema: idSchema }) orderId: string,
@@ -39,7 +39,8 @@ export class ProductionController {
       orderId,
       procedureId,
       body.state,
-      req.user!.userId,
+      req.user!,
+      body.reason,
     );
   }
 }

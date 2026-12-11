@@ -31,34 +31,88 @@ export function compareCards(a: CardOrder, b: CardOrder): number {
   );
 }
 
+export type Role = 'ADMIN' | 'TECHNICIAN';
+
 export interface MoveProblem {
-  code: 'PROCEDURE_NOT_AUTHORIZED' | 'STATE_UNCHANGED';
+  code:
+    | 'PROCEDURE_NOT_AUTHORIZED'
+    | 'STATE_UNCHANGED'
+    | 'DELIVERED_REOPEN_ADMIN_ONLY'
+    | 'DELIVERY_REQUIRES_READY'
+    | 'REOPEN_REASON_REQUIRED';
   message: string;
+  /** `FORBIDDEN` = falta de permiso (403); `RULE` = regla de negocio (422). */
+  kind: 'FORBIDDEN' | 'RULE';
 }
 
+const MIN_REASON = 3;
+const MAX_REASON = 200;
+
+/** Motivo limpio (espacios colapsados) o null si no vale (3 a 200 caracteres). */
+export function normalizeMoveReason(raw: string): string | null {
+  const reason = raw.replace(/\s+/g, ' ').trim();
+  return reason.length >= MIN_REASON && reason.length <= MAX_REASON
+    ? reason
+    : null;
+}
+
+const rule = (code: MoveProblem['code'], message: string): MoveProblem => ({
+  code,
+  message,
+  kind: 'RULE',
+});
+
 /**
- * ¿Puede moverse este procedimiento? Un procedimiento pendiente de cotización o rechazado no avanza (los demás de
- * la orden sí). El dominio no lanza errores HTTP.
+ * ¿Puede este rol hacer este movimiento? (RF-041)
+ * - Pendiente de cotización o rechazado no se mueve (los demás de la orden sí).
+ * - Edgar (`TECHNICIAN`) va y viene entre Recibida, En producción y Lista; solo puede entregar desde Lista, y
+ *   **Entregada es final para él**: no la reabre.
+ * - Camila (`ADMIN`) reabre una Entregada, con motivo obligatorio.
+ * El dominio no lanza errores HTTP.
  */
 export function findMoveProblem(input: {
   authorization: Authorization;
   from: ProductionState;
   to: ProductionState;
+  role: Role;
+  /** Motivo ya normalizado, o null si no hay. */
+  reason: string | null;
 }): MoveProblem | null {
   if (input.authorization !== 'AUTHORIZED') {
-    return {
-      code: 'PROCEDURE_NOT_AUTHORIZED',
-      message:
-        input.authorization === 'PENDING_QUOTE'
-          ? 'El procedimiento está pendiente de cotización: no se puede mover.'
-          : 'El procedimiento está rechazado: no se puede mover.',
-    };
+    return rule(
+      'PROCEDURE_NOT_AUTHORIZED',
+      input.authorization === 'PENDING_QUOTE'
+        ? 'El procedimiento está pendiente de cotización: no se puede mover.'
+        : 'El procedimiento está rechazado: no se puede mover.',
+    );
   }
   if (input.from === input.to) {
-    return {
-      code: 'STATE_UNCHANGED',
-      message: 'El procedimiento ya está en ese estado.',
-    };
+    return rule('STATE_UNCHANGED', 'El procedimiento ya está en ese estado.');
+  }
+  if (input.from === 'DELIVERED') {
+    if (input.role !== 'ADMIN') {
+      return {
+        code: 'DELIVERED_REOPEN_ADMIN_ONLY',
+        message: 'Solo Camila puede reabrir un procedimiento entregado.',
+        kind: 'FORBIDDEN',
+      };
+    }
+    if (input.reason === null) {
+      return rule(
+        'REOPEN_REASON_REQUIRED',
+        'Reabrir un procedimiento entregado exige un motivo (3 a 200 caracteres).',
+      );
+    }
+  }
+  if (
+    input.role === 'TECHNICIAN' &&
+    input.to === 'DELIVERED' &&
+    input.from !== 'READY'
+  ) {
+    return rule(
+      'DELIVERY_REQUIRES_READY',
+      'Solo se entrega lo que está Listo.',
+    );
   }
   return null;
 }

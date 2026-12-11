@@ -35,23 +35,39 @@ export class PrismaProductionRepository extends ProductionRepository {
       updatedAt: input.at,
       updatedById: input.changedById,
     };
-    // El filtro por estado anterior es el candado: si otra petición se adelantó, no se pisa (count = 0).
-    const { count } = await this.prisma.procedureProduction.updateMany({
-      where: { procedureId: input.procedureId, state: input.from },
-      data,
-    });
-    if (count === 0) {
-      // Sin fila el procedimiento está en Recibida: el primer movimiento la crea.
-      if (input.from !== 'RECEIVED') throw stateChanged();
-      try {
-        await this.prisma.procedureProduction.create({
+    // Cambio de estado + historial en una sola transacción: no hay cambio sin rastro ni rastro sin cambio.
+    await this.prisma
+      .$transaction(async (tx) => {
+        // El filtro por estado anterior es el candado: si otra petición se adelantó, no se pisa (count = 0).
+        const { count } = await tx.procedureProduction.updateMany({
+          where: { procedureId: input.procedureId, state: input.from },
+          data,
+        });
+        if (count === 0) {
+          // Sin fila el procedimiento está en Recibida: el primer movimiento la crea.
+          if (input.from !== 'RECEIVED') throw stateChanged();
+          await tx.procedureProduction.create({
+            data: {
+              procedureId: input.procedureId,
+              orderId: input.orderId,
+              ...data,
+            },
+          });
+        }
+        await tx.productionChange.create({
           data: {
-            procedureId: input.procedureId,
             orderId: input.orderId,
-            ...data,
+            procedureId: input.procedureId,
+            fromState: input.from,
+            toState: input.to,
+            reason: input.reason,
+            changedById: input.changedById,
+            changedAt: input.at,
           },
         });
-      } catch (error) {
+      })
+      .catch((error: unknown) => {
+        // Dos primeros movimientos simultáneos: la segunda inserción choca con la fila que acaba de nacer.
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === 'P2002'
@@ -59,8 +75,7 @@ export class PrismaProductionRepository extends ProductionRepository {
           throw stateChanged();
         }
         throw error;
-      }
-    }
+      });
     return {
       procedureId: input.procedureId,
       state: input.to,

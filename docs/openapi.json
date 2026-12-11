@@ -2110,6 +2110,10 @@
                       "READY",
                       "DELIVERED"
                     ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000
                   }
                 },
                 "required": [
@@ -2124,7 +2128,7 @@
             "description": ""
           }
         },
-        "summary": "Mueve un procedimiento de estado. Pendiente de cotización o rechazado no se mueven",
+        "summary": "Mueve un procedimiento de estado. Edgar va y viene entre Recibida, En producción y Lista y entrega desde Lista; solo Camila reabre una Entregada, con motivo. Pendiente de cotización o rechazado no se mueven",
         "tags": [
           "production"
         ]
