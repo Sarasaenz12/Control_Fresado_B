@@ -3,51 +3,10 @@ import {
   Conflict,
   NotFound,
 } from '../../../common/errors/domain-error.js';
-import type { CatalogItem, CatalogKind } from '../domain/catalog.js';
-import { CatalogRepository, type CatalogFilter } from './catalog-repository.js';
+import { InMemoryCatalogs } from './testing/in-memory-repositories.js';
 import { CatalogsService } from './catalogs.service.js';
 
-/** Repositorio en memoria: lo único que se simula es la base de datos. */
-class InMemoryCatalogRepository extends CatalogRepository {
-  private nextId = 1;
-  readonly rows: CatalogItem[] = [];
-
-  list(kind: CatalogKind, filter: CatalogFilter) {
-    return Promise.resolve(
-      this.rows.filter(
-        (i) =>
-          i.kind === kind &&
-          (filter.includeInactive || i.active) &&
-          (!filter.q || i.key.includes(filter.q)),
-      ),
-    );
-  }
-  findById(kind: CatalogKind, id: string) {
-    return Promise.resolve(
-      this.rows.find((i) => i.kind === kind && i.id === id) ?? null,
-    );
-  }
-  findByKey(kind: CatalogKind, key: string) {
-    return Promise.resolve(
-      this.rows.find((i) => i.kind === kind && i.key === key) ?? null,
-    );
-  }
-  create(data: Omit<CatalogItem, 'id' | 'active'>) {
-    const item = { ...data, id: `c${this.nextId++}`, active: true };
-    this.rows.push(item);
-    return Promise.resolve(item);
-  }
-  update(
-    id: string,
-    patch: Partial<Pick<CatalogItem, 'name' | 'key' | 'active'>>,
-  ) {
-    const item = this.rows.find((i) => i.id === id)!;
-    Object.assign(item, patch);
-    return Promise.resolve(item);
-  }
-}
-
-const setup = () => new CatalogsService(new InMemoryCatalogRepository());
+const setup = () => new CatalogsService(new InMemoryCatalogs());
 
 describe('CatalogsService.create', () => {
   it('creates an active item and returns only id, name and active', async () => {
@@ -168,5 +127,23 @@ describe('CatalogsService.findOrCreate', () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(BusinessRuleViolation);
     expect(error).toMatchObject({ code: 'CATALOG_ITEM_INACTIVE' });
+  });
+});
+
+describe('CatalogsService.findOrCreate under a race', () => {
+  it('reuses the item another request created a moment earlier instead of failing', async () => {
+    const repo = new InMemoryCatalogs();
+    const realCreate = repo.create.bind(repo);
+    // La otra petición gana: crea el proveedor justo antes de que lo haga la nuestra, y la base rechaza el duplicado.
+    repo.create = async (data) => {
+      await realCreate(data);
+      throw new Conflict('duplicado', 'CATALOG_ITEM_EXISTS');
+    };
+    const item = await new CatalogsService(repo).findOrCreate(
+      'SUPPLIER',
+      'Dental Mayor',
+    );
+    expect(item.name).toBe('Dental Mayor');
+    expect(repo.rows).toHaveLength(1);
   });
 });

@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { CatalogRepository } from './application/catalog-repository.js';
 import { CatalogsService } from './application/catalogs.service.js';
+import { IntakeRepository } from './application/intake-repository.js';
+import { IntakesService } from './application/intakes.service.js';
+import { PrismaIntakeRepository } from './infrastructure/prisma-intake-repository.js';
+import { IntakesController } from './intakes.controller.js';
 import { ReferenceRepository } from './application/reference-repository.js';
 import { ReferencesService } from './application/references.service.js';
 import { PrismaReferenceRepository } from './infrastructure/prisma-reference-repository.js';
@@ -10,7 +14,7 @@ import { ReferencesController } from './references.controller.js';
 
 /** Módulo Inventory. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
-  controllers: [CatalogsController, ReferencesController],
+  controllers: [CatalogsController, ReferencesController, IntakesController],
   providers: [
     { provide: CatalogRepository, useClass: PrismaCatalogRepository },
     { provide: ReferenceRepository, useClass: PrismaReferenceRepository },
@@ -19,6 +23,22 @@ import { ReferencesController } from './references.controller.js';
       inject: [ReferenceRepository, CatalogRepository],
       useFactory: (refs: ReferenceRepository, catalogs: CatalogRepository) =>
         new ReferencesService(refs, catalogs),
+    },
+    { provide: IntakeRepository, useClass: PrismaIntakeRepository },
+    {
+      provide: IntakesService,
+      inject: [
+        IntakeRepository,
+        ReferenceRepository,
+        CatalogRepository,
+        CatalogsService,
+      ],
+      useFactory: (
+        intakes: IntakeRepository,
+        references: ReferenceRepository,
+        catalogRepo: CatalogRepository,
+        catalogs: CatalogsService,
+      ) => new IntakesService(intakes, references, catalogRepo, catalogs),
     },
     {
       provide: CatalogsService,

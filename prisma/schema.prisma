@@ -48,6 +48,7 @@ model CatalogItem {
   asBrand    DiscReference[] @relation("ReferenceBrand")
   asDiscType DiscReference[] @relation("ReferenceDiscType")
   asColor    DiscReference[] @relation("ReferenceColor")
+  intakes    Intake[]
 
   @@unique([kind, key])
 }
@@ -72,6 +73,60 @@ model DiscReference {
   brand    CatalogItem @relation("ReferenceBrand", fields: [brandId], references: [id])
   discType CatalogItem @relation("ReferenceDiscType", fields: [discTypeId], references: [id])
   color    CatalogItem @relation("ReferenceColor", fields: [colorId], references: [id])
+  lines    IntakeLine[]
+  discs    Disc[]
 
   @@unique([materialId, brandId, discTypeId, colorId, diameter, height])
+}
+
+/// Estados físicos de un disco. «Eliminado» es un estado, no un borrado: el historial se conserva.
+enum DiscStatus {
+  AVAILABLE
+  IN_USE
+  RETIRED
+  DELETED
+}
+
+/// Compra de discos: proveedor + factura + fecha. La misma factura del mismo proveedor no se repite.
+model Intake {
+  id            String   @id @default(uuid())
+  supplierId    String
+  /// Normalizado (sin espacios sobrantes, en mayúscula).
+  invoiceNumber String
+  /// Solo el día; sin hora ni zona horaria.
+  date          DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  supplier CatalogItem  @relation(fields: [supplierId], references: [id])
+  lines    IntakeLine[]
+  discs    Disc[]
+
+  @@unique([supplierId, invoiceNumber])
+}
+
+model IntakeLine {
+  id          String @id @default(uuid())
+  intakeId    String
+  referenceId String
+  quantity    Int
+
+  intake    Intake        @relation(fields: [intakeId], references: [id])
+  reference DiscReference @relation(fields: [referenceId], references: [id])
+
+  @@unique([intakeId, referenceId])
+}
+
+/// Un disco físico. Nace disponible en un ingreso y conserva siempre su ingreso de origen.
+/// El número visible (#NNN) y las transiciones de estado llegan con M3.
+model Disc {
+  id          String     @id @default(uuid())
+  referenceId String
+  intakeId    String
+  status      DiscStatus @default(AVAILABLE)
+  createdAt   DateTime   @default(now())
+
+  reference DiscReference @relation(fields: [referenceId], references: [id])
+  intake    Intake        @relation(fields: [intakeId], references: [id])
+
+  @@index([referenceId, status])
 }

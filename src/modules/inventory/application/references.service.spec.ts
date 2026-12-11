@@ -3,87 +3,12 @@ import {
   Conflict,
   NotFound,
 } from '../../../common/errors/domain-error.js';
-import type { CatalogItem, CatalogKind } from '../domain/catalog.js';
-import type {
-  ReferenceIdentity,
-  ReferenceRecord,
-} from '../domain/reference.js';
-import { CatalogRepository, type CatalogFilter } from './catalog-repository.js';
+import type { CatalogKind } from '../domain/catalog.js';
 import {
-  ReferenceRepository,
-  type NewReference,
-  type ReferenceFilter,
-} from './reference-repository.js';
+  InMemoryCatalogs,
+  InMemoryReferences,
+} from './testing/in-memory-repositories.js';
 import { ReferencesService } from './references.service.js';
-
-class InMemoryCatalogs extends CatalogRepository {
-  readonly rows: CatalogItem[] = [];
-  list(kind: CatalogKind, _f: CatalogFilter) {
-    return Promise.resolve(this.rows.filter((i) => i.kind === kind));
-  }
-  findById(kind: CatalogKind, id: string) {
-    return Promise.resolve(
-      this.rows.find((i) => i.kind === kind && i.id === id) ?? null,
-    );
-  }
-  findByKey(kind: CatalogKind, key: string) {
-    return Promise.resolve(
-      this.rows.find((i) => i.kind === kind && i.key === key) ?? null,
-    );
-  }
-  create = () => Promise.reject(new Error('unused'));
-  update = () => Promise.reject(new Error('unused'));
-}
-
-class InMemoryReferences extends ReferenceRepository {
-  private nextId = 1;
-  readonly rows: ReferenceRecord[] = [];
-  list(f: ReferenceFilter) {
-    return Promise.resolve(
-      this.rows.filter(
-        (r) =>
-          (f.includeInactive || r.active) &&
-          (!f.materialId || r.materialId === f.materialId) &&
-          (!f.brandId || r.brandId === f.brandId) &&
-          (!f.discTypeId || r.discTypeId === f.discTypeId) &&
-          (!f.colorId || r.colorId === f.colorId),
-      ),
-    );
-  }
-  findById(id: string) {
-    return Promise.resolve(this.rows.find((r) => r.id === id) ?? null);
-  }
-  findByIdentity(i: ReferenceIdentity) {
-    return Promise.resolve(
-      this.rows.find(
-        (r) =>
-          r.materialId === i.materialId &&
-          r.brandId === i.brandId &&
-          r.discTypeId === i.discTypeId &&
-          r.colorId === i.colorId &&
-          r.diameter === i.diameter &&
-          r.height === i.height,
-      ) ?? null,
-    );
-  }
-  create(data: NewReference) {
-    const row: ReferenceRecord = {
-      ...data,
-      id: `r${this.nextId++}`,
-      active: true,
-    };
-    this.rows.push(row);
-    return Promise.resolve(row);
-  }
-  update(
-    id: string,
-    patch: Partial<Pick<ReferenceRecord, 'minStock' | 'code' | 'active'>>,
-  ) {
-    const row = this.rows.find((r) => r.id === id)!;
-    Object.assign(row, patch);
-    return Promise.resolve(row);
-  }
-}
 
 function setup() {
   const catalogs = new InMemoryCatalogs();

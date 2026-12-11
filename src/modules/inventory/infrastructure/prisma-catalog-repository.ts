@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { Conflict } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   CatalogRepository,
@@ -32,8 +34,22 @@ export class PrismaCatalogRepository extends CatalogRepository {
     });
   }
 
-  create(data: Omit<CatalogItem, 'id' | 'active'>) {
-    return this.prisma.catalogItem.create({ data });
+  async create(data: Omit<CatalogItem, 'id' | 'active'>) {
+    try {
+      return await this.prisma.catalogItem.create({ data });
+    } catch (error) {
+      // Dos peticiones a la vez con el mismo nombre: la base rechaza la segunda.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new Conflict(
+          'Ya existe un elemento con ese nombre.',
+          'CATALOG_ITEM_EXISTS',
+        );
+      }
+      throw error;
+    }
   }
 
   update(
