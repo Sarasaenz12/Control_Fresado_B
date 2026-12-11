@@ -37,14 +37,17 @@ jobs:
       DATABASE_URL: postgresql://vantia@localhost:5432/vantia_test?schema=public
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # SonarQube necesita el historial para detectar código nuevo
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # Sin scripts de ciclo de vida de paquetes de terceros; Prisma se genera a mano.
+      - run: npm ci --ignore-scripts
+      - name: Generar cliente de Prisma
+        run: npx prisma generate
       - name: Validar esquema de Prisma
         run: npx prisma validate
       - name: Aplicar migraciones a la base de pruebas
@@ -69,7 +72,7 @@ jobs:
         run: npm run test:cov
       - name: Puerta de calidad de SonarQube Cloud
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v6
+        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Aviso — SonarQube sin configurar
@@ -84,17 +87,17 @@ jobs:
       contents: read
       pull-requests: read # gitleaks lista los commits del PR
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Auditoría de dependencias de producción (alta o crítica)
         run: npm audit --omit=dev --audit-level=high
       - name: Escaneo de secretos
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
