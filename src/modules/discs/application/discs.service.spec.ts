@@ -14,6 +14,7 @@ const disc = (id: string, over: Partial<DiscRecord> = {}): DiscRecord => ({
   status: 'AVAILABLE',
   series: null,
   sequence: null,
+  historicalCode: null,
   ...over,
 });
 
@@ -139,9 +140,65 @@ describe('DiscsService.list / get', () => {
       id: 'a',
       number: null,
       status: 'AVAILABLE',
+      historicalCode: null,
       referenceId: 'r1',
       reference: '98×18 A2',
     });
     await expect(service.get('nope')).rejects.toBeInstanceOf(NotFound);
+  });
+});
+
+describe('DiscsService.setHistoricalCode', () => {
+  it('stores the code normalized and shows it in the disc', async () => {
+    const { service } = setup(disc('a'));
+    const view = await service.setHistoricalCode('a', '  #191jg ');
+    expect(view.historicalCode).toBe('#191JG');
+    expect(view.number).toBeNull(); // no es un número de serie
+  });
+
+  it('does not take part in any series: the suggestion ignores it', async () => {
+    const { service } = setup(
+      disc('a'),
+      disc('b', { historicalCode: 'PM05' }),
+      disc('c', { historicalCode: '#999' }),
+    );
+    await service.setHistoricalCode('a', '122 PMMA');
+    expect((await service.suggestNumber('NUMERIC')).number).toBe('#228');
+    expect((await service.suggestNumber('PM')).number).toBe('PM10');
+  });
+
+  it('refuses a code another disc already has, however it is written', async () => {
+    const { service } = setup(
+      disc('a'),
+      disc('b', { historicalCode: '#191JG' }),
+    );
+    const error = await service
+      .setHistoricalCode('a', '#191 jg'.replace(' ', ''))
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Conflict);
+    expect(error).toMatchObject({ code: 'HISTORICAL_CODE_TAKEN' });
+  });
+
+  it('lets the same disc keep or clear its code', async () => {
+    const { service } = setup(disc('a', { historicalCode: '#053' }));
+    await expect(service.setHistoricalCode('a', '#053')).resolves.toMatchObject(
+      { historicalCode: '#053' },
+    );
+    await expect(service.setHistoricalCode('a', null)).resolves.toMatchObject({
+      historicalCode: null,
+    });
+    await expect(service.setHistoricalCode('a', '   ')).resolves.toMatchObject({
+      historicalCode: null,
+    });
+  });
+
+  it('reports an unknown disc as not found and does not touch deleted discs', async () => {
+    const { service } = setup(disc('d', { status: 'DELETED' }));
+    await expect(
+      service.setHistoricalCode('nope', 'X1'),
+    ).rejects.toBeInstanceOf(NotFound);
+    await expect(service.setHistoricalCode('d', 'X1')).rejects.toMatchObject({
+      code: 'DISC_NOT_AVAILABLE',
+    });
   });
 });

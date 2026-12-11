@@ -20,3 +20,9 @@ export const assignNumberSchema = z.object({
   sequence: z.number().int().min(1).max(999_999),
 });
 export type AssignNumberDto = z.infer<typeof assignNumberSchema>;
+
+/** `null` o texto vacío quita el código. */
+export const historicalCodeSchema = z.object({
+  code: z.string().trim().max(40).nullable(),
+});
+export type HistoricalCodeDto = z.infer<typeof historicalCodeSchema>;

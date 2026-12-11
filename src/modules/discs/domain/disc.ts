@@ -17,4 +17,6 @@ export interface DiscRecord {
   status: DiscStatus;
   series: DiscSeries | null;
   sequence: number | null;
+  /** Etiqueta antigua fuera de las series (`#191JG`); opcional y única. */
+  historicalCode: string | null;
 }

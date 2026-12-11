@@ -4,6 +4,7 @@ import {
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import type { DiscRecord } from '../domain/disc.js';
+import { normalizeHistoricalCode } from '../domain/historical-code.js';
 import {
   formatDiscNumber,
   nextSequence,
@@ -17,6 +18,8 @@ export interface DiscView {
   /** `#228`, `PM10`, `J01`; null mientras Camila no lo asigna. */
   number: string | null;
   status: DiscRecord['status'];
+  /** Etiqueta antigua fuera de las series, si tiene. */
+  historicalCode: string | null;
   referenceId: string;
   /** Medida corta de la referencia: `98×18 A2`. */
   reference: string;
@@ -35,6 +38,7 @@ const toView = (d: DiscRecord): DiscView => ({
       ? formatDiscNumber(d.series, d.sequence)
       : null,
   status: d.status,
+  historicalCode: d.historicalCode,
   referenceId: d.referenceId,
   reference: d.referenceName,
 });
@@ -82,6 +86,23 @@ export class DiscsService {
       );
     }
     return toView(await this.discs.assignNumber(id, series, sequence));
+  }
+
+  /**
+   * Pone, cambia o quita (null o vacío) el código histórico. Es una etiqueta aparte del número: no entra a ningún
+   * contador. No se toca en discos eliminados.
+   */
+  async setHistoricalCode(id: string, raw: string | null): Promise<DiscView> {
+    const disc = await this.require(id);
+    if (disc.status === 'DELETED') {
+      throw new BusinessRuleViolation(
+        'El disco está eliminado.',
+        'DISC_NOT_AVAILABLE',
+      );
+    }
+    return toView(
+      await this.discs.setHistoricalCode(id, normalizeHistoricalCode(raw)),
+    );
   }
 
   private async require(id: string) {

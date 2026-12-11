@@ -4,9 +4,11 @@ import { Roles } from '../../common/security/access-control.js';
 import { DiscsService } from './application/discs.service.js';
 import {
   assignNumberSchema,
+  historicalCodeSchema,
   listDiscsQuerySchema,
   nextNumberQuerySchema,
   type AssignNumberDto,
+  type HistoricalCodeDto,
   type ListDiscsQueryDto,
   type NextNumberQueryDto,
 } from './dto/discs.dto.js';
@@ -58,5 +60,17 @@ export class DiscsController {
     @Body({ schema: assignNumberSchema }) body: AssignNumberDto,
   ) {
     return this.discs.assignNumber(id, body.series, body.sequence);
+  }
+
+  @Put(':id/historical-code')
+  @ApiOperation({
+    summary:
+      'Pone o quita el código histórico (etiqueta antigua fuera de las series; única, no cuenta en ningún contador)',
+  })
+  setHistoricalCode(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: historicalCodeSchema }) body: HistoricalCodeDto,
+  ) {
+    return this.discs.setHistoricalCode(id, body.code);
   }
 }

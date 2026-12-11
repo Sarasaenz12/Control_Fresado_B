@@ -14,7 +14,7 @@ No hay un contador global: hay **un consecutivo por serie**, y Camila **elige la
 
 - El siguiente sugerido de una serie es el **mayor usado + 1** (sin bajar nunca del primero de la serie). «Usado» incluye a los **retirados**: un número no se reutiliza jamás.
 - La unicidad es una **restricción de la base de datos** sobre `(serie, secuencia)`, no una lectura previa: dos asignaciones simultáneas del mismo número no pasan las dos (la segunda recibe `409 NUMBER_TAKEN`). Los discos nunca se borran, así que los retirados siguen ocupando su número.
-- Los códigos históricos que no encajan en una serie llegan con #18 (campo aparte, fuera de los contadores); la corrección de números y los «números quemados», con #21.
+- Los **códigos históricos** que no encajan en una serie (`#191JG`, `122 PMMA`, `#053`…) van aparte (ver abajo); la corrección de números y los «números quemados», con #21.
 
 ## API (solo `ADMIN`)
 
@@ -24,7 +24,17 @@ No hay un contador global: hay **un consecutivo por serie**, y Camila **elige la
 | `GET /api/discs/:id` | Un disco |
 | `GET /api/discs/next-number?series=NUMERIC\|PM\|J` | `{ series, sequence, number }` sugerido |
 | `PUT /api/discs/:id/number` | `{ series, sequence }` asigna el número |
+| `PUT /api/discs/:id/historical-code` | `{ code }` pone, cambia o quita (`null` o vacío) el código histórico |
 
-Vista de un disco (mínima): `{ id, number, status, referenceId, reference }`; `number` es `null` hasta que se asigna.
+Vista de un disco (mínima): `{ id, number, historicalCode, status, referenceId, reference }`; `number` es `null` hasta que se asigna.
 
 Reglas de la asignación: el disco debe existir (`404`), estar **disponible** (`422 DISC_NOT_AVAILABLE`) y **no tener número** (`409 DISC_ALREADY_NUMBERED`: cambiarlo es una corrección). `sequence` es un entero de 1 a 999 999 (`400` si no). La sugerencia no reserva nada: quien asigna primero se queda el número.
+
+## Códigos históricos
+
+Etiqueta antigua de un disco que no encaja en ninguna serie (`#191JG`, `122 PMMA`, `#053`, `175-A1`…). Se conserva para reconocer el disco físico y las órdenes viejas.
+
+- Campo **aparte** del número (`historicalCode`): un disco puede tener número, código histórico, los dos o ninguno.
+- **No participa en ningún contador:** ni la sugerencia ni la unicidad de las series lo miran. (Las etiquetas `PM01`–`PM09` sí son de la serie `PM` y se cargan como números de esa serie, no como históricos.)
+- **Único:** `409 HISTORICAL_CODE_TAKEN` si otro disco ya lo tiene. Se guarda normalizado (sin espacios sobrantes, en mayúscula): `#191jg` y `#191JG` son el mismo código.
+- Se puede quitar (`null`) o cambiar; no se toca en discos eliminados (`422 DISC_NOT_AVAILABLE`). Máximo 40 caracteres.
