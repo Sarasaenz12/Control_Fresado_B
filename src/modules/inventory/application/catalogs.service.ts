@@ -1,4 +1,8 @@
-import { Conflict, NotFound } from '../../../common/errors/domain-error.js';
+import {
+  BusinessRuleViolation,
+  Conflict,
+  NotFound,
+} from '../../../common/errors/domain-error.js';
 import {
   normalizeCatalogName,
   type CatalogItem,
@@ -38,6 +42,26 @@ export class CatalogsService {
     const { name, key } = normalizeCatalogName(kind, rawName);
     await this.ensureFree(kind, key);
     return toView(await this.repo.create({ kind, name, key }));
+  }
+
+  /**
+   * Devuelve el elemento con ese nombre o lo crea si es nuevo (así un ingreso con un proveedor nuevo lo agrega al catálogo
+   * sin duplicarlo). Si existe pero está desactivado no se reutiliza en silencio: hay que reactivarlo antes.
+   */
+  async findOrCreate(
+    kind: CatalogKind,
+    rawName: string,
+  ): Promise<CatalogItemView> {
+    const { name, key } = normalizeCatalogName(kind, rawName);
+    const existing = await this.repo.findByKey(kind, key);
+    if (!existing) return toView(await this.repo.create({ kind, name, key }));
+    if (!existing.active) {
+      throw new BusinessRuleViolation(
+        'Ese elemento está desactivado; reactívalo para usarlo.',
+        'CATALOG_ITEM_INACTIVE',
+      );
+    }
+    return toView(existing);
   }
 
   async update(

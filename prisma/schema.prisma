@@ -33,6 +33,7 @@ enum CatalogKind {
   BRAND
   DISC_TYPE
   COLOR
+  SUPPLIER
 }
 
 model CatalogItem {

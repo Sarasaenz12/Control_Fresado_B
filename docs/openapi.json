@@ -279,7 +279,8 @@
                 "materials",
                 "brands",
                 "disc-types",
-                "colors"
+                "colors",
+                "suppliers"
               ]
             }
           },
@@ -310,7 +311,7 @@
             "description": ""
           }
         },
-        "summary": "Lista un catálogo (materials, brands, disc-types, colors)",
+        "summary": "Lista un catálogo (materials, brands, disc-types, colors, suppliers)",
         "tags": [
           "inventory"
         ]
@@ -328,7 +329,8 @@
                 "materials",
                 "brands",
                 "disc-types",
-                "colors"
+                "colors",
+                "suppliers"
               ]
             }
           }
@@ -378,7 +380,8 @@
                 "materials",
                 "brands",
                 "disc-types",
-                "colors"
+                "colors",
+                "suppliers"
               ]
             }
           },

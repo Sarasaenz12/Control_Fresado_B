@@ -24,7 +24,7 @@ import {
 
 type Segment = keyof typeof KIND_BY_SEGMENT;
 
-/** Configuración de listas (material, marca, tipo de disco, color). Solo Camila; no hay DELETE: se desactiva. */
+/** Configuración de listas (material, marca, tipo de disco, color, proveedor). Solo Camila; no hay DELETE: se desactiva. */
 @ApiTags('inventory')
 @Roles('ADMIN')
 @Controller('inventory/catalogs')
@@ -33,7 +33,8 @@ export class CatalogsController {
 
   @Get(':kind')
   @ApiOperation({
-    summary: 'Lista un catálogo (materials, brands, disc-types, colors)',
+    summary:
+      'Lista un catálogo (materials, brands, disc-types, colors, suppliers)',
   })
   list(
     @Param('kind', { schema: kindSegmentSchema }) kind: Segment,

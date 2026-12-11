@@ -97,4 +97,26 @@ describe('Catalogs (e2e)', () => {
       .expect(404);
     await asAdmin(api().delete(`${BASE}/brands/${missing}`)).expect(404);
   });
+
+  it('suppliers work like the other lists: suggestions while typing, no duplicates by case or spacing', async () => {
+    await asAdmin(api().post(`${BASE}/suppliers`))
+      .send({ name: 'Dental Mayor' })
+      .expect(201);
+    await asAdmin(api().post(`${BASE}/suppliers`))
+      .send({ name: 'Dentales del Norte' })
+      .expect(201);
+    await asAdmin(api().post(`${BASE}/suppliers`))
+      .send({ name: '  DENTAL   mayor ' })
+      .expect(409);
+    const suggestions = await asAdmin(
+      api().get(`${BASE}/suppliers?q=dental`),
+    ).expect(200);
+    expect((suggestions.body as { name: string }[]).map((i) => i.name)).toEqual(
+      ['Dental Mayor', 'Dentales del Norte'],
+    );
+    const narrowed = await asAdmin(
+      api().get(`${BASE}/suppliers?q=norte`),
+    ).expect(200);
+    expect(narrowed.body).toHaveLength(1);
+  });
 });

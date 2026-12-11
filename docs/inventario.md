@@ -1,6 +1,6 @@
 # Inventario: catálogos y referencias
 
-Módulo `inventory` (M2). Hoy: catálogos de atributos (#69) y referencias (#11). Siguen proveedores (#12), ingresos (#13) y existencias (#14).
+Módulo `inventory` (M2). Hoy: catálogos de atributos (#69), referencias (#11) y proveedores (#12). Siguen ingresos (#13) y existencias (#14).
 
 ## Catálogos de atributos (configuración)
 
@@ -12,6 +12,7 @@ Listas administrables que alimentan las referencias de disco. Solo `ADMIN`.
 | `brands` | Marca |
 | `disc-types` | Tipo de disco |
 | `colors` | Color (A1, A2, B1…) |
+| `suppliers` | Proveedor de los ingresos |
 
 | Endpoint | Qué hace |
 |---|---|
@@ -26,6 +27,7 @@ Reglas:
 - **Único por lista** sin distinguir mayúsculas, tildes ni espacios sobrantes (`Zirconio` = `ZIRCÓNIO`): `409 CATALOG_ITEM_EXISTS`. La misma palabra puede estar en listas distintas.
 - Los **colores** se guardan siempre en mayúscula.
 - **No se elimina, se desactiva:** las referencias existentes siguen usando el elemento; un elemento inactivo deja de ofrecerse.
+- **Proveedores** son la misma lista con sugerencias: `GET /api/inventory/catalogs/suppliers?q=den` devuelve los que coinciden mientras se escribe. El servicio `findOrCreate` (lo usará el ingreso, #13) devuelve el proveedor existente o lo crea si es nuevo, sin duplicar por mayúsculas, tildes ni espacios; si el existente está desactivado responde `422 CATALOG_ITEM_INACTIVE` en vez de reutilizarlo en silencio.
 - **Diámetro y altura no son catálogo:** son números que se validan en la referencia (#11).
 
 ## Referencias de disco

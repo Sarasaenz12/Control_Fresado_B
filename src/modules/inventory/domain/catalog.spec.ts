@@ -1,4 +1,4 @@
-import { normalizeCatalogName } from './catalog.js';
+import { CATALOG_KINDS, normalizeCatalogName } from './catalog.js';
 
 describe('normalizeCatalogName', () => {
   it('trims and collapses inner whitespace', () => {
@@ -26,5 +26,11 @@ describe('normalizeCatalogName', () => {
     expect(normalizeCatalogName('BRAND', 'Aidite').key).not.toBe(
       normalizeCatalogName('BRAND', 'Amann').key,
     );
+  });
+});
+
+describe('CATALOG_KINDS', () => {
+  it('includes suppliers: they are a list with suggestions like the others', () => {
+    expect(CATALOG_KINDS).toContain('SUPPLIER');
   });
 });

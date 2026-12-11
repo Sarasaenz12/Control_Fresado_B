@@ -7,6 +7,7 @@ export const KIND_BY_SEGMENT = {
   brands: 'BRAND',
   'disc-types': 'DISC_TYPE',
   colors: 'COLOR',
+  suppliers: 'SUPPLIER',
 } as const satisfies Record<string, CatalogKind>;
 
 export const kindSegmentSchema = z.enum(
