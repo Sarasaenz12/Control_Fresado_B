@@ -1,0 +1,140 @@
+import {
+  indexSheet,
+  parseDetail,
+  parseOrderRow,
+  parseSheetDate,
+  type SheetRecord,
+} from './order-sheet.js';
+
+const TZ = 'America/Bogota';
+
+const header = [
+  'N° orden',
+  'Fecha',
+  'Prioridad',
+  'Estado de pago',
+  'Nombre del doctor / responsable',
+  'Detalle de la orden',
+];
+const record = (over: Partial<SheetRecord> = {}): SheetRecord => ({
+  'n° orden': '00026',
+  fecha: '13/11/2026 16:09',
+  prioridad: 'Normal',
+  'estado de pago': 'Pendiente',
+  'nombre del doctor / responsable': 'Dra. Demo',
+  'detalle de la orden':
+    '2 x Carilla Resina Fresada (T1 · Resina Fresada · dientes 11-22 · color VITA B3) — $ 360.000',
+  ...over,
+});
+
+describe('parseSheetDate', () => {
+  it('reads dd/mm/yyyy hh:mm in the laboratory time zone', () => {
+    expect(parseSheetDate('13/11/2026 16:09', TZ)?.toISOString()).toBe(
+      '2026-11-13T21:09:00.000Z',
+    );
+    expect(parseSheetDate('1/2/2026 08:05', 'UTC')?.toISOString()).toBe(
+      '2026-02-01T08:05:00.000Z',
+    );
+  });
+  it.each(['', 'ayer', '31/02/2026 10:00', '13/13/2026 10:00', '2026-11-13'])(
+    'rejects %j',
+    (raw) => {
+      expect(parseSheetDate(raw, TZ)).toBeNull();
+    },
+  );
+});
+
+describe('parseDetail', () => {
+  it('reads one procedure per line: pieces and work type, without the price or the technical suffix', () => {
+    expect(
+      parseDetail(
+        '1 x Corona  Zirconio NT terminada (Tintes y Glase) (T1 · Zirconio (Multi Layer - Estetico NT) ★ · color VITA A3.5) — $ 140.000\n' +
+          '2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000',
+      ),
+    ).toEqual([
+      { workType: 'Corona Zirconio NT terminada (Tintes y Glase)', pieces: 1 },
+      { workType: 'Apoyos adicionales', pieces: 2 },
+    ]);
+  });
+  it.each([
+    '',
+    '   ',
+    'algo sin formato',
+    '0 x Corona — $ 1',
+    '1 x Corona — $ 1\nlínea rara',
+  ])('is null when a line cannot be read: %j', (raw) => {
+    expect(parseDetail(raw)).toBeNull();
+  });
+});
+
+describe('indexSheet', () => {
+  it('keys each row by its normalized header, whatever the column order', () => {
+    const table = [
+      [' Prioridad ', 'N° ORDEN'],
+      ['Normal', '00001'],
+    ];
+    expect(indexSheet(table)).toEqual({
+      records: [{ prioridad: 'Normal', 'n° orden': '00001' }],
+      missing: expect.any(Array),
+    });
+  });
+  it('lists the required headers that are missing', () => {
+    expect(indexSheet([['N° orden']]).missing).toEqual(
+      expect.arrayContaining(['fecha', 'prioridad', 'estado de pago']),
+    );
+    expect(indexSheet([header]).missing).toEqual([]);
+  });
+  it('drops fully empty rows', () => {
+    expect(
+      indexSheet([
+        header,
+        ['', '', '', '', '', ''],
+        ['00001', '', '', '', '', ''],
+      ]).records,
+    ).toHaveLength(1);
+  });
+});
+
+describe('parseOrderRow', () => {
+  it('turns a row into an order draft: laboratory area, number with zeros, mapped priority and payment', () => {
+    expect(
+      parseOrderRow(
+        record({ prioridad: '⚡ PRIME', 'estado de pago': 'Pagada' }),
+        TZ,
+      ),
+    ).toEqual({
+      ok: true,
+      draft: {
+        number: '00026',
+        client: 'Dra. Demo',
+        area: 'LAB',
+        priority: 'PRIME',
+        paymentStatus: 'PAID',
+        receivedAt: new Date('2026-11-13T21:09:00.000Z'),
+        procedures: [{ workType: 'Carilla Resina Fresada', pieces: 2 }],
+      },
+    });
+  });
+
+  it.each([
+    ['Pendiente', 'PENDING'],
+    ['Pago parcial', 'PARTIAL'],
+    ['Pagada', 'PAID'],
+    ['', null],
+  ])('maps the payment status %j to %j', (raw, expected) => {
+    const parsed = parseOrderRow(record({ 'estado de pago': raw }), TZ);
+    expect(parsed.ok && parsed.draft.paymentStatus).toBe(expected);
+  });
+
+  it.each([
+    [{ 'n° orden': '' }, 'ORDER_NUMBER_MISSING'],
+    [{ 'n° orden': 'JG' }, 'ORDER_NUMBER_INVALID'],
+    [{ fecha: 'pronto' }, 'DATE_UNREADABLE'],
+    [{ prioridad: 'Urgente' }, 'PRIORITY_UNKNOWN'],
+    [{ 'estado de pago': 'Debe' }, 'PAYMENT_UNKNOWN'],
+    [{ 'nombre del doctor / responsable': ' ' }, 'CLIENT_MISSING'],
+    [{ 'detalle de la orden': 'sin formato' }, 'DETAIL_UNREADABLE'],
+  ])('never invents: %j is skipped with %s', (over, reason) => {
+    expect(parseOrderRow(record(over), TZ)).toEqual({ ok: false, reason });
+  });
+});

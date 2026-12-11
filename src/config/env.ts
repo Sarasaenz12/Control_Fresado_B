@@ -30,6 +30,15 @@ const schema = z.object({
         return false;
       }
     }, 'LAB_TIMEZONE debe ser una zona horaria IANA válida (p. ej. America/Bogota)'),
+  // Sincronización de órdenes desde Google Sheets. Las credenciales SOLO por entorno (nunca en el repo).
+  ORDERS_SYNC_FROM: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'ORDERS_SYNC_FROM debe ser AAAA-MM-DD')
+    .optional(),
+  ORDERS_SHEET_TAB: z.string().min(1).default('Órdenes'),
+  GOOGLE_SHEET_ID: z.string().min(1).optional(),
+  GOOGLE_SERVICE_ACCOUNT_EMAIL: z.string().min(1).optional(),
+  GOOGLE_PRIVATE_KEY: z.string().min(1).optional(),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 min
   REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()

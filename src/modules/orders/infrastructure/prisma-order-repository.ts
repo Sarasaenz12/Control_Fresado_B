@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
-import type { OrderRecord } from '../domain/order.js';
+import type { OrderRecord, PaymentStatus } from '../domain/order.js';
 import {
   OrderRepository,
   type AreaChangeInput,
@@ -79,6 +79,7 @@ export class PrismaOrderRepository extends OrderRepository {
           client: order.client,
           area: order.area,
           priority: order.priority,
+          paymentStatus: order.paymentStatus ?? null,
           receivedAt: order.receivedAt,
           procedures: { create: order.procedures },
         },
@@ -162,6 +163,21 @@ export class PrismaOrderRepository extends OrderRepository {
           include: withProcedures,
         }),
       );
+    });
+  }
+
+  async findByNumber(number: string) {
+    const row = await this.prisma.order.findUnique({
+      where: { number },
+      include: withProcedures,
+    });
+    return row ? toRecord(row) : null;
+  }
+
+  async setPaymentStatus(id: string, status: PaymentStatus | null) {
+    await this.prisma.order.update({
+      where: { id },
+      data: { paymentStatus: status },
     });
   }
 }

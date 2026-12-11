@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Post,
   Put,
@@ -12,6 +13,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthenticatedRequest } from '../auth/index.js';
 import { Roles } from '../../common/security/access-control.js';
+import { OrderSyncService } from './application/order-sync.service.js';
 import { OrdersService } from './application/orders.service.js';
 import {
   changeAreaSchema,
@@ -31,7 +33,20 @@ const idSchema = z.string().uuid();
 @Roles('ADMIN')
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly sync: OrderSyncService,
+  ) {}
+
+  @Post('sync')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Sincroniza las órdenes nuevas desde el Sheet (idempotente: reintentar no duplica). Devuelve el resumen',
+  })
+  syncFromSheet() {
+    return this.sync.sync();
+  }
 
   @Get()
   @ApiOperation({

@@ -1,5 +1,6 @@
 import type {
   Authorization,
+  PaymentStatus,
   OrderArea,
   OrderPriority,
   OrderRecord,
@@ -11,6 +12,8 @@ export interface NewOrder {
   client: string;
   area: OrderArea;
   priority: OrderPriority;
+  /** Informativo; nulo = no informado. */
+  paymentStatus?: PaymentStatus | null;
   receivedAt: Date;
   procedures: { workType: string; pieces: number }[];
 }
@@ -78,4 +81,10 @@ export abstract class OrderRepository {
    * Solo si sigue en `from`: si otra petición la cambió antes lanza `Conflict` (`AREA_CHANGED`) y no queda nada a medias.
    */
   abstract changeArea(input: AreaChangeInput): Promise<OrderRecord>;
+  abstract findByNumber(number: string): Promise<OrderRecord | null>;
+  /** Cambia solo el estado de pago (informativo); no toca autorización, área ni procedimientos. */
+  abstract setPaymentStatus(
+    id: string,
+    status: PaymentStatus | null,
+  ): Promise<void>;
 }
