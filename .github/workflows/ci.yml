@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: vantia
+          POSTGRES_PASSWORD: vantia_ci
+          POSTGRES_DB: vantia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vantia -d vantia_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vantia:vantia_ci@localhost:5432/vantia_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validar esquema de Prisma
+        run: npx prisma validate
+      - name: Aplicar migraciones a la base de pruebas
+        run: npx prisma migrate deploy
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test

@@ -1,5 +1,7 @@
 # Control_Fresado_B — Backend de Vantia
 
+[![CI](https://github.com/Sarasaenz12/Control_Fresado_B/actions/workflows/ci.yml/badge.svg)](https://github.com/Sarasaenz12/Control_Fresado_B/actions/workflows/ci.yml)
+
 API del sistema de control de fresado de un laboratorio dental. NestJS 12 + Prisma 6 + PostgreSQL 16.
 
 ## Requisitos
