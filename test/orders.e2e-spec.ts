@@ -13,7 +13,11 @@ describe('Orders (e2e)', () => {
     const make = (
       number: string,
       client: string,
-      extra: object,
+      extra: {
+        area: 'LAB' | 'CLINIC';
+        priority?: 'NORMAL' | 'PRIME';
+        paymentStatus?: 'PENDING' | 'PARTIAL' | 'PAID';
+      },
       procedures: {
         workType: string;
         pieces: number;
@@ -87,7 +91,11 @@ describe('Orders (e2e)', () => {
     expect(await numbers('?priority=PRIME')).toEqual(['00002']);
     expect(await numbers('?authorization=PENDING_QUOTE')).toEqual(['00002']);
     expect(await numbers('?number=0003')).toEqual(['00003']);
-    expect((await numbers('?client=alfa')).sort()).toEqual(['00001', '00003']);
+    expect(
+      (await numbers('?client=alfa')).sort((a: string, b: string) =>
+        a.localeCompare(b),
+      ),
+    ).toEqual(['00001', '00003']);
     expect(await numbers('?area=LAB&client=alfa%20dos')).toEqual(['00003']);
   });
 
@@ -124,7 +132,7 @@ describe('Orders (e2e)', () => {
     expect(
       res.body.procedures
         .map((p: { authorization: string }) => p.authorization)
-        .sort(),
+        .sort((a: string, b: string) => a.localeCompare(b)),
     ).toEqual(['AUTHORIZED', 'PENDING_QUOTE', 'REJECTED']);
   });
 
