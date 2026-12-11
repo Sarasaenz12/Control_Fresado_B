@@ -27,7 +27,7 @@ La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rech
 | `PUT /api/orders/:id/area` | `{ area }` cambia el área de la orden |
 | `GET /api/orders/:id` | Una orden con sus procedimientos (`404 ORDER_NOT_FOUND`) |
 
-La prioridad con fecha comprometida (#27) llega en su propio issue.
+El cambio de área y la autorización están abajo.
 
 ## Crear una orden a mano
 
@@ -60,3 +60,17 @@ La prioridad con fecha comprometida (#27) llega en su propio issue.
 - **Rastro** (`AreaChange`): valor anterior, nuevo, quién (el usuario autenticado, no un dato del cuerpo) y cuándo. 100 % de los cambios quedan registrados; se puede volver atrás y cada paso queda.
 - **Los reportes cuentan por el área vigente** de la orden, no por el área del disco.
 - Misma área → `422 AREA_UNCHANGED`. Atómico: el cambio y su rastro van juntos; con dos cambios simultáneos gana uno.
+
+## Prioridad y fecha comprometida
+
+Cada orden trae `dueDate` (`AAAA-MM-DD`), **calculada** a partir de `receivedAt` y la prioridad, así que si la prioridad cambia la fecha sigue siendo coherente:
+
+| Prioridad | Plazo |
+|---|---|
+| `NORMAL` | 3 días hábiles |
+| `PRIME` | 1 día hábil (el +30 % de precio está fuera de V1: solo se refleja la prioridad) |
+
+- **Días hábiles = lunes a viernes.** Se cuentan desde el día de recepción: de viernes, Prime vence el lunes y Normal el miércoles; desde un sábado o domingo, «+1» es el lunes. Por ahora no hay festivos (decisión de Sara, 11-dic-2026); el cálculo recibe un calendario (`isBusinessDay`) para sumarlos después sin tocar el resto.
+- **Supuesto a confirmar con Camila:** que los «3 días» de Normal también son hábiles (el issue pide «cálculo con días hábiles»).
+- **El día de recepción se cuenta en la zona horaria del laboratorio** (`LAB_TIMEZONE`, por defecto `America/Bogota`): una orden recibida el jueves a las 22:00 de allá cuenta como jueves aunque en UTC ya sea viernes.
+- El tablero que ordena por prioridad y fecha llega con producción (M7); aquí queda el cálculo.
