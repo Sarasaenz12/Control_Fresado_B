@@ -28,6 +28,7 @@ const toRecord = (row: DiscRow): DiscRecord => ({
   status: row.status,
   series: row.series,
   sequence: row.sequence,
+  historicalCode: row.historicalCode,
 });
 
 @Injectable()
@@ -91,6 +92,27 @@ export class PrismaDiscRepository extends DiscRepository {
         throw new Conflict(
           'Ese número ya está en uso en la serie.',
           'NUMBER_TAKEN',
+        );
+      }
+      throw error;
+    }
+    return (await this.findById(id))!;
+  }
+
+  async setHistoricalCode(id: string, code: string | null) {
+    try {
+      await this.prisma.disc.update({
+        where: { id },
+        data: { historicalCode: code },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new Conflict(
+          'Ese código histórico ya es de otro disco.',
+          'HISTORICAL_CODE_TAKEN',
         );
       }
       throw error;

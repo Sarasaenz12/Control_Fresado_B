@@ -139,6 +139,8 @@ model Disc {
   /// Número visible = serie + secuencia; Camila lo asigna antes de entregar. Nulo hasta entonces.
   series      DiscSeries?
   sequence    Int?
+  /// Etiqueta antigua fuera de las series (`#191JG`, `122 PMMA`): opcional, única y no entra a ningún contador.
+  historicalCode String? @unique
   createdAt   DateTime   @default(now())
 
   reference DiscReference @relation(fields: [referenceId], references: [id])

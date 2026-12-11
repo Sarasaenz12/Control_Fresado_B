@@ -50,4 +50,21 @@ export class InMemoryDiscs extends DiscRepository {
     row.sequence = sequence;
     return Promise.resolve({ ...row });
   }
+
+  setHistoricalCode(id: string, code: string | null) {
+    const row = this.rows.find((d) => d.id === id)!;
+    if (
+      code !== null &&
+      this.rows.some((d) => d.id !== id && d.historicalCode === code)
+    ) {
+      return Promise.reject(
+        new Conflict(
+          'Ese código histórico ya es de otro disco.',
+          'HISTORICAL_CODE_TAKEN',
+        ),
+      );
+    }
+    row.historicalCode = code;
+    return Promise.resolve({ ...row });
+  }
 }

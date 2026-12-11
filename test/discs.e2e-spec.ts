@@ -62,6 +62,7 @@ describe('Discs and numbering (e2e)', () => {
     expect(ids).toHaveLength(8);
     const res = await asAdmin(api().get(`${DISCS}/${ids[0]}`)).expect(200);
     expect(keysOf(res.body)).toEqual([
+      'historicalCode',
       'id',
       'number',
       'reference',
@@ -159,5 +160,36 @@ describe('Discs and numbering (e2e)', () => {
     ).body;
     expect(retired.map((d: { id: string }) => d.id)).toEqual([ids[0]]);
     await asAdmin(api().get(`${DISCS}?status=NOPE`)).expect(400);
+  });
+
+  it('historical codes: stored apart from the numbers, unique, and ignored by the suggestion', async () => {
+    const code = (id: string, value: string | null) =>
+      asAdmin(api().put(`${DISCS}/${id}/historical-code`)).send({
+        code: value,
+      });
+    const before = {
+      numeric: await next('NUMERIC'),
+      pm: await next('PM'),
+      j: await next('J'),
+    };
+    const set = await code(ids[6], '  #191jg ').expect(200);
+    expect(set.body).toMatchObject({ historicalCode: '#191JG', number: null });
+    expect((await code(ids[7], '#191JG').expect(409)).body.code).toBe(
+      'HISTORICAL_CODE_TAKEN',
+    );
+    await code(ids[7], '122 PMMA').expect(200);
+    // no movió ninguna serie
+    expect(await next('NUMERIC')).toEqual(before.numeric);
+    expect(await next('PM')).toEqual(before.pm);
+    expect(await next('J')).toEqual(before.j);
+    // se puede quitar y reutilizar en otro disco
+    expect(
+      (await code(ids[6], null).expect(200)).body.historicalCode,
+    ).toBeNull();
+    await code(ids[7], '#191JG').expect(200);
+    await asAdmin(api().put(`${DISCS}/${ids[6]}/historical-code`))
+      .send({})
+      .expect(400);
+    await code('123e4567-e89b-12d3-a456-426614174000', 'X1').expect(404);
   });
 });

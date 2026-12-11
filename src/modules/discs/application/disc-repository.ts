@@ -24,4 +24,12 @@ export abstract class DiscRepository {
     series: DiscSeries,
     sequence: number,
   ): Promise<DiscRecord>;
+  /**
+   * Guarda (o quita, con null) el código histórico, ya normalizado.
+   * Lanza `Conflict` (`HISTORICAL_CODE_TAKEN`) si otro disco ya lo tiene.
+   */
+  abstract setHistoricalCode(
+    id: string,
+    code: string | null,
+  ): Promise<DiscRecord>;
 }
