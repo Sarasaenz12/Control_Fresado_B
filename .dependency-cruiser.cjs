@@ -20,8 +20,8 @@ module.exports = {
       from: { path: '^src/modules/[^/]+/domain/' },
       to: {
         path: ['^src/modules/[^/]+/(application|infrastructure|dto)/', '^src/prisma/', '^src/common/'],
-        // Excepción explícita: `Role` es un tipo compartido y puro (núcleo común).
-        pathNot: '^src/common/security/role\\.ts$',
+        // Excepciones explícitas: `Role` y el detector de tipo de archivo son núcleo común puro (sin dependencias).
+        pathNot: '^src/common/(security/role|storage/file-type)\\.ts$',
         dependencyTypesNot: ['type-only'],
       },
     },

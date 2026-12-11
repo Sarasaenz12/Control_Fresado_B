@@ -8,7 +8,7 @@ import {
   detectFileType,
   safeFileName,
 } from '../domain/attachment.js';
-import { FileStorage } from './file-storage.js';
+import { FileStorage } from '../../../common/storage/file-storage.js';
 import { IntakeRepository, type IntakeRecord } from './intake-repository.js';
 
 export interface UploadedFile {

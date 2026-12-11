@@ -31,6 +31,7 @@ model User {
   usesReturned  DiscUse[] @relation("UseReturnedBy")
   authorizationChanges AuthorizationChange[]
   areaChanges          AreaChange[]
+  orderDocuments       OrderDocument[]
   burnedNumbers BurnedNumber[]
 }
 
@@ -251,6 +252,7 @@ model Order {
 
   procedures OrderProcedure[]
   areaChanges AreaChange[]
+  documents  OrderDocument[]
 
   @@index([area])
   @@index([receivedAt])
@@ -301,4 +303,42 @@ model AreaChange {
   changedBy User  @relation(fields: [changedById], references: [id])
 
   @@index([orderId])
+}
+
+/// PDF de la orden de trabajo o del ticket de precios de una orden. El archivo vive fuera del repo y de la base
+/// (almacenamiento); aquí solo su descripción. Sin `orderId` está pendiente de revisión, con su motivo.
+enum DocumentKind {
+  WORK_ORDER
+  PRICE_TICKET
+}
+
+enum ReviewReason {
+  NUMBER_NOT_FOUND
+  NUMBER_AMBIGUOUS
+  ORDER_NOT_FOUND
+  ALREADY_LINKED
+  PDF_INCOMPLETE
+}
+
+model OrderDocument {
+  id             String        @id @default(uuid())
+  kind           DocumentKind
+  /// Nulo mientras espera revisión.
+  orderId        String?
+  /// Clave en el almacenamiento (la genera el servidor).
+  fileKey        String        @unique
+  name           String
+  size           Int
+  /// Número de orden que traía el nombre del archivo, si traía uno claro.
+  detectedNumber String?
+  reviewReason   ReviewReason?
+  uploadedById   String
+  uploadedAt     DateTime      @default(now())
+
+  order      Order? @relation(fields: [orderId], references: [id])
+  uploadedBy User   @relation(fields: [uploadedById], references: [id])
+
+  /// Una orden tiene a lo más un PDF de cada clase (los pendientes, con orderId nulo, no cuentan).
+  @@unique([orderId, kind])
+  @@index([reviewReason])
 }

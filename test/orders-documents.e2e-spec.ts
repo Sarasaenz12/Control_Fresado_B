@@ -1,0 +1,193 @@
+import { keysOf, startE2eApp } from './helpers/e2e-app.js';
+
+const DOCS = '/api/order-documents';
+const pdf = (extra = '') => Buffer.from(`%PDF-1.7\n${extra}\n%%EOF\n`);
+
+describe('Order documents (e2e)', () => {
+  let e2e: Awaited<ReturnType<typeof startE2eApp>>;
+  const api = () => e2e.api();
+  const upload = (name: string, bytes: Buffer, kind = 'WORK_ORDER') =>
+    e2e
+      .asAdmin(api().post(DOCS))
+      .field('kind', kind)
+      .attach('file', bytes, name);
+
+  beforeAll(async () => {
+    e2e = await startE2eApp();
+    for (const number of ['00026', '00027']) {
+      await e2e.prisma.order.create({
+        data: {
+          number,
+          client: 'Cliente Doc',
+          area: 'LAB',
+          procedures: { create: [{ workType: 'Corona', pieces: 1 }] },
+        },
+      });
+    }
+  });
+  afterAll(() => e2e.close());
+
+  it('is closed to anonymous (401) and technicians (403)', async () => {
+    await api().get(`${DOCS}/pending`).expect(401);
+    await e2e.asTech(api().get(`${DOCS}/pending`)).expect(403);
+    await e2e.asTech(api().post(DOCS)).expect(403);
+  });
+
+  it('links the PDF to the order by the number with zeros in its name, and it can be downloaded back', async () => {
+    const res = await upload('Orden 00026.pdf', pdf('contenido')).expect(201);
+    expect(res.body).toMatchObject({
+      kind: 'WORK_ORDER',
+      status: 'LINKED',
+      detectedNumber: '00026',
+      reviewReason: null,
+    });
+    expect(keysOf(res.body)).toEqual([
+      'detectedNumber',
+      'id',
+      'kind',
+      'name',
+      'orderId',
+      'reviewReason',
+      'size',
+      'status',
+      'uploadedAt',
+    ]);
+    const order = await e2e.prisma.order.findUniqueOrThrow({
+      where: { number: '00026' },
+    });
+    expect(res.body.orderId).toBe(order.id);
+
+    const list = await e2e
+      .asAdmin(api().get(`/api/orders/${order.id}/documents`))
+      .expect(200);
+    expect(list.body).toHaveLength(1);
+    const file = await e2e
+      .asAdmin(api().get(`${DOCS}/${res.body.id}/file`))
+      .buffer(true)
+      .expect(200);
+    expect(file.headers['content-type']).toContain('application/pdf');
+    expect(file.headers['x-content-type-options']).toBe('nosniff');
+    expect(Buffer.from(file.body).subarray(0, 4).toString()).toBe('%PDF');
+  });
+
+  it('keeps for review what it cannot match, with the reason, and Camila resolves it', async () => {
+    const unknown = (await upload('escaneo.pdf', pdf('a')).expect(201)).body;
+    const missing = (await upload('00099.pdf', pdf('b')).expect(201)).body;
+    const duplicate = (await upload('00026 (copia).pdf', pdf('c')).expect(201))
+      .body;
+    const cut = (
+      await upload('00027.pdf', Buffer.from('%PDF-1.7\ncortado')).expect(201)
+    ).body;
+    expect(
+      [unknown, missing, duplicate, cut].map((d) => d.reviewReason),
+    ).toEqual([
+      'NUMBER_NOT_FOUND',
+      'ORDER_NOT_FOUND',
+      'ALREADY_LINKED',
+      'PDF_INCOMPLETE',
+    ]);
+    const queue = (await e2e.asAdmin(api().get(`${DOCS}/pending`)).expect(200))
+      .body;
+    expect(queue).toHaveLength(4);
+
+    const fixed = await e2e
+      .asAdmin(api().put(`${DOCS}/${unknown.id}/order`))
+      .send({ number: '27' })
+      .expect(200);
+    expect(fixed.body).toMatchObject({ status: 'LINKED', reviewReason: null });
+    expect(
+      (await e2e.asAdmin(api().get(`${DOCS}/pending`)).expect(200)).body,
+    ).toHaveLength(3);
+    // la orden 00027 ya tiene su orden de trabajo: otro del mismo tipo no entra
+    expect(
+      (
+        await e2e
+          .asAdmin(api().put(`${DOCS}/${cut.id}/order`))
+          .send({ number: '27' })
+          .expect(409)
+      ).body.code,
+    ).toBe('DOCUMENT_ALREADY_LINKED');
+    expect(
+      (
+        await e2e
+          .asAdmin(api().put(`${DOCS}/${unknown.id}/order`))
+          .send({ number: '27' })
+          .expect(409)
+      ).body.code,
+    ).toBe('DOCUMENT_NOT_PENDING');
+    await e2e
+      .asAdmin(api().put(`${DOCS}/${cut.id}/order`))
+      .send({ number: '99' })
+      .expect(404);
+  });
+
+  it('one work order and one price ticket per order', async () => {
+    const res = await upload(
+      'ticket 00026.pdf',
+      pdf('t'),
+      'PRICE_TICKET',
+    ).expect(201);
+    expect(res.body.status).toBe('LINKED');
+    const order = await e2e.prisma.order.findUniqueOrThrow({
+      where: { number: '00026' },
+    });
+    expect(
+      (
+        await e2e
+          .asAdmin(api().get(`/api/orders/${order.id}/documents`))
+          .expect(200)
+      ).body,
+    ).toHaveLength(2);
+  });
+
+  it('refuses a missing file, a bad kind, a non-PDF and an empty file', async () => {
+    await e2e.asAdmin(api().post(DOCS)).field('kind', 'WORK_ORDER').expect(422);
+    expect(
+      (
+        await e2e
+          .asAdmin(api().post(DOCS))
+          .field('kind', 'OTRO')
+          .attach('file', pdf(), '00026.pdf')
+          .expect(422)
+      ).body.code,
+    ).toBe('DOCUMENT_KIND_INVALID');
+    expect(
+      (await upload('00026.pdf', Buffer.from('MZ ejecutable')).expect(422)).body
+        .code,
+    ).toBe('DOCUMENT_NOT_PDF');
+    expect(
+      (await upload('00026.pdf', Buffer.alloc(0)).expect(422)).body.code,
+    ).toBe('DOCUMENT_EMPTY');
+    expect(
+      (await upload('00026.pdf', pdf('x'.repeat(4000))).expect(422)).body.code,
+    ).toBe('DOCUMENT_TOO_LARGE'); // límite de las pruebas: 2 KB
+  });
+
+  it('concurrency: two simultaneous PDFs of the same kind for one order — one links, the other waits for review', async () => {
+    await e2e.prisma.order.create({
+      data: {
+        number: '00030',
+        client: 'Cliente Carrera',
+        area: 'LAB',
+        procedures: { create: [{ workType: 'Corona', pieces: 1 }] },
+      },
+    });
+    const bodies = (
+      await Promise.all([
+        upload('00030.pdf', pdf('1')),
+        upload('00030 (2).pdf', pdf('2')),
+      ])
+    ).map((r) => r.body);
+    expect(
+      bodies
+        .map((b) => b.status)
+        .sort((a: string, b: string) => a.localeCompare(b)),
+    ).toEqual(['LINKED', 'PENDING_REVIEW']);
+    const order = await e2e.prisma.order.findUniqueOrThrow({
+      where: { number: '00030' },
+    });
+    expect(
+      await e2e.prisma.orderDocument.count({ where: { orderId: order.id } }),
+    ).toBe(1);
+  });
+});
