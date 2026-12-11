@@ -5,6 +5,10 @@ import { IntakeRepository } from './application/intake-repository.js';
 import { IntakesService } from './application/intakes.service.js';
 import { PrismaIntakeRepository } from './infrastructure/prisma-intake-repository.js';
 import { IntakesController } from './intakes.controller.js';
+import { StockRepository } from './application/stock-repository.js';
+import { StockService } from './application/stock.service.js';
+import { PrismaStockRepository } from './infrastructure/prisma-stock-repository.js';
+import { StockController } from './stock.controller.js';
 import { ReferenceRepository } from './application/reference-repository.js';
 import { ReferencesService } from './application/references.service.js';
 import { PrismaReferenceRepository } from './infrastructure/prisma-reference-repository.js';
@@ -14,7 +18,12 @@ import { ReferencesController } from './references.controller.js';
 
 /** Módulo Inventory. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
-  controllers: [CatalogsController, ReferencesController, IntakesController],
+  controllers: [
+    CatalogsController,
+    ReferencesController,
+    IntakesController,
+    StockController,
+  ],
   providers: [
     { provide: CatalogRepository, useClass: PrismaCatalogRepository },
     { provide: ReferenceRepository, useClass: PrismaReferenceRepository },
@@ -23,6 +32,16 @@ import { ReferencesController } from './references.controller.js';
       inject: [ReferenceRepository, CatalogRepository],
       useFactory: (refs: ReferenceRepository, catalogs: CatalogRepository) =>
         new ReferencesService(refs, catalogs),
+    },
+    { provide: StockRepository, useClass: PrismaStockRepository },
+    {
+      provide: StockService,
+      inject: [ReferenceRepository, StockRepository, CatalogRepository],
+      useFactory: (
+        refs: ReferenceRepository,
+        stock: StockRepository,
+        catalogs: CatalogRepository,
+      ) => new StockService(refs, stock, catalogs),
     },
     { provide: IntakeRepository, useClass: PrismaIntakeRepository },
     {

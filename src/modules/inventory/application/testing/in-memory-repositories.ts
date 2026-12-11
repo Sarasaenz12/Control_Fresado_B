@@ -1,3 +1,4 @@
+import { StockRepository, type StockCount } from '../stock-repository.js';
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import {
   IntakeRepository,
@@ -150,5 +151,12 @@ export class InMemoryIntakes extends IntakeRepository {
       }
     }
     return Promise.resolve(row);
+  }
+}
+
+export class InMemoryStock extends StockRepository {
+  readonly counts = new Map<string, StockCount>();
+  countByReference() {
+    return Promise.resolve(new Map(this.counts));
   }
 }
