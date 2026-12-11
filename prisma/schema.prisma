@@ -207,3 +207,62 @@ model BurnedNumber {
   @@unique([series, sequence])
   @@index([discId])
 }
+
+/// Área de la orden: laboratorio o clínica. Las importadas son laboratorio; Camila puede cambiarla (con registro).
+enum OrderArea {
+  LAB
+  CLINIC
+}
+
+/// Normal: 3 días. Prime: 1 día hábil (+30 %; los precios quedan fuera de V1, solo se refleja la prioridad).
+enum OrderPriority {
+  NORMAL
+  PRIME
+}
+
+/// Estado de pago: solo informativo. Nunca autoriza ni bloquea nada.
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+}
+
+/// Autorización de un procedimiento: arranca autorizado; «pendiente de cotización» y «rechazado» los decide Camila.
+enum Authorization {
+  AUTHORIZED
+  PENDING_QUOTE
+  REJECTED
+}
+
+/// Orden de trabajo del laboratorio (sin datos de pacientes: solo el cliente que la envía).
+model Order {
+  id            String         @id @default(uuid())
+  /// Número de la orden, único (5 dígitos con ceros: `00026`).
+  number        String         @unique
+  client        String
+  area          OrderArea
+  priority      OrderPriority  @default(NORMAL)
+  /// Nulo = no informado. Informativo.
+  paymentStatus PaymentStatus?
+  receivedAt    DateTime       @default(now())
+  createdAt     DateTime       @default(now())
+
+  procedures OrderProcedure[]
+
+  @@index([area])
+  @@index([receivedAt])
+}
+
+/// Un trabajo de la orden (corona, puente…) con su cantidad de piezas (unidad de conteo = pieza, no diente).
+model OrderProcedure {
+  id            String        @id @default(uuid())
+  orderId       String
+  workType      String
+  pieces        Int
+  authorization Authorization @default(AUTHORIZED)
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([authorization])
+}

@@ -1,0 +1,48 @@
+export const ORDER_AREAS = ['LAB', 'CLINIC'] as const;
+export type OrderArea = (typeof ORDER_AREAS)[number];
+
+export const ORDER_PRIORITIES = ['NORMAL', 'PRIME'] as const;
+export type OrderPriority = (typeof ORDER_PRIORITIES)[number];
+
+/** Informativo: nunca autoriza ni bloquea nada. */
+export const PAYMENT_STATUSES = ['PENDING', 'PARTIAL', 'PAID'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const AUTHORIZATIONS = [
+  'AUTHORIZED',
+  'PENDING_QUOTE',
+  'REJECTED',
+] as const;
+export type Authorization = (typeof AUTHORIZATIONS)[number];
+
+/** Un trabajo de la orden. La unidad de conteo es la pieza, no el diente. */
+export interface ProcedureRecord {
+  id: string;
+  workType: string;
+  pieces: number;
+  authorization: Authorization;
+}
+
+export interface OrderRecord {
+  id: string;
+  /** Único, 5 dígitos con ceros (`00026`). */
+  number: string;
+  client: string;
+  area: OrderArea;
+  priority: OrderPriority;
+  paymentStatus: PaymentStatus | null;
+  receivedAt: Date;
+  procedures: ProcedureRecord[];
+}
+
+/** Piezas que cuentan en la orden: el rechazado sale del conteo; el pendiente sigue esperado. */
+export function countablePieces(procedures: ProcedureRecord[]): number {
+  return procedures
+    .filter((p) => p.authorization !== 'REJECTED')
+    .reduce((total, p) => total + p.pieces, 0);
+}
+
+/** ¿Algún procedimiento espera cotización? (Los demás pueden avanzar.) */
+export function hasPendingQuote(procedures: ProcedureRecord[]): boolean {
+  return procedures.some((p) => p.authorization === 'PENDING_QUOTE');
+}
