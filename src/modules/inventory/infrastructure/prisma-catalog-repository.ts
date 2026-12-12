@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
+import { diffFields, writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   CatalogRepository,
@@ -36,7 +37,16 @@ export class PrismaCatalogRepository extends CatalogRepository {
 
   async create(data: Omit<CatalogItem, 'id' | 'active'>) {
     try {
-      return await this.prisma.catalogItem.create({ data });
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.catalogItem.create({ data });
+        await writeAudit(tx, {
+          action: 'CATALOG_ITEM_CREATED',
+          entity: 'CatalogItem',
+          entityId: created.id,
+          after: { kind: created.kind, name: created.name },
+        });
+        return created;
+      });
     } catch (error) {
       // Dos peticiones a la vez con el mismo nombre: la base rechaza la segunda.
       if (
@@ -56,6 +66,19 @@ export class PrismaCatalogRepository extends CatalogRepository {
     id: string,
     patch: Partial<Pick<CatalogItem, 'name' | 'key' | 'active'>>,
   ) {
-    return this.prisma.catalogItem.update({ where: { id }, data: patch });
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.catalogItem.findUniqueOrThrow({ where: { id } });
+      const updated = await tx.catalogItem.update({
+        where: { id },
+        data: patch,
+      });
+      await writeAudit(tx, {
+        action: 'CATALOG_ITEM_UPDATED',
+        entity: 'CatalogItem',
+        entityId: id,
+        ...diffFields(current, patch),
+      });
+      return updated;
+    });
   }
 }

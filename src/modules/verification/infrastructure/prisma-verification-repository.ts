@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
+import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   VerificationRepository,
@@ -15,7 +16,22 @@ export class PrismaVerificationRepository extends VerificationRepository {
 
   async create(input: NewVerification) {
     try {
-      return await this.prisma.verification.create({ data: input });
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.verification.create({ data: input });
+        await writeAudit(tx, {
+          action: 'VERIFICATION_CREATED',
+          entity: 'Verification',
+          entityId: created.id,
+          after: {
+            orderId: created.orderId,
+            procedureId: created.procedureId,
+            discId: created.discId,
+            pieces: created.pieces,
+            areaWarning: created.areaWarning,
+          },
+        });
+        return created;
+      });
     } catch (error) {
       // La restricción única (procedimiento, disco) es el candado: dos confirmaciones simultáneas no pasan las dos.
       if (

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   ReprocessRepository,
@@ -12,7 +13,23 @@ export class PrismaReprocessRepository extends ReprocessRepository {
   }
 
   create(input: NewReprocess) {
-    return this.prisma.reprocess.create({ data: input });
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.reprocess.create({ data: input });
+      await writeAudit(tx, {
+        action: 'REPROCESS_CREATED',
+        entity: 'Reprocess',
+        entityId: created.id,
+        after: {
+          orderId: created.orderId,
+          procedureId: created.procedureId,
+          originalVerificationId: created.originalVerificationId,
+          discId: created.discId,
+          pieces: created.pieces,
+        },
+        reason: created.reason,
+      });
+      return created;
+    });
   }
 
   listByOrder(orderId: string) {

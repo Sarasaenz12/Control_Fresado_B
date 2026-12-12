@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
 import { formatSize } from '../../inventory/index.js';
+import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   DiscRepository,
@@ -98,6 +99,13 @@ export class PrismaDiscRepository extends DiscRepository {
           'DISC_ALREADY_NUMBERED',
         );
       }
+      await writeAudit(tx, {
+        action: 'DISC_NUMBER_ASSIGNED',
+        entity: 'Disc',
+        entityId: id,
+        before: { series: null, sequence: null },
+        after: { series, sequence },
+      });
       return toRecord(
         await tx.disc.findUniqueOrThrow({
           where: { id },
@@ -147,6 +155,14 @@ export class PrismaDiscRepository extends DiscRepository {
           'NUMBER_TAKEN',
         );
       }
+      await writeAudit(tx, {
+        action: 'DISC_NUMBER_CORRECTED',
+        entity: 'Disc',
+        entityId: discId,
+        before: { series: current.series, sequence: current.sequence },
+        after: { series, sequence },
+        reason,
+      });
       return toRecord(
         await tx.disc.findUniqueOrThrow({
           where: { id: discId },
@@ -201,9 +217,19 @@ export class PrismaDiscRepository extends DiscRepository {
 
   async setHistoricalCode(id: string, code: string | null) {
     try {
-      await this.prisma.disc.update({
-        where: { id },
-        data: { historicalCode: code },
+      await this.prisma.$transaction(async (tx) => {
+        const current = await tx.disc.findUniqueOrThrow({
+          where: { id },
+          select: { historicalCode: true },
+        });
+        await tx.disc.update({ where: { id }, data: { historicalCode: code } });
+        await writeAudit(tx, {
+          action: 'DISC_HISTORICAL_CODE_SET',
+          entity: 'Disc',
+          entityId: id,
+          before: { historicalCode: current.historicalCode },
+          after: { historicalCode: code },
+        });
       });
     } catch (error) {
       if (
@@ -236,6 +262,13 @@ export class PrismaDiscRepository extends DiscRepository {
       await tx.discUse.create({
         data: { discId, recipientId, deliveredById, deliveredAt: at },
       });
+      await writeAudit(tx, {
+        action: 'DISC_DELIVERED',
+        entity: 'Disc',
+        entityId: discId,
+        before: { status: 'AVAILABLE' },
+        after: { status: 'IN_USE', recipientId, deliveredById },
+      });
       return toRecord(
         await tx.disc.findUniqueOrThrow({
           where: { id: discId },
@@ -267,6 +300,13 @@ export class PrismaDiscRepository extends DiscRepository {
         // Al lanzar se deshace la transacción completa: no queda el estado cambiado sin cerrar el periodo.
         throw new Conflict('El disco ya no está en uso.', 'DISC_NOT_IN_USE');
       }
+      await writeAudit(tx, {
+        action: 'DISC_RETURNED',
+        entity: 'Disc',
+        entityId: discId,
+        before: { status: 'IN_USE' },
+        after: { status: statusAfterReturn(outcome), outcome, endDate },
+      });
       return toRecord(
         await tx.disc.findUniqueOrThrow({
           where: { id: discId },

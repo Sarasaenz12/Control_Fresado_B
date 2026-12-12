@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
 import type { DocumentReading } from '../domain/document-reading.js';
+import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   OrderDocumentRepository,
@@ -40,12 +41,25 @@ export class PrismaOrderDocumentRepository extends OrderDocumentRepository {
   async create(doc: NewOrderDocument) {
     try {
       return toRecord(
-        await this.prisma.orderDocument.create({
-          data: {
-            ...doc,
-            reading: (doc.reading ?? undefined) as unknown as
-              Prisma.InputJsonValue | undefined,
-          },
+        await this.prisma.$transaction(async (tx) => {
+          const created = await tx.orderDocument.create({
+            data: {
+              ...doc,
+              reading: (doc.reading ?? undefined) as unknown as
+                Prisma.InputJsonValue | undefined,
+            },
+          });
+          await writeAudit(tx, {
+            action: 'ORDER_DOCUMENT_ATTACHED',
+            entity: 'OrderDocument',
+            entityId: created.id,
+            after: {
+              kind: created.kind,
+              orderId: created.orderId,
+              reviewReason: created.reviewReason,
+            },
+          });
+          return created;
         }),
       );
     } catch (error) {
@@ -82,17 +96,29 @@ export class PrismaOrderDocumentRepository extends OrderDocumentRepository {
 
   async link(id: string, orderId: string) {
     try {
-      // `orderId: null` en el filtro: si otra petición ya lo asoció, no se pisa (count = 0).
-      const { count } = await this.prisma.orderDocument.updateMany({
-        where: { id, orderId: null },
-        data: { orderId, reviewReason: null },
-      });
-      if (count === 0) {
-        throw new Conflict(
-          'El documento ya no está pendiente.',
-          'DOCUMENT_NOT_PENDING',
-        );
-      }
+      return toRecord(
+        await this.prisma.$transaction(async (tx) => {
+          // `orderId: null` en el filtro: si otra petición ya lo asoció, no se pisa (count = 0).
+          const { count } = await tx.orderDocument.updateMany({
+            where: { id, orderId: null },
+            data: { orderId, reviewReason: null },
+          });
+          if (count === 0) {
+            throw new Conflict(
+              'El documento ya no está pendiente.',
+              'DOCUMENT_NOT_PENDING',
+            );
+          }
+          await writeAudit(tx, {
+            action: 'ORDER_DOCUMENT_LINKED',
+            entity: 'OrderDocument',
+            entityId: id,
+            before: { orderId: null },
+            after: { orderId },
+          });
+          return tx.orderDocument.findUniqueOrThrow({ where: { id } });
+        }),
+      );
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new Conflict(
@@ -102,8 +128,5 @@ export class PrismaOrderDocumentRepository extends OrderDocumentRepository {
       }
       throw error;
     }
-    return toRecord(
-      await this.prisma.orderDocument.findUniqueOrThrow({ where: { id } }),
-    );
   }
 }

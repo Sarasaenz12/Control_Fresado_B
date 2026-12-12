@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
+import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { OrderRecord, PaymentStatus } from '../domain/order.js';
 import {
@@ -88,17 +89,32 @@ export class PrismaOrderRepository extends OrderRepository {
   async create(order: NewOrder) {
     try {
       // Orden y procedimientos en una sola escritura anidada: o se crean todos o ninguno.
-      const row = await this.prisma.order.create({
-        data: {
-          number: order.number,
-          client: order.client,
-          area: order.area,
-          priority: order.priority,
-          paymentStatus: order.paymentStatus ?? null,
-          receivedAt: order.receivedAt,
-          procedures: { create: order.procedures },
-        },
-        include: withProcedures,
+      // Con su rastro en la bitácora en la misma transacción (las que trae la sincronización quedan a nombre del sistema).
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.order.create({
+          data: {
+            number: order.number,
+            client: order.client,
+            area: order.area,
+            priority: order.priority,
+            paymentStatus: order.paymentStatus ?? null,
+            receivedAt: order.receivedAt,
+            procedures: { create: order.procedures },
+          },
+          include: withProcedures,
+        });
+        await writeAudit(tx, {
+          action: 'ORDER_CREATED',
+          entity: 'Order',
+          entityId: created.id,
+          after: {
+            number: created.number,
+            area: created.area,
+            priority: created.priority,
+            procedures: created.procedures.length,
+          },
+        });
+        return created;
       });
       return toRecord(row);
     } catch (error) {
@@ -144,6 +160,13 @@ export class PrismaOrderRepository extends OrderRepository {
           changedAt: at,
         },
       });
+      await writeAudit(tx, {
+        action: 'ORDER_PROCEDURE_AUTHORIZATION_CHANGED',
+        entity: 'OrderProcedure',
+        entityId: procedureId,
+        before: { authorization: from },
+        after: { authorization: to, orderId },
+      });
       return toRecord(
         await tx.order.findUniqueOrThrow({
           where: { id: orderId },
@@ -172,6 +195,13 @@ export class PrismaOrderRepository extends OrderRepository {
           changedAt: at,
         },
       });
+      await writeAudit(tx, {
+        action: 'ORDER_AREA_CHANGED',
+        entity: 'Order',
+        entityId: orderId,
+        before: { area: from },
+        after: { area: to },
+      });
       return toRecord(
         await tx.order.findUniqueOrThrow({
           where: { id: orderId },
@@ -190,9 +220,19 @@ export class PrismaOrderRepository extends OrderRepository {
   }
 
   async setPaymentStatus(id: string, status: PaymentStatus | null) {
-    await this.prisma.order.update({
-      where: { id },
-      data: { paymentStatus: status },
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.order.findUniqueOrThrow({
+        where: { id },
+        select: { paymentStatus: true },
+      });
+      await tx.order.update({ where: { id }, data: { paymentStatus: status } });
+      await writeAudit(tx, {
+        action: 'ORDER_PAYMENT_SYNCED',
+        entity: 'Order',
+        entityId: id,
+        before: { paymentStatus: current.paymentStatus },
+        after: { paymentStatus: status },
+      });
     });
   }
 }
