@@ -19,11 +19,11 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
         .send({ name })
         .expect(201)
     ).body.id as string;
-  const verify = (pieces: number) =>
+  const verify = (pieces: number, index = 0) =>
     e2e
       .asAdmin(
         api().post(
-          `/api/orders/${order.id}/procedures/${order.procedures[0].id}/verifications`,
+          `/api/orders/${order.id}/procedures/${order.procedures[index].id}/verifications`,
         ),
       )
       .send({ discId, pieces });
@@ -85,6 +85,7 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
               teeth: '22,23',
               color: 'VITA B3',
             },
+            { workType: 'Apoyo', pieces: 1 },
           ],
         })
         .expect(201)
@@ -142,7 +143,7 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
 
   it('a Google failure never blocks the app: the verification is saved and the row waits, then completes alone', async () => {
     writer.failing = true;
-    await verify(1).expect(201); // la operación sigue funcionando aunque Google esté caído
+    await verify(1, 1).expect(201); // la operación sigue funcionando aunque Google esté caído
     expect((await run().expect(201)).body).toEqual({
       enqueued: 1,
       sent: 0,
