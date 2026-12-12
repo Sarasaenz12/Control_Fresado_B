@@ -9,7 +9,10 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
   const writer = new InMemoryFormLogWriter();
   let e2e: Awaited<ReturnType<typeof startE2eApp>>;
   let discId: string;
-  let order: { id: string; procedures: { id: string }[] };
+  let order: { id: string; procedures: { id: string; workType: string }[] };
+  /** Los procedimientos no vienen en el orden en que se crearon: se buscan por nombre. */
+  const procedureOf = (workType: string) =>
+    order.procedures.find((p) => p.workType === workType)!.id;
 
   const api = () => e2e.api();
   const add = async (kind: string, name: string) =>
@@ -19,11 +22,11 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
         .send({ name })
         .expect(201)
     ).body.id as string;
-  const verify = (pieces: number, index = 0) =>
+  const verify = (pieces: number, workType = 'Corona Zirconio') =>
     e2e
       .asAdmin(
         api().post(
-          `/api/orders/${order.id}/procedures/${order.procedures[index].id}/verifications`,
+          `/api/orders/${order.id}/procedures/${procedureOf(workType)}/verifications`,
         ),
       )
       .send({ discId, pieces });
@@ -143,7 +146,7 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
 
   it('a Google failure never blocks the app: the verification is saved and the row waits, then completes alone', async () => {
     writer.failing = true;
-    await verify(1, 1).expect(201); // la operación sigue funcionando aunque Google esté caído
+    await verify(1, 'Apoyo').expect(201); // la operación sigue funcionando aunque Google esté caído
     expect((await run().expect(201)).body).toEqual({
       enqueued: 1,
       sent: 0,
@@ -185,7 +188,7 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
       await e2e
         .asAdmin(
           api().post(
-            `/api/orders/${order.id}/procedures/${order.procedures[0].id}/reprocesses`,
+            `/api/orders/${order.id}/procedures/${procedureOf('Corona Zirconio')}/reprocesses`,
           ),
         )
         .send({
