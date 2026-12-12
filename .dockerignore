@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+uploads
+backups
+*.dump
+*.xlsx
+*.xls
+*.csv
+docs
+test
+*.md

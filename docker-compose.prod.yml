@@ -1,0 +1,39 @@
+# Ejemplo de despliegue con Docker Compose: API + PostgreSQL.
+# Las variables salen del entorno o de un archivo .env (nunca se suben al repo). Ver docs/despliegue.md.
+#   docker compose -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vantia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
+      POSTGRES_DB: vantia
+    volumes:
+      - vantia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vantia -d vantia']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '${PORT:-3000}:3000'
+    environment:
+      DATABASE_URL: postgresql://vantia:${POSTGRES_PASSWORD}@db:5432/vantia?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Define JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Define JWT_REFRESH_SECRET}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Define CORS_ORIGIN}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    volumes:
+      - vantia_uploads:/data/uploads
+
+volumes:
+  vantia_pgdata:
+  vantia_uploads:
