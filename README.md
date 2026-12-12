@@ -63,5 +63,6 @@ npm run start:dev           # http://localhost:3000/api/health
 - `docs/verificacion.md` — verificación de fresados por disco y procedimiento, advertencia de área
 - `docs/produccion.md` — tablero de producción, estados y movimientos
 - [`docs/hoja-formulario.md`](docs/hoja-formulario.md): salida de los fresados verificados a la hoja «Control de discos».
+- [`docs/auditoria.md`](docs/auditoria.md): bitácora de auditoría transversal e inmutable.
 - Issues del repositorio — un hito por módulo
 - Nunca subir datos reales (pacientes, clínicas, Excel o PDF de Camila): `.gitignore` los excluye.

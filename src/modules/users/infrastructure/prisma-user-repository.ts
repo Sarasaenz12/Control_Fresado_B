@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { diffFields, writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   UserRepository,
@@ -25,11 +26,43 @@ export class PrismaUserRepository extends UserRepository {
   }
 
   create(data: NewUser) {
-    return this.prisma.user.create({ data });
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({ data });
+      await writeAudit(tx, {
+        action: 'USER_CREATED',
+        entity: 'User',
+        entityId: created.id,
+        // Nunca la contraseña ni su hash.
+        after: {
+          email: created.email,
+          name: created.name,
+          role: created.role,
+          active: created.active,
+        },
+      });
+      return created;
+    });
   }
 
   update(id: string, patch: Partial<Omit<UserRecord, 'id'>>) {
-    return this.prisma.user.update({ where: { id }, data: patch });
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.user.findUniqueOrThrow({ where: { id } });
+      const updated = await tx.user.update({ where: { id }, data: patch });
+      const { passwordHash, ...visible } = patch;
+      const { before, after } = diffFields(current, visible);
+      await writeAudit(tx, {
+        action: 'USER_UPDATED',
+        entity: 'User',
+        entityId: id,
+        before,
+        // De la contraseña solo queda que cambió, nunca el hash.
+        after:
+          passwordHash === undefined
+            ? after
+            : { ...after, passwordChanged: true },
+      });
+      return updated;
+    });
   }
 
   countActiveAdmins(exceptId: string) {

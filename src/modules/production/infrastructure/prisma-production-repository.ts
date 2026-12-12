@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
+import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { ProductionRepository, type MoveInput } from '../application/ports.js';
 
@@ -84,6 +85,14 @@ export class PrismaProductionRepository extends ProductionRepository {
             changedById: input.changedById,
             changedAt: input.at,
           },
+        });
+        await writeAudit(tx, {
+          action: 'PRODUCTION_STATE_CHANGED',
+          entity: 'OrderProcedure',
+          entityId: input.procedureId,
+          before: { state: input.from },
+          after: { state: input.to, orderId: input.orderId },
+          reason: input.reason,
         });
       })
       .catch((error: unknown) => {

@@ -1,0 +1,51 @@
+/**
+ * Acciones que quedan en la bitácora. El nombre es `ENTIDAD_ACCIÓN` en pasado; se agregan aquí al auditar algo nuevo.
+ * Todo movimiento de disco, cambio de estado, cambio de área, corrección y acción administrativa tiene la suya.
+ */
+export const AUDIT_ACTIONS = [
+  // Discos
+  'DISC_NUMBER_ASSIGNED',
+  'DISC_NUMBER_CORRECTED',
+  'DISC_HISTORICAL_CODE_SET',
+  'DISC_DELIVERED',
+  'DISC_RETURNED',
+  // Inventario
+  'INTAKE_CREATED',
+  'INTAKE_ATTACHMENT_SET',
+  'CATALOG_ITEM_CREATED',
+  'CATALOG_ITEM_UPDATED',
+  'REFERENCE_CREATED',
+  'REFERENCE_UPDATED',
+  // Órdenes
+  'ORDER_CREATED',
+  'ORDER_PAYMENT_SYNCED',
+  'ORDER_PROCEDURE_AUTHORIZATION_CHANGED',
+  'ORDER_AREA_CHANGED',
+  'ORDER_DOCUMENT_ATTACHED',
+  'ORDER_DOCUMENT_LINKED',
+  // Verificación y producción
+  'VERIFICATION_CREATED',
+  'REPROCESS_CREATED',
+  'PRODUCTION_STATE_CHANGED',
+  // Usuarios
+  'USER_CREATED',
+  'USER_UPDATED',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+/** Datos de antes/después: solo lo que cambia o identifica el registro (nunca contraseñas ni claves). */
+export type AuditData = Record<string, unknown>;
+
+/** Lo que cada módulo entrega al registrar. Quién y cuándo los pone la bitácora, no quien llama. */
+export interface AuditInput {
+  action: AuditAction;
+  /** Nombre del tipo de registro afectado (`Disc`, `Order`…). */
+  entity: string;
+  entityId: string;
+  before?: AuditData | null;
+  after?: AuditData | null;
+  /** Motivo, cuando la acción lo exige (correcciones, reaperturas). */
+  reason?: string | null;
+  /** Solo si no hay usuario en la petición y se conoce uno (p. ej. una tarea). Nulo = el sistema. */
+  actorId?: string | null;
+}

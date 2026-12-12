@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
 import type { AttachmentMeta, AttachmentType } from '../domain/attachment.js';
+import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   IntakeRepository,
@@ -59,15 +60,32 @@ export class PrismaIntakeRepository extends IntakeRepository {
   }
 
   async setAttachment(id: string, attachment: AttachmentMeta | null) {
-    const row = await this.prisma.intake.update({
-      where: { id },
-      data: {
-        attachmentKey: attachment?.key ?? null,
-        attachmentName: attachment?.name ?? null,
-        attachmentMime: attachment?.mimeType ?? null,
-        attachmentSize: attachment?.size ?? null,
-      },
-      include: withLines,
+    const row = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.intake.findUniqueOrThrow({
+        where: { id },
+        select: { attachmentName: true, attachmentSize: true },
+      });
+      const updated = await tx.intake.update({
+        where: { id },
+        data: {
+          attachmentKey: attachment?.key ?? null,
+          attachmentName: attachment?.name ?? null,
+          attachmentMime: attachment?.mimeType ?? null,
+          attachmentSize: attachment?.size ?? null,
+        },
+        include: withLines,
+      });
+      await writeAudit(tx, {
+        action: 'INTAKE_ATTACHMENT_SET',
+        entity: 'Intake',
+        entityId: id,
+        before: { name: current.attachmentName, size: current.attachmentSize },
+        after: {
+          name: attachment?.name ?? null,
+          size: attachment?.size ?? null,
+        },
+      });
+      return updated;
     });
     return toRecord(row);
   }
@@ -95,6 +113,17 @@ export class PrismaIntakeRepository extends IntakeRepository {
               intakeId: intake.id,
             })),
           ),
+        });
+        await writeAudit(tx, {
+          action: 'INTAKE_CREATED',
+          entity: 'Intake',
+          entityId: intake.id,
+          after: {
+            supplierId: data.supplierId,
+            invoiceNumber: data.invoiceNumber,
+            date: data.date,
+            discs: data.items.reduce((total, i) => total + i.quantity, 0),
+          },
         });
         return intake;
       });

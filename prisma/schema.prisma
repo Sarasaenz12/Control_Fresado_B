@@ -36,6 +36,7 @@ model User {
   reprocesses          Reprocess[]
   productionStates     ProcedureProduction[]
   productionChanges    ProductionChange[]
+  auditEntries         AuditEntry[]
   burnedNumbers        BurnedNumber[]
 }
 
@@ -488,4 +489,27 @@ model FormLogExport {
 
   @@index([sentAt, nextAttemptAt])
   @@index([sourceAt])
+}
+
+/// Bitácora transversal: quién, qué, cuándo, antes/después y motivo. Solo se agrega: la base de datos rechaza
+/// cualquier UPDATE o DELETE (trigger en la migración). `actorId` nulo = lo hizo el sistema (sincronización, tarea).
+model AuditEntry {
+  id         String   @id @default(uuid())
+  occurredAt DateTime @default(now())
+  actorId    String?
+  /// `ENTIDAD_ACCIÓN` en pasado (ver `AUDIT_ACTIONS`).
+  action     String
+  /// Tipo del registro afectado (`Disc`, `Order`…) y su id.
+  entity     String
+  entityId   String
+  before     Json?
+  after      Json?
+  reason     String?
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([occurredAt])
+  @@index([entity, entityId])
+  @@index([actorId, occurredAt])
+  @@index([action])
 }
