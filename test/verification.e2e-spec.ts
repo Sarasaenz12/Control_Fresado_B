@@ -154,9 +154,9 @@ describe('Milling verification (e2e)', () => {
       'orderId',
       'pieces',
       'procedureId',
-      'revertReason',
       'revertedAt',
       'revertedById',
+      'revertReason',
       'verifiedAt',
       'verifiedById',
     ]);
@@ -381,9 +381,9 @@ describe('Milling verification (e2e)', () => {
         'pieces',
         'procedureId',
         'reason',
-        'revertReason',
         'revertedAt',
         'revertedById',
+        'revertReason',
       ]);
 
       const original = await e2e.prisma.verification.findUniqueOrThrow({
