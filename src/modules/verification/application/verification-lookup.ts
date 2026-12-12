@@ -12,8 +12,19 @@ export interface VerifiedMilling {
   reason: string | null;
 }
 
+/** Una verificación vigente (no revertida): lo que los reportes cuentan como piezas válidas. */
+export interface ValidVerification {
+  verifiedAt: Date;
+  orderId: string;
+  procedureId: string;
+  discId: string;
+  pieces: number;
+}
+
 /** API pública de lectura de fresados verificados para otros módulos (la salida a la hoja). */
 export abstract class VerificationLookup {
   /** Verificaciones y reprocesos desde `from` (inclusive), los más antiguos primero. */
   abstract listSince(from: Date): Promise<VerifiedMilling[]>;
+  /** Verificaciones vigentes con `from <= verifiedAt < to`. Sin reprocesos ni revertidas. */
+  abstract listValidBetween(from: Date, to: Date): Promise<ValidVerification[]>;
 }

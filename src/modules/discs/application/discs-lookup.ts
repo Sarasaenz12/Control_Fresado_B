@@ -23,4 +23,6 @@ export interface DiscExportInfo {
 export abstract class DiscsLookup {
   abstract findSummary(id: string): Promise<DiscSummary | null>;
   abstract findExportInfo(id: string): Promise<DiscExportInfo | null>;
+  /** Nombre del material del disco (Zirconio, PMMA…); nulo si el disco no existe. */
+  abstract findMaterial(id: string): Promise<string | null>;
 }

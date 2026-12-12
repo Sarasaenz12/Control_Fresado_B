@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   VerificationLookup,
+  type ValidVerification,
   type VerifiedMilling,
 } from '../application/verification-lookup.js';
 
@@ -9,6 +10,19 @@ import {
 export class PrismaVerificationLookup extends VerificationLookup {
   constructor(private readonly prisma: PrismaService) {
     super();
+  }
+
+  listValidBetween(from: Date, to: Date): Promise<ValidVerification[]> {
+    return this.prisma.verification.findMany({
+      where: { verifiedAt: { gte: from, lt: to }, revertedAt: null },
+      select: {
+        verifiedAt: true,
+        orderId: true,
+        procedureId: true,
+        discId: true,
+        pieces: true,
+      },
+    });
   }
 
   async listSince(from: Date): Promise<VerifiedMilling[]> {

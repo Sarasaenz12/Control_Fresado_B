@@ -1,4 +1,4 @@
-import { dayRange, isValidDay } from './day-range.js';
+import { localDay, dayRange, isValidDay } from './day-range.js';
 
 describe('isValidDay', () => {
   it('accepts a real calendar day only', () => {
@@ -35,5 +35,19 @@ describe('dayRange', () => {
       23 * 60 * 60 * 1000,
     );
     expect(spring.from.toISOString()).toBe('2026-03-08T05:00:00.000Z');
+  });
+});
+
+describe('localDay', () => {
+  it('is the lab day, not the UTC day (Bogotá is UTC-5)', () => {
+    expect(localDay(new Date('2026-12-12T02:30:00Z'), 'America/Bogota')).toBe(
+      '2026-12-11',
+    );
+    expect(localDay(new Date('2026-12-11T05:00:00Z'), 'America/Bogota')).toBe(
+      '2026-12-11',
+    );
+    expect(localDay(new Date('2026-12-11T04:59:59Z'), 'America/Bogota')).toBe(
+      '2026-12-10',
+    );
   });
 });
