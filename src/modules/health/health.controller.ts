@@ -1,10 +1,13 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/security/access-control.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 @Public()
 @ApiTags('health')
+// El monitoreo consulta la salud con frecuencia: no cuenta para el límite de peticiones.
+@SkipThrottle({ default: true, auth: true })
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
