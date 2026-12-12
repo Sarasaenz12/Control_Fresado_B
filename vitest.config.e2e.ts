@@ -19,6 +19,9 @@ export default defineConfig({
       ORDERS_SYNC_FROM: '2026-11-01',
       FORM_LOG_FROM: '2026-11-01',
       FORM_LOG_INTERVAL_SECONDS: '0',
+      // Las e2e hacen muchas peticiones desde una sola IP: límites altos (security.e2e-spec.ts prueba los reales).
+      RATE_LIMIT_PER_MINUTE: '100000',
+      AUTH_RATE_LIMIT_PER_MINUTE: '100000',
     },
     // Las pruebas comparten una base de datos: se ejecutan una a una.
     fileParallelism: false,

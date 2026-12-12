@@ -49,6 +49,14 @@ const schema = z.object({
     .optional(),
   /** Cada cuántos segundos se envía lo pendiente en segundo plano; 0 = solo a mano. */
   FORM_LOG_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(60),
+  // Límites de peticiones por IP y por minuto: general y estricto para /auth/login y /auth/refresh.
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
+  AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
+  // «true» solo detrás de un proxy o balanceador de confianza: toma la IP real de X-Forwarded-For.
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 min
   REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()
