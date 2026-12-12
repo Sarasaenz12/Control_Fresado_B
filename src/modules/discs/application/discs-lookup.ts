@@ -9,7 +9,18 @@ export interface DiscSummary {
   everDelivered: boolean;
 }
 
+/** Lo que la salida a la hoja necesita de un disco: su número tal como se muestra y su referencia. */
+export interface DiscExportInfo {
+  /** `#228`, `PM10`, `J01`; nulo mientras Camila no le asigna número. */
+  number: string | null;
+  brand: string;
+  discType: string;
+  /** Altura en mm. */
+  height: number;
+}
+
 /** API pública de lectura de discos para otros módulos. Quien la usa no toca las tablas. */
 export abstract class DiscsLookup {
   abstract findSummary(id: string): Promise<DiscSummary | null>;
+  abstract findExportInfo(id: string): Promise<DiscExportInfo | null>;
 }

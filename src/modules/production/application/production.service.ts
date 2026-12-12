@@ -14,7 +14,7 @@ import {
   type ProductionState,
   type Role,
 } from '../domain/production.js';
-import { dayRange, isValidDay } from '../domain/day-range.js';
+import { dayRange, isValidDay } from '../../../common/time/day-range.js';
 import {
   OrderDirectory,
   ProductionRepository,

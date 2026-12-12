@@ -17,6 +17,8 @@ export default defineConfig({
       UPLOADS_DIR: join(tmpdir(), 'vantia-e2e-uploads'),
       MAX_UPLOAD_BYTES: '2048',
       ORDERS_SYNC_FROM: '2026-11-01',
+      FORM_LOG_FROM: '2026-11-01',
+      FORM_LOG_INTERVAL_SECONDS: '0',
     },
     // Las pruebas comparten una base de datos: se ejecutan una a una.
     fileParallelism: false,
