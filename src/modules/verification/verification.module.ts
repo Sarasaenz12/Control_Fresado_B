@@ -10,15 +10,19 @@ import { VerificationService } from './application/verification.service.js';
 import { DiscsDirectory } from './infrastructure/discs-directory.js';
 import { OrdersDirectory } from './infrastructure/orders-directory.js';
 import { PrismaVerificationRepository } from './infrastructure/prisma-verification-repository.js';
+import { VerificationLookup } from './application/verification-lookup.js';
+import { PrismaVerificationLookup } from './infrastructure/prisma-verification-lookup.js';
 import { VerificationController } from './verification.controller.js';
 
 /** Módulo Verification. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
   imports: [OrdersModule, DiscsModule],
   controllers: [VerificationController],
+  exports: [VerificationLookup],
   providers: [
     { provide: VerificationRepository, useClass: PrismaVerificationRepository },
     { provide: ReprocessRepository, useClass: PrismaReprocessRepository },
+    { provide: VerificationLookup, useClass: PrismaVerificationLookup },
     { provide: OrderDirectory, useClass: OrdersDirectory },
     { provide: DiscDirectory, useClass: DiscsDirectory },
     {

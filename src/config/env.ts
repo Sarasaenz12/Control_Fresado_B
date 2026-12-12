@@ -39,6 +39,16 @@ const schema = z.object({
   GOOGLE_SHEET_ID: z.string().min(1).optional(),
   GOOGLE_SERVICE_ACCOUNT_EMAIL: z.string().min(1).optional(),
   GOOGLE_PRIVATE_KEY: z.string().min(1).optional(),
+  // Salida de los fresados verificados a la hoja «Control de discos». Usa las mismas credenciales de Google, pero la
+  // cuenta de servicio necesita permiso de EDICIÓN en esa hoja. Sin FORM_LOG_FROM y FORM_LOG_SHEET_ID no se escribe nada.
+  FORM_LOG_SHEET_ID: z.string().min(1).optional(),
+  FORM_LOG_TAB: z.string().min(1).default('Respuestas de formulario 1'),
+  FORM_LOG_FROM: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'FORM_LOG_FROM debe ser AAAA-MM-DD')
+    .optional(),
+  /** Cada cuántos segundos se envía lo pendiente en segundo plano; 0 = solo a mano. */
+  FORM_LOG_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(60),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 min
   REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()

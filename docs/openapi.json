@@ -2180,6 +2180,36 @@
         ]
       }
     },
+    "/api/form-log/run": {
+      "post": {
+        "operationId": "FormLogController_run",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Encola los fresados verificados nuevos y envía lo pendiente a la hoja. Idempotente: se puede repetir",
+        "tags": [
+          "form-log"
+        ]
+      }
+    },
+    "/api/form-log/status": {
+      "get": {
+        "operationId": "FormLogController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Cuántas filas esperan, cuántas se enviaron, la más antigua pendiente y el último error",
+        "tags": [
+          "form-log"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "HealthController_live",

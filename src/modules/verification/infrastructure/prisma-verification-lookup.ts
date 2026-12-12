@@ -1,0 +1,44 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../prisma/prisma.service.js';
+import {
+  VerificationLookup,
+  type VerifiedMilling,
+} from '../application/verification-lookup.js';
+
+@Injectable()
+export class PrismaVerificationLookup extends VerificationLookup {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async listSince(from: Date): Promise<VerifiedMilling[]> {
+    const [verifications, reprocesses] = await Promise.all([
+      this.prisma.verification.findMany({
+        where: { verifiedAt: { gte: from } },
+      }),
+      this.prisma.reprocess.findMany({ where: { createdAt: { gte: from } } }),
+    ]);
+    return [
+      ...verifications.map((v): VerifiedMilling => ({
+        kind: 'VERIFICATION',
+        id: v.id,
+        at: v.verifiedAt,
+        orderId: v.orderId,
+        procedureId: v.procedureId,
+        discId: v.discId,
+        pieces: v.pieces,
+        reason: null,
+      })),
+      ...reprocesses.map((r): VerifiedMilling => ({
+        kind: 'REPROCESS',
+        id: r.id,
+        at: r.createdAt,
+        orderId: r.orderId,
+        procedureId: r.procedureId,
+        discId: r.discId,
+        pieces: r.pieces,
+        reason: r.reason,
+      })),
+    ].sort((a, b) => a.at.getTime() - b.at.getTime());
+  }
+}

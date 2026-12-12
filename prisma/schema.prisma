@@ -464,3 +464,28 @@ model ProductionChange {
   @@index([changedById, changedAt])
   @@index([orderId])
 }
+
+enum ExportKind {
+  VERIFICATION
+  REPROCESS
+}
+
+/// Cola de salida a la hoja «Control de discos»: una fila por fresado verificado o reproceso (clave única), con la
+/// fila ya armada. Se envía por lotes con reintentos; nunca se borra (queda el rastro de lo enviado).
+model FormLogExport {
+  id            String     @id @default(uuid())
+  /// `VERIFICATION:<id>` o `REPROCESS:<id>`: garantiza una sola fila por fresado (idempotencia).
+  key           String     @unique
+  kind          ExportKind
+  cells         Json
+  /// Cuándo ocurrió el fresado (no cuándo se encoló).
+  sourceAt      DateTime
+  enqueuedAt    DateTime   @default(now())
+  attempts      Int        @default(0)
+  nextAttemptAt DateTime
+  lastError     String?
+  sentAt        DateTime?
+
+  @@index([sentAt, nextAttemptAt])
+  @@index([sourceAt])
+}
