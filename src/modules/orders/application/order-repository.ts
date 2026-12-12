@@ -15,7 +15,12 @@ export interface NewOrder {
   /** Informativo; nulo = no informado. */
   paymentStatus?: PaymentStatus | null;
   receivedAt: Date;
-  procedures: { workType: string; pieces: number }[];
+  procedures: {
+    workType: string;
+    pieces: number;
+    teeth?: string | null;
+    color?: string | null;
+  }[];
 }
 
 export interface AuthorizationChangeInput {

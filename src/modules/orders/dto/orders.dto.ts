@@ -30,6 +30,9 @@ export const createOrderSchema = z.object({
         workType: z.string().trim().min(1).max(60),
         /** Unidad = pieza fresada, no diente. */
         pieces: z.number().int().min(1).max(999),
+        /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
+        teeth: z.string().trim().min(1).max(40).optional(),
+        color: z.string().trim().min(1).max(40).optional(),
       }),
     )
     .min(1)

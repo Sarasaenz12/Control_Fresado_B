@@ -72,6 +72,8 @@ export class InMemoryOrders extends OrderRepository {
       receivedAt: order.receivedAt,
       procedures: order.procedures.map((p, i) => ({
         id: `proc-${this.rows.length + 1}-${i + 1}`,
+        teeth: null,
+        color: null,
         ...p,
         authorization: 'AUTHORIZED' as const,
       })),

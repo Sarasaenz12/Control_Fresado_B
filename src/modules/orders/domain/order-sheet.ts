@@ -12,7 +12,7 @@ export interface OrderDraft {
   priority: OrderPriority;
   paymentStatus: PaymentStatus | null;
   receivedAt: Date;
-  procedures: { workType: string; pieces: number }[];
+  procedures: SheetProcedure[];
 }
 
 export type SkipReason =
@@ -120,6 +120,26 @@ export function parseSheetDate(raw: string, timeZone: string): Date | null {
   return new Date(wall - zoneOffset(wall, timeZone));
 }
 
+/** Un procedimiento leído del Sheet. Dientes y color son opcionales: solo si la línea los dice. */
+export interface SheetProcedure {
+  workType: string;
+  pieces: number;
+  teeth: string | null;
+  color: string | null;
+}
+
+const TEETH = /·\s*dientes\s+([^·)]+?)\s*(?=·|\)|$)/i;
+const COLOR = /·\s*color\s+([^·)]+?)\s*(?=·|\)|$)/i;
+
+/** Dientes y color del resto técnico `(T1 · … · dientes 11-22 · color VITA B3)`, en cualquier orden. */
+function readTechnical(
+  suffix: string,
+): Pick<SheetProcedure, 'teeth' | 'color'> {
+  const clean = (m: RegExpExecArray | null) =>
+    m ? m[1].replace(/\s+/g, ' ').trim() || null : null;
+  return { teeth: clean(TEETH.exec(suffix)), color: clean(COLOR.exec(suffix)) };
+}
+
 const DETAIL_LINE = /^(\d+)\s*x\s+(.+?)\s+—\s+\$/;
 /** Resto técnico entre paréntesis que el Sheet añade tras el nombre: `(T1 · material · dientes …)`. */
 const TECHNICAL_SUFFIX = /\s*\(T\d+\s*·.*$/;
@@ -128,25 +148,24 @@ const TECHNICAL_SUFFIX = /\s*\(T\d+\s*·.*$/;
  * Lee «Detalle de la orden»: una línea por procedimiento (`2 x Carilla … — $ precio`). El precio no se lee (los
  * precios están fuera de V1). Si **cualquier** línea no se entiende devuelve null: no se adivina nada.
  */
-export function parseDetail(
-  raw: string,
-): { workType: string; pieces: number }[] | null {
+export function parseDetail(raw: string): SheetProcedure[] | null {
   const lines = raw
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l !== '');
   if (lines.length === 0) return null;
-  const procedures: { workType: string; pieces: number }[] = [];
+  const procedures: SheetProcedure[] = [];
   for (const line of lines) {
     const match = DETAIL_LINE.exec(line);
     if (!match) return null;
     const pieces = Number(match[1]);
+    const technical = readTechnical(TECHNICAL_SUFFIX.exec(match[2])?.[0] ?? '');
     const workType = match[2]
       .replace(TECHNICAL_SUFFIX, '')
       .replace(/\s+/g, ' ')
       .trim();
     if (pieces < 1 || workType === '') return null;
-    procedures.push({ workType, pieces });
+    procedures.push({ workType, pieces, ...technical });
   }
   return procedures;
 }

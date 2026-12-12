@@ -19,6 +19,8 @@ const order = (
       id: `p-${number}`,
       workType: 'Corona',
       pieces: 2,
+      teeth: null,
+      color: null,
       authorization: 'AUTHORIZED',
     },
   ],
@@ -40,18 +42,24 @@ describe('OrdersService', () => {
             id: 'a',
             workType: 'Corona',
             pieces: 2,
+            teeth: null,
+            color: null,
             authorization: 'AUTHORIZED',
           },
           {
             id: 'b',
             workType: 'Puente',
             pieces: 3,
+            teeth: null,
+            color: null,
             authorization: 'PENDING_QUOTE',
           },
           {
             id: 'c',
             workType: 'Carilla',
             pieces: 4,
+            teeth: null,
+            color: null,
             authorization: 'REJECTED',
           },
         ],
@@ -67,14 +75,30 @@ describe('OrdersService', () => {
       receivedAt: '2026-12-10T10:00:00.000Z',
       dueDate: '2026-12-15', // jueves + 3 días hábiles
       procedures: [
-        { id: 'a', workType: 'Corona', pieces: 2, authorization: 'AUTHORIZED' },
+        {
+          id: 'a',
+          workType: 'Corona',
+          pieces: 2,
+          teeth: null,
+          color: null,
+          authorization: 'AUTHORIZED',
+        },
         {
           id: 'b',
           workType: 'Puente',
           pieces: 3,
+          teeth: null,
+          color: null,
           authorization: 'PENDING_QUOTE',
         },
-        { id: 'c', workType: 'Carilla', pieces: 4, authorization: 'REJECTED' },
+        {
+          id: 'c',
+          workType: 'Carilla',
+          pieces: 4,
+          teeth: null,
+          color: null,
+          authorization: 'REJECTED',
+        },
       ],
       countablePieces: 5, // el rechazado sale del conteo
       pendingQuote: true,
@@ -95,6 +119,8 @@ describe('OrdersService', () => {
             id: 'x',
             workType: 'Puente',
             pieces: 1,
+            teeth: null,
+            color: null,
             authorization: 'PENDING_QUOTE',
           },
         ],
@@ -141,6 +167,26 @@ describe('OrdersService.create', () => {
     ...over,
   });
 
+  it('keeps the teeth and color Camila types, cleaned, and leaves them null otherwise', async () => {
+    const view = await setup().service.create(
+      input({
+        procedures: [
+          {
+            workType: 'Corona',
+            pieces: 2,
+            teeth: ' 22,23 ',
+            color: 'VITA   B3',
+          },
+          { workType: 'Puente', pieces: 1 },
+        ],
+      }),
+    );
+    expect(view.procedures.map((p) => [p.teeth, p.color])).toEqual([
+      ['22,23', 'VITA B3'],
+      [null, null],
+    ]);
+  });
+
   it('creates an order with the chosen area, normal priority, authorized procedures and a five-digit number', async () => {
     const view = await setup().service.create(input());
     expect(view).toMatchObject({
@@ -157,6 +203,8 @@ describe('OrdersService.create', () => {
       expect.objectContaining({
         workType: 'Corona',
         pieces: 2,
+        teeth: null,
+        color: null,
         authorization: 'AUTHORIZED',
       }),
     ]);
@@ -203,12 +251,16 @@ describe('OrdersService.setAuthorization', () => {
           id: 'crown',
           workType: 'Corona',
           pieces: 2,
+          teeth: null,
+          color: null,
           authorization: 'AUTHORIZED',
         },
         {
           id: 'bridge',
           workType: 'Puente',
           pieces: 3,
+          teeth: null,
+          color: null,
           authorization: 'AUTHORIZED',
         },
       ],

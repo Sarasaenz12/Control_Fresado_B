@@ -20,6 +20,10 @@ export interface ProcedureRecord {
   id: string;
   workType: string;
   pieces: number;
+  /** Dientes tal como los dice la orden (`22,23`, `11-22`); nulo si no los dice. Nunca se completan. */
+  teeth: string | null;
+  /** Color tal como lo dice la orden (`VITA B3`); nulo si no lo dice. */
+  color: string | null;
   authorization: Authorization;
 }
 

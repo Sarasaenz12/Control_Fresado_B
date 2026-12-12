@@ -13,7 +13,14 @@ import {
 
 const withProcedures = {
   procedures: {
-    select: { id: true, workType: true, pieces: true, authorization: true },
+    select: {
+      id: true,
+      workType: true,
+      pieces: true,
+      teeth: true,
+      color: true,
+      authorization: true,
+    },
     orderBy: { id: 'asc' },
   },
 } satisfies Prisma.OrderInclude;
