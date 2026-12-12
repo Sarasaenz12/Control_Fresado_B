@@ -51,7 +51,8 @@ fi
 cmp "$work/uploads-src/prueba.txt" "$work/uploads-restored/prueba.txt"
 
 # Con otra frase la restauración debe fallar (no se puede abrir sin la clave).
-if BACKUP_PASSPHRASE="incorrecta-$(openssl rand -hex 4)" TARGET_DATABASE_URL="$scratch_url" CONFIRM_RESTORE=yes \
+wrong_key="$(openssl rand -hex 8)"
+if BACKUP_PASSPHRASE="$wrong_key" TARGET_DATABASE_URL="$scratch_url" CONFIRM_RESTORE=yes \
   "$here/restore.sh" "$db_file" >/dev/null 2>&1; then
   echo "FALLO: se restauró con una frase incorrecta" >&2
   exit 1
