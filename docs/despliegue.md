@@ -20,7 +20,7 @@ Detrás de un balanceador o proxy de confianza, pon `TRUST_PROXY=true` (ver `seg
 `docker-compose.prod.yml` levanta API + PostgreSQL de ejemplo:
 
 ```bash
-# Define POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET y CORS_ORIGIN en tu entorno o en un .env (no se sube)
+# Define POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, CORS_ORIGIN y BACKUP_PASSPHRASE en tu entorno o en un .env (no se sube)
 docker compose -f docker-compose.prod.yml up -d --build
 curl http://localhost:3000/api/health/ready      # {"status":"ok","database":"up"}
 ```
@@ -33,7 +33,7 @@ El seed de demo (`npm run prisma:seed`) no viaja en la imagen: es solo para desa
 
 ## Actualizar
 
-Construir la imagen nueva y reiniciar el servicio: las migraciones nuevas se aplican solas al arrancar. Antes de actualizar, haz un respaldo de la base (ver `respaldo.md` cuando exista, issue #44).
+Construir la imagen nueva y reiniciar el servicio: las migraciones nuevas se aplican solas al arrancar. Antes de actualizar, haz un respaldo de la base (ver `respaldo.md`).
 
 ## Plataforma
 

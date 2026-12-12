@@ -34,6 +34,24 @@ services:
     volumes:
       - vantia_uploads:/data/uploads
 
+  # Respaldo cifrado diario de la base y de los adjuntos (ver docs/respaldo.md).
+  backup:
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://vantia:${POSTGRES_PASSWORD}@db:5432/vantia?schema=public
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Define BACKUP_PASSPHRASE}
+      RETENTION_DAYS: ${RETENTION_DAYS:-14}
+    volumes:
+      - vantia_backups:/backups
+      - vantia_uploads:/data/uploads:ro
+
 volumes:
   vantia_pgdata:
   vantia_uploads:
+  vantia_backups:

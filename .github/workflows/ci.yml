@@ -103,13 +103,60 @@ jobs:
             echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
             echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
             echo "CORS_ORIGIN=http://localhost:5173"
+            echo "BACKUP_PASSPHRASE=$(openssl rand -hex 16)"
           } > .env
           docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 180
       - name: Comprobar que responde y que la base está arriba
         run: curl --fail --silent http://localhost:3000/api/health/ready
+      - name: Comprobar que el respaldo diario generó sus archivos cifrados
+        run: |
+          for i in $(seq 1 30); do
+            docker compose -f docker-compose.prod.yml exec -T backup ls /backups > backups.txt || true
+            grep -q 'vantia-db-.*\.dump\.enc' backups.txt && break
+            sleep 2
+          done
+          cat backups.txt
+          grep -q 'vantia-db-.*\.dump\.enc' backups.txt
       - name: Registros de la API si falló
         if: failure()
-        run: docker compose -f docker-compose.prod.yml logs api
+        run: docker compose -f docker-compose.prod.yml logs
+
+  # Fiabilidad: el respaldo cifrado se puede restaurar en una base nueva con los mismos datos (scripts/verify-restore.sh).
+  respaldo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: vantia
+          POSTGRES_HOST_AUTH_METHOD: trust # base efímera del runner, sin credenciales en el repo
+          POSTGRES_DB: vantia_backup_check
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vantia -d vantia_backup_check"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vantia@localhost:5432/vantia_backup_check?schema=public
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Aplicar migraciones a la base de origen
+        run: npx prisma migrate deploy
+      # Las herramientas (pg_dump 16, psql, openssl) salen de la imagen de respaldo, igual que en producción.
+      - name: Construir la imagen de respaldo
+        run: docker build -f docker/backup.Dockerfile -t vantia-backup .
+      - name: Respaldar, restaurar en una base nueva y comparar
+        run: >-
+          docker run --rm --network host -e DATABASE_URL -v "$PWD/scripts:/s:ro"
+          --entrypoint bash vantia-backup /s/verify-restore.sh
 
   # Seguridad: dependencias vulnerables y secretos o datos subidos por error.
   seguridad:
