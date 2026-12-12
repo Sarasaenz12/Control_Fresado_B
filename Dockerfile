@@ -9,7 +9,7 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json .npmrc ./
 COPY prisma ./prisma
-RUN npm ci
+RUN npm ci --ignore-scripts && node_modules/.bin/prisma generate
 COPY tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY src ./src
 RUN npm run build
@@ -21,8 +21,13 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json .npmrc ./
 COPY prisma ./prisma
-# El postinstall genera el cliente de Prisma; las herramientas de desarrollo no entran.
-RUN npm ci --omit=dev && npm cache clean --force
+# Sin scripts de instalación (más seguro). Se agrega solo el CLI de Prisma, en la misma versión que el proyecto, para
+# migrar al arrancar; el resto de herramientas de desarrollo no entra. Después se genera el cliente.
+RUN npm ci --omit=dev --ignore-scripts \
+  && npm install --no-save --no-package-lock --ignore-scripts \
+     "prisma@$(node -p "require('./package.json').devDependencies.prisma")" \
+  && node_modules/.bin/prisma generate \
+  && npm cache clean --force
 
 # ---- 3. Imagen final ----
 FROM node:22-slim AS runtime
@@ -32,13 +37,14 @@ ENV NODE_ENV=production \
 WORKDIR /app
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/* \
-  && mkdir -p /data/uploads && chown -R node:node /data /app
-COPY --from=deps --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --chown=node:node package.json ./
-COPY --chown=node:node prisma ./prisma
-COPY --chown=node:node docker/entrypoint.sh ./entrypoint.sh
+  && mkdir -p /data/uploads && chown node:node /data/uploads
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+COPY prisma ./prisma
+COPY docker/entrypoint.sh ./entrypoint.sh
 RUN chmod +x entrypoint.sh
+# El código queda de solo lectura para el usuario node; solo /data/uploads es escribible.
 USER node
 VOLUME ["/data/uploads"]
 EXPOSE 3000

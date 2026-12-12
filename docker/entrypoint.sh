@@ -5,7 +5,7 @@ set -e
 
 if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
   echo "Aplicando migraciones..."
-  npx prisma migrate deploy
+  node node_modules/prisma/build/index.js migrate deploy
 fi
 
 exec node dist/main.js
