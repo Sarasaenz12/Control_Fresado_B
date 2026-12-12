@@ -27,6 +27,10 @@ npm run start:dev           # http://localhost:3000/api/health
 
 > `.npmrc` activa `legacy-peer-deps` por un fallo de npm 10 al resolver las dependencias de Vitest. Se puede quitar cuando se use npm 11.
 
+## Despliegue
+
+Imagen Docker de producción y guía en [`docs/despliegue.md`](docs/despliegue.md).
+
 ## Scripts
 
 | Script                         | Qué hace                                                                  |

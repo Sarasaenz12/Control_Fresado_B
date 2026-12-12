@@ -90,6 +90,27 @@ jobs:
         if: env.SONAR_TOKEN == ''
         run: echo "::warning::Falta el secreto SONAR_TOKEN; la puerta de calidad de SonarQube NO se ejecutó. Ver docs/calidad.md"
 
+  # Portabilidad: la imagen de producción se construye, aplica las migraciones en una base vacía y queda sana.
+  imagen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Levantar API + PostgreSQL con secretos efímeros
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 12)"
+            echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
+            echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
+            echo "CORS_ORIGIN=http://localhost:5173"
+          } > .env
+          docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 180
+      - name: Comprobar que responde y que la base está arriba
+        run: curl --fail --silent http://localhost:3000/api/health/ready
+      - name: Registros de la API si falló
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs api
+
   # Seguridad: dependencias vulnerables y secretos o datos subidos por error.
   seguridad:
     runs-on: ubuntu-latest
