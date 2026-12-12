@@ -29,6 +29,16 @@ export class PrismaDiscsLookup extends DiscsLookup {
       : null;
   }
 
+  async findMaterial(id: string) {
+    const disc = await this.prisma.disc.findUnique({
+      where: { id },
+      select: {
+        reference: { select: { material: { select: { name: true } } } },
+      },
+    });
+    return disc?.reference.material.name ?? null;
+  }
+
   async findExportInfo(id: string) {
     const disc = await this.prisma.disc.findUnique({
       where: { id },

@@ -65,5 +65,6 @@ npm run start:dev           # http://localhost:3000/api/health
 - [`docs/hoja-formulario.md`](docs/hoja-formulario.md): salida de los fresados verificados a la hoja «Control de discos».
 - [`docs/auditoria.md`](docs/auditoria.md): bitácora de auditoría transversal e inmutable.
 - [`docs/reversion.md`](docs/reversion.md): reversión y corrección de registros con motivo.
+- [`docs/reportes.md`](docs/reportes.md): reportes (consolidado de piezas fresadas).
 - Issues del repositorio — un hito por módulo
 - Nunca subir datos reales (pacientes, clínicas, Excel o PDF de Camila): `.gitignore` los excluye.

@@ -55,3 +55,13 @@ export function dayRange(
     to: startOfLocalDay(next.toISOString().slice(0, 10), timeZone),
   };
 }
+
+/** El día local (`AAAA-MM-DD`) en que cae un instante en la zona del laboratorio. */
+export function localDay(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(instant);
+}
