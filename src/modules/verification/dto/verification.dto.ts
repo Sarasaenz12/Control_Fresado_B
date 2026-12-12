@@ -18,3 +18,9 @@ export const reprocessSchema = z.object({
   reason: z.string().max(1000),
 });
 export type ReprocessDto = z.infer<typeof reprocessSchema>;
+
+export const revertSchema = z.object({
+  /** Obligatorio; el servicio lo limpia y valida (3 a 200 caracteres). */
+  reason: z.string().max(1000),
+});
+export type RevertDto = z.infer<typeof revertSchema>;

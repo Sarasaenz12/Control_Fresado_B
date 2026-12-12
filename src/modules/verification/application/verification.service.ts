@@ -2,6 +2,8 @@ import {
   BusinessRuleViolation,
   NotFound,
 } from '../../../common/errors/domain-error.js';
+import { normalizeReason } from '../domain/reason.js';
+import { reasonRequired } from './reason-required.js';
 import { assessOrder, type OrderAssessment } from '../domain/discrepancies.js';
 import {
   areaWarning,
@@ -30,6 +32,10 @@ export interface VerificationView {
   areaWarning: boolean;
   verifiedById: string;
   verifiedAt: string;
+  /** Si se revirtió (nulo = vigente): el registro se conserva, pero ya no cuenta. */
+  revertedAt: string | null;
+  revertedById: string | null;
+  revertReason: string | null;
 }
 
 const toView = (v: VerificationRecord): VerificationView => ({
@@ -43,6 +49,9 @@ const toView = (v: VerificationRecord): VerificationView => ({
   areaWarning: v.areaWarning,
   verifiedById: v.verifiedById,
   verifiedAt: v.verifiedAt.toISOString(),
+  revertedAt: v.revertedAt?.toISOString() ?? null,
+  revertedById: v.revertedById,
+  revertReason: v.revertReason,
 });
 
 /**
@@ -97,6 +106,45 @@ export class VerificationService {
     );
   }
 
+  /**
+   * Revierte una verificación (RF-036): queda marcada con quién, cuándo y por qué, y deja de contar. No se borra ni se
+   * edita: la corrección es confirmar de nuevo (el mismo disco vuelve a quedar libre para el procedimiento).
+   * Si tiene reprocesos vigentes se revierten primero, para que ninguno quede apuntando a un fresado que ya no cuenta.
+   */
+  async revert(
+    orderId: string,
+    id: string,
+    rawReason: string,
+    revertedById: string,
+  ): Promise<VerificationView> {
+    const reason = normalizeReason(rawReason);
+    if (reason === null) throw reasonRequired();
+    const found = await this.verifications.findById(id);
+    if (found?.orderId !== orderId) {
+      throw new NotFound(
+        'Esa verificación no es de esa orden.',
+        'VERIFICATION_NOT_FOUND',
+      );
+    }
+    const active = (await this.reprocesses.listByOrder(orderId)).filter(
+      (r) => r.originalVerificationId === id && r.revertedAt === null,
+    );
+    if (active.length > 0) {
+      throw new BusinessRuleViolation(
+        'Ese fresado tiene reprocesos vigentes: revierte primero los reprocesos.',
+        'VERIFICATION_HAS_REPROCESSES',
+      );
+    }
+    return toView(
+      await this.verifications.revert({
+        id,
+        reason,
+        revertedById,
+        at: this.now(),
+      }),
+    );
+  }
+
   async list(orderId: string): Promise<VerificationView[]> {
     await this.requireOrder(orderId);
     return (await this.verifications.listByOrder(orderId)).map(toView);
@@ -112,7 +160,12 @@ export class VerificationService {
       this.verifications.listByOrder(orderId),
       this.reprocesses.listByOrder(orderId),
     ]);
-    return assessOrder(order.procedures, verified, reprocessed);
+    // Lo revertido se conserva y se muestra, pero no cuenta: el estado de la orden sale de lo vigente.
+    return assessOrder(
+      order.procedures,
+      verified.filter((v) => v.revertedAt === null),
+      reprocessed.filter((r) => r.revertedAt === null),
+    );
   }
 
   private async requireOrder(orderId: string) {

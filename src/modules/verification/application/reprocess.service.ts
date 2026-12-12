@@ -3,6 +3,8 @@ import {
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import { normalizeReprocessReason } from '../domain/reprocess.js';
+import { normalizeReason } from '../domain/reason.js';
+import { reasonRequired } from './reason-required.js';
 import { findVerificationProblem } from '../domain/verification.js';
 import { DiscDirectory, OrderDirectory } from './directories.js';
 import {
@@ -22,6 +24,10 @@ export interface ReprocessView {
   reason: string;
   createdById: string;
   createdAt: string;
+  /** Si se revirtió (nulo = vigente): el registro se conserva, pero ya no cuenta. */
+  revertedAt: string | null;
+  revertedById: string | null;
+  revertReason: string | null;
 }
 
 const toView = (r: ReprocessRecord): ReprocessView => ({
@@ -34,6 +40,9 @@ const toView = (r: ReprocessRecord): ReprocessView => ({
   reason: r.reason,
   createdById: r.createdById,
   createdAt: r.createdAt.toISOString(),
+  revertedAt: r.revertedAt?.toISOString() ?? null,
+  revertedById: r.revertedById,
+  revertReason: r.revertReason,
 });
 
 /**
@@ -84,6 +93,12 @@ export class ReprocessService {
         'VERIFICATION_NOT_FOUND',
       );
     }
+    if (original.revertedAt !== null) {
+      throw new BusinessRuleViolation(
+        'Ese fresado se revirtió: no se le pueden agregar reprocesos.',
+        'VERIFICATION_REVERTED',
+      );
+    }
     const disc = await this.discs.find(input.discId);
     if (!disc) throw new NotFound('El disco no existe.', 'DISC_NOT_FOUND');
 
@@ -103,6 +118,32 @@ export class ReprocessService {
         reason,
         createdById,
         createdAt: this.now(),
+      }),
+    );
+  }
+
+  /** Revierte un reproceso (RF-036): se conserva con quién, cuándo y por qué, y deja de contar. Nunca se borra. */
+  async revert(
+    orderId: string,
+    id: string,
+    rawReason: string,
+    revertedById: string,
+  ): Promise<ReprocessView> {
+    const reason = normalizeReason(rawReason);
+    if (reason === null) throw reasonRequired();
+    const found = await this.reprocesses.findById(id);
+    if (found?.orderId !== orderId) {
+      throw new NotFound(
+        'Ese reproceso no es de esa orden.',
+        'REPROCESS_NOT_FOUND',
+      );
+    }
+    return toView(
+      await this.reprocesses.revert({
+        id,
+        reason,
+        revertedById,
+        at: this.now(),
       }),
     );
   }

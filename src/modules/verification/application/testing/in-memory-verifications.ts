@@ -12,6 +12,7 @@ import {
 import {
   VerificationRepository,
   type NewVerification,
+  type RevertInput,
   type VerificationRecord,
 } from '../verification-repository.js';
 import type { Area, Authorization } from '../../domain/verification.js';
@@ -22,14 +23,23 @@ export class InMemoryVerifications extends VerificationRepository {
   create(input: NewVerification) {
     if (
       this.rows.some(
-        (r) => r.procedureId === input.procedureId && r.discId === input.discId,
+        (r) =>
+          r.procedureId === input.procedureId &&
+          r.discId === input.discId &&
+          r.revertedAt === null,
       )
     ) {
       return Promise.reject(
         new Conflict('Ya se confirmó.', 'VERIFICATION_EXISTS'),
       );
     }
-    const row = { id: `ver-${this.rows.length + 1}`, ...input };
+    const row = {
+      id: `ver-${this.rows.length + 1}`,
+      ...input,
+      revertedAt: null,
+      revertedById: null,
+      revertReason: null,
+    };
     this.rows.push(row);
     return Promise.resolve({ ...row });
   }
@@ -43,6 +53,17 @@ export class InMemoryVerifications extends VerificationRepository {
     return Promise.resolve(
       this.rows.filter((r) => r.orderId === orderId).map((r) => ({ ...r })),
     );
+  }
+
+  revert({ id, reason, revertedById, at }: RevertInput) {
+    const row = this.rows.find((r) => r.id === id);
+    if (!row || row.revertedAt) {
+      return Promise.reject(
+        new Conflict('Ya se revirtió.', 'ALREADY_REVERTED'),
+      );
+    }
+    Object.assign(row, { revertedAt: at, revertedById, revertReason: reason });
+    return Promise.resolve({ ...row });
   }
 }
 
@@ -91,7 +112,13 @@ export class InMemoryReprocesses extends ReprocessRepository {
   readonly rows: ReprocessRecord[] = [];
 
   create(input: NewReprocess) {
-    const row = { id: `rep-${this.rows.length + 1}`, ...input };
+    const row = {
+      id: `rep-${this.rows.length + 1}`,
+      ...input,
+      revertedAt: null,
+      revertedById: null,
+      revertReason: null,
+    };
     this.rows.push(row);
     return Promise.resolve({ ...row });
   }
@@ -100,5 +127,21 @@ export class InMemoryReprocesses extends ReprocessRepository {
     return Promise.resolve(
       this.rows.filter((r) => r.orderId === orderId).map((r) => ({ ...r })),
     );
+  }
+
+  findById(id: string) {
+    const row = this.rows.find((r) => r.id === id);
+    return Promise.resolve(row ? { ...row } : null);
+  }
+
+  revert({ id, reason, revertedById, at }: RevertInput) {
+    const row = this.rows.find((r) => r.id === id);
+    if (!row || row.revertedAt) {
+      return Promise.reject(
+        new Conflict('Ya se revirtió.', 'ALREADY_REVERTED'),
+      );
+    }
+    Object.assign(row, { revertedAt: at, revertedById, revertReason: reason });
+    return Promise.resolve({ ...row });
   }
 }

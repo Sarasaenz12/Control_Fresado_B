@@ -6,6 +6,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   VerificationRepository,
   type NewVerification,
+  type RevertInput,
 } from '../application/verification-repository.js';
 
 @Injectable()
@@ -45,6 +46,31 @@ export class PrismaVerificationRepository extends VerificationRepository {
       }
       throw error;
     }
+  }
+
+  /**
+   * Revierte una verificación vigente: el filtro `revertedAt: null` es el candado (dos reversiones simultáneas no pasan
+   * las dos) y el rastro va en la misma transacción.
+   */
+  revert({ id, reason, revertedById, at }: RevertInput) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.verification.updateMany({
+        where: { id, revertedAt: null },
+        data: { revertedAt: at, revertedById, revertReason: reason },
+      });
+      if (count === 0) {
+        throw new Conflict('Ya se revirtió.', 'ALREADY_REVERTED');
+      }
+      await writeAudit(tx, {
+        action: 'VERIFICATION_REVERTED',
+        entity: 'Verification',
+        entityId: id,
+        before: { reverted: false },
+        after: { reverted: true },
+        reason,
+      });
+      return tx.verification.findUniqueOrThrow({ where: { id } });
+    });
   }
 
   findById(id: string) {

@@ -26,18 +26,20 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  usesReceived         DiscUse[]             @relation("UseRecipient")
-  usesDelivered        DiscUse[]             @relation("UseDeliveredBy")
-  usesReturned         DiscUse[]             @relation("UseReturnedBy")
-  authorizationChanges AuthorizationChange[]
-  areaChanges          AreaChange[]
-  orderDocuments       OrderDocument[]
-  verifications        Verification[]
-  reprocesses          Reprocess[]
-  productionStates     ProcedureProduction[]
-  productionChanges    ProductionChange[]
-  auditEntries         AuditEntry[]
-  burnedNumbers        BurnedNumber[]
+  usesReceived          DiscUse[]             @relation("UseRecipient")
+  usesDelivered         DiscUse[]             @relation("UseDeliveredBy")
+  usesReturned          DiscUse[]             @relation("UseReturnedBy")
+  authorizationChanges  AuthorizationChange[]
+  areaChanges           AreaChange[]
+  orderDocuments        OrderDocument[]
+  verifications         Verification[]        @relation("VerificationVerifier")
+  revertedVerifications Verification[]        @relation("VerificationReverter")
+  reprocesses           Reprocess[]           @relation("ReprocessCreator")
+  revertedReprocesses   Reprocess[]           @relation("ReprocessReverter")
+  productionStates      ProcedureProduction[]
+  productionChanges     ProductionChange[]
+  auditEntries          AuditEntry[]
+  burnedNumbers         BurnedNumber[]
 }
 
 /// Listas administrables (material, marca, tipo de disco, color) que usan las referencias.
@@ -382,15 +384,21 @@ model Verification {
   areaWarning  Boolean
   verifiedById String
   verifiedAt   DateTime   @default(now())
+  /// Si se revirtió: cuándo, quién y por qué. El registro se conserva; solo deja de contar.
+  revertedAt   DateTime?
+  revertedById String?
+  revertReason String?
 
   order       Order          @relation(fields: [orderId], references: [id])
   procedure   OrderProcedure @relation(fields: [procedureId], references: [id])
   disc        Disc           @relation(fields: [discId], references: [id])
-  verifiedBy  User           @relation(fields: [verifiedById], references: [id])
+  verifiedBy  User           @relation("VerificationVerifier", fields: [verifiedById], references: [id])
+  revertedBy  User?          @relation("VerificationReverter", fields: [revertedById], references: [id])
   reprocesses Reprocess[]
 
-  /// Un procedimiento se confirma una sola vez por disco (el doble clic no cuenta dos veces).
-  @@unique([procedureId, discId])
+  /// Un procedimiento se confirma una sola vez por disco **vigente** (el doble clic no cuenta dos veces): esa unicidad es
+  /// un índice parcial (`WHERE "revertedAt" IS NULL`) escrito a mano en la migración, que Prisma no puede expresar.
+  @@index([procedureId, discId])
   @@index([orderId])
   @@index([discId])
 }
@@ -399,7 +407,7 @@ model Verification {
 /// enlaza (`originalVerificationId`) y suma a la trazabilidad y a las piezas físicas, **no** a las válidas, así que
 /// la misma pieza no se cuenta dos veces en el consolidado.
 model Reprocess {
-  id                     String   @id @default(uuid())
+  id                     String    @id @default(uuid())
   orderId                String
   procedureId            String
   originalVerificationId String
@@ -408,13 +416,18 @@ model Reprocess {
   pieces                 Int
   reason                 String
   createdById            String
-  createdAt              DateTime @default(now())
+  createdAt              DateTime  @default(now())
+  /// Si se revirtió: cuándo, quién y por qué. El registro se conserva; solo deja de contar.
+  revertedAt             DateTime?
+  revertedById           String?
+  revertReason           String?
 
   order                Order          @relation(fields: [orderId], references: [id])
   procedure            OrderProcedure @relation(fields: [procedureId], references: [id])
   originalVerification Verification   @relation(fields: [originalVerificationId], references: [id])
   disc                 Disc           @relation(fields: [discId], references: [id])
-  createdBy            User           @relation(fields: [createdById], references: [id])
+  createdBy            User           @relation("ReprocessCreator", fields: [createdById], references: [id])
+  revertedBy           User?          @relation("ReprocessReverter", fields: [revertedById], references: [id])
 
   @@index([orderId])
   @@index([originalVerificationId])

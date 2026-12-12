@@ -5,6 +5,8 @@ import {
   ReprocessRepository,
   type NewReprocess,
 } from '../application/reprocess-repository.js';
+import type { RevertInput } from '../application/verification-repository.js';
+import { Conflict } from '../../../common/errors/domain-error.js';
 
 @Injectable()
 export class PrismaReprocessRepository extends ReprocessRepository {
@@ -29,6 +31,32 @@ export class PrismaReprocessRepository extends ReprocessRepository {
         reason: created.reason,
       });
       return created;
+    });
+  }
+
+  findById(id: string) {
+    return this.prisma.reprocess.findUnique({ where: { id } });
+  }
+
+  /** Revierte un reproceso vigente: el filtro `revertedAt: null` es el candado y el rastro va en la misma transacción. */
+  revert({ id, reason, revertedById, at }: RevertInput) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.reprocess.updateMany({
+        where: { id, revertedAt: null },
+        data: { revertedAt: at, revertedById, revertReason: reason },
+      });
+      if (count === 0) {
+        throw new Conflict('Ya se revirtió.', 'ALREADY_REVERTED');
+      }
+      await writeAudit(tx, {
+        action: 'REPROCESS_REVERTED',
+        entity: 'Reprocess',
+        entityId: id,
+        before: { reverted: false },
+        after: { reverted: true },
+        reason,
+      });
+      return tx.reprocess.findUniqueOrThrow({ where: { id } });
     });
   }
 

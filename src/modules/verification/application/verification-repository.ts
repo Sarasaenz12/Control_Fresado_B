@@ -11,9 +11,23 @@ export interface VerificationRecord {
   areaWarning: boolean;
   verifiedById: string;
   verifiedAt: Date;
+  /** Si se revirtió: cuándo, quién y por qué. El registro se conserva; solo deja de contar. */
+  revertedAt: Date | null;
+  revertedById: string | null;
+  revertReason: string | null;
 }
 
-export type NewVerification = Omit<VerificationRecord, 'id'>;
+export interface RevertInput {
+  id: string;
+  reason: string;
+  revertedById: string;
+  at: Date;
+}
+
+export type NewVerification = Omit<
+  VerificationRecord,
+  'id' | 'revertedAt' | 'revertedById' | 'revertReason'
+>;
 
 /** Puerto de persistencia de verificaciones (Prisma en producción, memoria en las pruebas). */
 export abstract class VerificationRepository {
@@ -22,4 +36,6 @@ export abstract class VerificationRepository {
   abstract findById(id: string): Promise<VerificationRecord | null>;
   /** De la orden, en el orden en que se confirmaron. */
   abstract listByOrder(orderId: string): Promise<VerificationRecord[]>;
+  /** Marca como revertida una verificación vigente. Lanza `Conflict` (`ALREADY_REVERTED`) si ya lo estaba. */
+  abstract revert(input: RevertInput): Promise<VerificationRecord>;
 }

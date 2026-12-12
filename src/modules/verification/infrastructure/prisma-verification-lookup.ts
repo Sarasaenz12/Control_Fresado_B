@@ -14,9 +14,11 @@ export class PrismaVerificationLookup extends VerificationLookup {
   async listSince(from: Date): Promise<VerifiedMilling[]> {
     const [verifications, reprocesses] = await Promise.all([
       this.prisma.verification.findMany({
-        where: { verifiedAt: { gte: from } },
+        where: { verifiedAt: { gte: from }, revertedAt: null },
       }),
-      this.prisma.reprocess.findMany({ where: { createdAt: { gte: from } } }),
+      this.prisma.reprocess.findMany({
+        where: { createdAt: { gte: from }, revertedAt: null },
+      }),
     ]);
     return [
       ...verifications.map((v): VerifiedMilling => ({
