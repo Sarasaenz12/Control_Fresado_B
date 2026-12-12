@@ -18,6 +18,8 @@ import { InventoryImportController } from './inventory-import.controller.js';
 import { StockRepository } from './application/stock-repository.js';
 import { StockService } from './application/stock.service.js';
 import { PrismaStockRepository } from './infrastructure/prisma-stock-repository.js';
+import { InventoryLookup } from './application/inventory-lookup.js';
+import { InventoryLookupService } from './application/inventory-lookup.service.js';
 import { StockController } from './stock.controller.js';
 import { ReferenceRepository } from './application/reference-repository.js';
 import { ReferencesService } from './application/references.service.js';
@@ -28,6 +30,7 @@ import { ReferencesController } from './references.controller.js';
 
 /** Módulo Inventory. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
+  exports: [InventoryLookup],
   controllers: [
     CatalogsController,
     ReferencesController,
@@ -105,6 +108,21 @@ import { ReferencesController } from './references.controller.js';
         stock: StockRepository,
         catalogs: CatalogRepository,
       ) => new StockService(refs, stock, catalogs),
+    },
+    {
+      provide: InventoryLookup,
+      inject: [
+        StockService,
+        ReferenceRepository,
+        IntakeRepository,
+        CatalogRepository,
+      ],
+      useFactory: (
+        stock: StockService,
+        refs: ReferenceRepository,
+        intakes: IntakeRepository,
+        catalogs: CatalogRepository,
+      ) => new InventoryLookupService(stock, refs, intakes, catalogs),
     },
     { provide: IntakeRepository, useClass: PrismaIntakeRepository },
     {

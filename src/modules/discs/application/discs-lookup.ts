@@ -19,10 +19,24 @@ export interface DiscExportInfo {
   height: number;
 }
 
+/** Un periodo de uso de un disco (de la entrega a Edgar a su devolución). */
+export interface DiscUseSummary {
+  /** `#228`, `PM10`, `J01`; nulo si el disco aún no tiene número. */
+  discNumber: string | null;
+  referenceId: string;
+  recipientId: string;
+  deliveredAt: Date;
+  /** Día en que se devolvió (`AAAA-MM-DD`); nulo mientras el disco sigue en uso. */
+  endedOn: string | null;
+  outcome: 'EXHAUSTED' | 'REUSABLE' | null;
+}
+
 /** API pública de lectura de discos para otros módulos. Quien la usa no toca las tablas. */
 export abstract class DiscsLookup {
   abstract findSummary(id: string): Promise<DiscSummary | null>;
   abstract findExportInfo(id: string): Promise<DiscExportInfo | null>;
   /** Nombre del material del disco (Zirconio, PMMA…); nulo si el disco no existe. */
   abstract findMaterial(id: string): Promise<string | null>;
+  /** Todos los periodos de uso, los más antiguos primero. */
+  abstract listUses(): Promise<DiscUseSummary[]>;
 }
