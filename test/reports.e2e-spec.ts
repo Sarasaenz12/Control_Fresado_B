@@ -247,4 +247,137 @@ describe('Reportes: consolidado de piezas fresadas (e2e)', () => {
     );
     await e2e.asAdmin(api().get(`${REPORT}?from=${today}`)).expect(400);
   });
+
+  describe('inventory and discs reports', () => {
+    const INV = '/api/reports/inventory';
+    // El ingreso del arranque es del 10-dic-2026; las entregas, de hoy: el periodo cubre ambos.
+    const from = today < '2026-12-10' ? today : '2026-12-10';
+    const to = today > '2026-12-10' ? today : '2026-12-10';
+    const get = async (path: string, query = '') =>
+      (await e2e.asAdmin(api().get(`${INV}/${path}?${query}`)).expect(200))
+        .body;
+    const dated = (extra = '') => `from=${from}&to=${to}${extra}`;
+
+    it('are ADMIN only', async () => {
+      for (const path of [
+        'stock',
+        'in-use',
+        `movements?${dated()}`,
+        `usage-times?${dated()}`,
+        `purchases?${dated()}`,
+      ]) {
+        await api().get(`${INV}/${path}`).expect(401);
+        await e2e.asTech(api().get(`${INV}/${path}`)).expect(403);
+      }
+    });
+
+    it('stock: current stock per reference, filtered by material and by reference', async () => {
+      const all = await get('stock');
+      expect(all.totals).toEqual({ available: 0, inUse: 2, retired: 0 });
+      expect(
+        all.items
+          .map((i: { material: string }) => i.material)
+          .sort((a: string, b: string) => a.localeCompare(b)),
+      ).toEqual(['PMMA', 'Zirconio']);
+      const onlyPmma = await get(
+        'stock',
+        `materialId=${(await e2e.prisma.catalogItem.findFirstOrThrow({ where: { name: 'PMMA' } })).id}`,
+      );
+      expect(onlyPmma.items).toHaveLength(1);
+      const reference = all.items[0].referenceId;
+      expect(
+        (await get('stock', `referenceId=${reference}`)).items,
+      ).toHaveLength(1);
+    });
+
+    it('in-use: the discs in production now, with who has them and since when', async () => {
+      const report = await get('in-use');
+      expect(report.total).toBe(2);
+      expect(
+        report.items
+          .map((i: { discNumber: string }) => i.discNumber)
+          .sort((a: string, b: string) => a.localeCompare(b)),
+      ).toEqual(['#228', 'PM10']);
+      expect(report.items[0]).toMatchObject({
+        recipient: 'Tech',
+        since: today,
+        days: 0,
+      });
+    });
+
+    it('movements: intake, deliveries and returns in order, matching the records', async () => {
+      await send(
+        'post',
+        `/api/discs/${pmma}/return`,
+        { endDate: today, outcome: 'EXHAUSTED' },
+        201,
+      );
+      const report = await get('movements', dated());
+      expect(report.byType).toEqual({ INTAKE: 2, DELIVERY: 2, RETURN: 1 });
+      expect(report.items[0]).toMatchObject({
+        type: 'INTAKE',
+        date: '2026-12-10',
+        detail: 'Dental Mayor · R-1',
+      });
+      expect(report.items.at(-1)).toMatchObject({
+        type: 'RETURN',
+        discNumber: 'PM10',
+        detail: 'Agotado',
+      });
+      expect(await e2e.prisma.discUse.count()).toBe(2);
+      const zirconiaOnly = await get(
+        'movements',
+        dated(
+          `&materialId=${(await e2e.prisma.catalogItem.findFirstOrThrow({ where: { name: 'Zirconio' } })).id}`,
+        ),
+      );
+      expect(zirconiaOnly.byType).toEqual({
+        INTAKE: 1,
+        DELIVERY: 1,
+        RETURN: 0,
+      });
+    });
+
+    it('usage-times: finished uses with their duration and the averages', async () => {
+      const report = await get('usage-times', dated());
+      expect(report).toMatchObject({ uses: 1, averageDays: 0 });
+      expect(report.items[0]).toMatchObject({
+        discNumber: 'PM10',
+        days: 0,
+        outcome: 'EXHAUSTED',
+        endedOn: today,
+      });
+      expect(report.byMaterial).toEqual([
+        { material: 'PMMA', uses: 1, averageDays: 0 },
+      ]);
+      expect((await get('in-use')).total).toBe(1);
+    });
+
+    it('purchases: by supplier, with invoices, discs and detail per reference', async () => {
+      const report = await get('purchases', dated());
+      expect(report).toMatchObject({ invoices: 1, discs: 2 });
+      expect(report.suppliers[0]).toMatchObject({
+        supplier: 'Dental Mayor',
+        invoices: 1,
+        discs: 2,
+      });
+      expect(report.suppliers[0].lines).toHaveLength(2);
+      expect(await get('purchases', 'from=2020-01-01&to=2020-01-31')).toEqual({
+        invoices: 0,
+        discs: 0,
+        suppliers: [],
+      });
+    });
+
+    it('refuses bad filters and ranges', async () => {
+      await e2e
+        .asAdmin(api().get(`${INV}/movements?from=2026-02-30&to=2026-03-01`))
+        .expect(422);
+      await e2e
+        .asAdmin(api().get(`${INV}/purchases?from=2024-01-01&to=2026-01-01`))
+        .expect(422);
+      await e2e.asAdmin(api().get(`${INV}/purchases`)).expect(400);
+      await e2e.asAdmin(api().get(`${INV}/stock?materialId=no`)).expect(400);
+    });
+  });
 });

@@ -32,3 +32,20 @@ reprocesos (la misma pieza no se cuenta dos veces) ni lo revertido (`docs/revers
 resulta ser otra cosa, es una agrupación más sobre el mismo conteo.
 
 Errores: `REPORT_DATE_INVALID`, `REPORT_RANGE_INVALID`, `REPORT_RANGE_TOO_LONG` (422).
+
+## Reportes de inventario y de discos (#41)
+
+Todos bajo `/api/reports/inventory/…`, solo `ADMIN`. Filtran por `materialId` y `referenceId` (opcionales). Los que
+miran un periodo exigen `from` y `to` (días del laboratorio, ambos incluidos, hasta 366 días; mismos errores `REPORT_*`).
+Sin datos devuelven ceros y listas vacías. Los días se miden en la zona del laboratorio, no en UTC.
+
+| Ruta                      | Qué da                                                                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET stock`               | Existencias **ahora** por referencia: disponibles, en uso, retirados, mínimo y aviso de stock bajo, más `totals`.                                                                                             |
+| `GET in-use`              | Discos **en producción ahora**: número, referencia, material, quién lo tiene, desde cuándo y `days` en uso (los de más días primero).                                                                         |
+| `GET movements?from&to`   | Ingresos, entregas y devoluciones en orden cronológico (en un mismo día: ingresos, entregas, devoluciones), con `byType`. Un ingreso mueve su cantidad; una entrega o devolución, 1.                          |
+| `GET usage-times?from&to` | Usos **terminados** en el periodo (por el día de la devolución): días de uso de cada uno, resultado (agotado/reutilizable) y promedios en general y por material. Entregado y devuelto el mismo día = 0 días. |
+| `GET purchases?from&to`   | Compras por proveedor (por el día de la factura): facturas, discos y detalle por referencia, de más a menos discos. Con filtro de material o referencia solo cuenta lo que lo cumple.                         |
+
+Los números de disco salen tal como se muestran (`#228`, `PM10`, `J01`); nunca el id interno. No hay precios ni datos de
+pacientes. Las existencias son las mismas de `/api/inventory/stock`, aquí con filtro por referencia y totales.

@@ -29,6 +29,26 @@ export class PrismaDiscsLookup extends DiscsLookup {
       : null;
   }
 
+  async listUses() {
+    const uses = await this.prisma.discUse.findMany({
+      orderBy: { deliveredAt: 'asc' },
+      include: {
+        disc: { select: { series: true, sequence: true, referenceId: true } },
+      },
+    });
+    return uses.map((u) => ({
+      discNumber:
+        u.disc.series && u.disc.sequence
+          ? formatDiscNumber(u.disc.series, u.disc.sequence)
+          : null,
+      referenceId: u.disc.referenceId,
+      recipientId: u.recipientId,
+      deliveredAt: u.deliveredAt,
+      endedOn: u.endedAt?.toISOString().slice(0, 10) ?? null,
+      outcome: u.outcome,
+    }));
+  }
+
   async findMaterial(id: string) {
     const disc = await this.prisma.disc.findUnique({
       where: { id },
