@@ -29,19 +29,19 @@ npm run start:dev           # http://localhost:3000/api/health
 
 ## Scripts
 
-| Script | Qué hace |
-|---|---|
-| `npm run start:dev` | Servidor con recarga |
-| `npm run build` / `start:prod` | Compilar / ejecutar compilado |
-| `npm test` | Pruebas unitarias (Vitest) |
-| `npm run test:e2e` | Pruebas e2e contra PostgreSQL (`TEST_DATABASE_URL`) |
-| `npm run verificar` | Lo mismo que el CI: lint, formato, tipos, arquitectura, build y cobertura |
-| `npm run openapi` | Regenera `docs/openapi.json` (contrato para el frontend) |
-| `npm run prisma:seed` | Usuarios de demo ficticios (contraseña por `SEED_PASSWORD` o generada) |
-| `npm run lint` | Lint (oxlint) |
-| `npm run prisma:migrate` | Crear/aplicar migración en desarrollo |
-| `npm run prisma:studio` | Explorar la base |
-| `npm run db:up` / `db:down` | Levantar / apagar PostgreSQL local |
+| Script                         | Qué hace                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `npm run start:dev`            | Servidor con recarga                                                      |
+| `npm run build` / `start:prod` | Compilar / ejecutar compilado                                             |
+| `npm test`                     | Pruebas unitarias (Vitest)                                                |
+| `npm run test:e2e`             | Pruebas e2e contra PostgreSQL (`TEST_DATABASE_URL`)                       |
+| `npm run verificar`            | Lo mismo que el CI: lint, formato, tipos, arquitectura, build y cobertura |
+| `npm run openapi`              | Regenera `docs/openapi.json` (contrato para el frontend)                  |
+| `npm run prisma:seed`          | Usuarios de demo ficticios (contraseña por `SEED_PASSWORD` o generada)    |
+| `npm run lint`                 | Lint (oxlint)                                                             |
+| `npm run prisma:migrate`       | Crear/aplicar migración en desarrollo                                     |
+| `npm run prisma:studio`        | Explorar la base                                                          |
+| `npm run db:up` / `db:down`    | Levantar / apagar PostgreSQL local                                        |
 
 ## Endpoints
 
@@ -64,5 +64,6 @@ npm run start:dev           # http://localhost:3000/api/health
 - `docs/produccion.md` — tablero de producción, estados y movimientos
 - [`docs/hoja-formulario.md`](docs/hoja-formulario.md): salida de los fresados verificados a la hoja «Control de discos».
 - [`docs/auditoria.md`](docs/auditoria.md): bitácora de auditoría transversal e inmutable.
+- [`docs/reversion.md`](docs/reversion.md): reversión y corrección de registros con motivo.
 - Issues del repositorio — un hito por módulo
 - Nunca subir datos reales (pacientes, clínicas, Excel o PDF de Camila): `.gitignore` los excluye.

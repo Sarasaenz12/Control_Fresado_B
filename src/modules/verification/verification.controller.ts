@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Roles } from '../../common/security/access-control.js';
@@ -6,8 +14,10 @@ import type { AuthenticatedRequest } from '../auth/index.js';
 import { VerificationService } from './application/verification.service.js';
 import {
   reprocessSchema,
+  revertSchema,
   verifySchema,
   type ReprocessDto,
+  type RevertDto,
   type VerifyDto,
 } from './dto/verification.dto.js';
 import { ReprocessService } from './application/reprocess.service.js';
@@ -60,6 +70,36 @@ export class VerificationController {
       body,
       req.user!.userId,
     );
+  }
+
+  @Post('verifications/:id/revert')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Revierte una verificación con motivo: se conserva marcada y deja de contar (la corrección es confirmar de nuevo)',
+  })
+  revertVerification(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: revertSchema }) body: RevertDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.verification.revert(orderId, id, body.reason, req.user!.userId);
+  }
+
+  @Post('reprocesses/:id/revert')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Revierte un reproceso con motivo: se conserva marcado y deja de contar',
+  })
+  revertReprocess(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: revertSchema }) body: RevertDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.reprocess.revert(orderId, id, body.reason, req.user!.userId);
   }
 
   @Get('reprocesses')

@@ -42,8 +42,6 @@ describe('Bitácora de auditoría (e2e)', () => {
       }[];
       total: number;
     };
-  const actions = async (query = '') =>
-    (await list(query)).items.map((i) => i.action);
 
   beforeAll(async () => {
     e2e = await startE2eApp();

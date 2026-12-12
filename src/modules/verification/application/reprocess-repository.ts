@@ -1,3 +1,5 @@
+import type { RevertInput } from './verification-repository.js';
+
 export interface ReprocessRecord {
   id: string;
   orderId: string;
@@ -10,13 +12,23 @@ export interface ReprocessRecord {
   reason: string;
   createdById: string;
   createdAt: Date;
+  /** Si se revirtió: cuándo, quién y por qué. El registro se conserva; solo deja de contar. */
+  revertedAt: Date | null;
+  revertedById: string | null;
+  revertReason: string | null;
 }
 
-export type NewReprocess = Omit<ReprocessRecord, 'id'>;
+export type NewReprocess = Omit<
+  ReprocessRecord,
+  'id' | 'revertedAt' | 'revertedById' | 'revertReason'
+>;
 
 /** Puerto de persistencia de reprocesos (Prisma en producción, memoria en las pruebas). */
 export abstract class ReprocessRepository {
   abstract create(input: NewReprocess): Promise<ReprocessRecord>;
   /** De la orden, en el orden en que se registraron. */
   abstract listByOrder(orderId: string): Promise<ReprocessRecord[]>;
+  abstract findById(id: string): Promise<ReprocessRecord | null>;
+  /** Marca como revertido un reproceso vigente. Lanza `Conflict` (`ALREADY_REVERTED`) si ya lo estaba. */
+  abstract revert(input: RevertInput): Promise<ReprocessRecord>;
 }

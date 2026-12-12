@@ -154,6 +154,9 @@ describe('Milling verification (e2e)', () => {
       'orderId',
       'pieces',
       'procedureId',
+      'revertReason',
+      'revertedAt',
+      'revertedById',
       'verifiedAt',
       'verifiedById',
     ]);
@@ -378,6 +381,9 @@ describe('Milling verification (e2e)', () => {
         'pieces',
         'procedureId',
         'reason',
+        'revertReason',
+        'revertedAt',
+        'revertedById',
       ]);
 
       const original = await e2e.prisma.verification.findUniqueOrThrow({
@@ -482,5 +488,188 @@ describe('Milling verification (e2e)', () => {
         where: { procedureId: proc, discId: spare.id },
       }),
     ).toBe(1);
+  });
+
+  describe('revert (RF-036)', () => {
+    const base = (orderId: string) => `/api/orders/${orderId}`;
+    const revert = (
+      url: string,
+      reason: string,
+      as: 'asAdmin' | 'asTech' = 'asAdmin',
+    ) => e2e[as](api().post(url)).send({ reason });
+    const reprocess = (
+      o: { id: string },
+      proc: string,
+      originalVerificationId: string,
+      reason: string,
+    ) =>
+      e2e
+        .asAdmin(api().post(`${base(o.id)}/procedures/${proc}/reprocesses`))
+        .send({
+          originalVerificationId,
+          discId: delivered.lab,
+          pieces: 1,
+          reason,
+        });
+    let own: { id: string; procedures: { id: string }[] };
+    let first: { id: string };
+
+    beforeAll(async () => {
+      own = await createOrder('00080', 'LAB', [
+        { workType: 'Corona Revert', pieces: 3 },
+      ]);
+      first = (
+        await verify(own.id, own.procedures[0].id, {
+          discId: delivered.lab,
+          pieces: 5,
+        }).expect(201)
+      ).body;
+    });
+
+    it('is ADMIN only and needs a reason', async () => {
+      await revert(
+        `${base(own.id)}/verifications/${first.id}/revert`,
+        'Disco equivocado',
+        'asTech',
+      ).expect(403);
+      const res = await revert(
+        `${base(own.id)}/verifications/${first.id}/revert`,
+        'ab',
+      ).expect(422);
+      expect(res.body.code).toBe('REVERT_REASON_REQUIRED');
+    });
+
+    it('reverts with reason, keeps the row, frees the disc for the correction and audits it', async () => {
+      const res = await revert(
+        `${base(own.id)}/verifications/${first.id}/revert`,
+        'Eran 3 piezas, no 5',
+      ).expect(200);
+      expect(res.body).toMatchObject({
+        id: first.id,
+        pieces: 5,
+        revertReason: 'Eran 3 piezas, no 5',
+      });
+      expect(res.body.revertedAt).toEqual(expect.any(String));
+
+      // Nada se borra: sigue en la lista, marcada. Y ya no cuenta.
+      const listed = (
+        await e2e
+          .asAdmin(api().get(`${base(own.id)}/verifications`))
+          .expect(200)
+      ).body;
+      expect(listed).toHaveLength(1);
+      const status = (
+        await e2e
+          .asAdmin(api().get(`${base(own.id)}/verification-status`))
+          .expect(200)
+      ).body;
+      expect(status.lines[0].valid).toBe(0);
+
+      // La corrección es confirmar de nuevo con el mismo disco; la original queda intacta.
+      const corrected = (
+        await verify(own.id, own.procedures[0].id, {
+          discId: delivered.lab,
+          pieces: 3,
+        }).expect(201)
+      ).body;
+      expect(corrected.id).not.toBe(first.id);
+      expect(
+        await e2e.prisma.verification.count({
+          where: { procedureId: own.procedures[0].id },
+        }),
+      ).toBe(2);
+      // Pero el par vigente sigue siendo único.
+      await verify(own.id, own.procedures[0].id, {
+        discId: delivered.lab,
+        pieces: 3,
+      }).expect(409);
+
+      const audit = (
+        await e2e
+          .asAdmin(
+            api().get(
+              `/api/audit?action=VERIFICATION_REVERTED&entityId=${first.id}`,
+            ),
+          )
+          .expect(200)
+      ).body;
+      expect(audit.items[0]).toMatchObject({
+        reason: 'Eran 3 piezas, no 5',
+        before: { reverted: false },
+        after: { reverted: true },
+      });
+    });
+
+    it('cannot revert twice, nor a record of another order', async () => {
+      const again = await revert(
+        `${base(own.id)}/verifications/${first.id}/revert`,
+        'Otra vez',
+      ).expect(409);
+      expect(again.body.code).toBe('ALREADY_REVERTED');
+      const other = await revert(
+        `${base(clinicOrderId)}/verifications/${first.id}/revert`,
+        'Otra orden',
+      ).expect(404);
+      expect(other.body.code).toBe('VERIFICATION_NOT_FOUND');
+    });
+
+    it('reprocesses: a milling with active reprocesses cannot be reverted until they are', async () => {
+      const proc = own.procedures[0].id;
+      const active = (
+        await e2e
+          .asAdmin(api().get(`${base(own.id)}/verifications`))
+          .expect(200)
+      ).body.find((v: { revertedAt: string | null }) => v.revertedAt === null);
+      const rep = (
+        await reprocess(own, proc, active.id, 'Fresa rota').expect(201)
+      ).body;
+      expect(
+        (
+          await revert(
+            `${base(own.id)}/verifications/${active.id}/revert`,
+            'Disco equivocado',
+          ).expect(422)
+        ).body.code,
+      ).toBe('VERIFICATION_HAS_REPROCESSES');
+
+      const reverted = await revert(
+        `${base(own.id)}/reprocesses/${rep.id}/revert`,
+        'Se registró por error',
+      ).expect(200);
+      expect(reverted.body).toMatchObject({
+        id: rep.id,
+        revertReason: 'Se registró por error',
+      });
+      expect(await e2e.prisma.reprocess.count({ where: { id: rep.id } })).toBe(
+        1,
+      );
+      expect(
+        (
+          await revert(
+            `${base(own.id)}/reprocesses/${rep.id}/revert`,
+            'Otra vez',
+          ).expect(409)
+        ).body.code,
+      ).toBe('ALREADY_REVERTED');
+
+      await revert(
+        `${base(own.id)}/verifications/${active.id}/revert`,
+        'Disco equivocado',
+      ).expect(200);
+      // Un fresado revertido ya no admite reprocesos.
+      expect(
+        (await reprocess(own, proc, active.id, 'Fresa rota').expect(422)).body
+          .code,
+      ).toBe('VERIFICATION_REVERTED');
+    });
+
+    it('the database refuses a half-filled revert (reason, who and when go together)', async () => {
+      await expect(
+        e2e.prisma.verification.updateMany({
+          where: { id: first.id },
+          data: { revertReason: null },
+        }),
+      ).rejects.toThrow();
+    });
   });
 });
