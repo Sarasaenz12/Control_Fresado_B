@@ -1,6 +1,12 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ConsolidatedService } from './application/consolidated.service.js';
+import {
+  XLSX_MIME,
+  ReportExportService,
+  type ExportedFile,
+} from './application/report-export.service.js';
 import { InventoryReportsService } from './application/inventory-reports.service.js';
 import {
   consolidatedQuerySchema,
@@ -18,6 +24,7 @@ export class ReportsController {
   constructor(
     private readonly consolidated: ConsolidatedService,
     private readonly inventory: InventoryReportsService,
+    private readonly exports: ReportExportService,
   ) {}
 
   @Get('consolidated')
@@ -73,4 +80,71 @@ export class ReportsController {
   purchases(@Query({ schema: periodQuerySchema }) q: PeriodQueryDto) {
     return this.inventory.purchases(q);
   }
+
+  // --- Exportación a Excel: los mismos reportes y filtros, en .xlsx ----------------------------------------------
+
+  @Get('consolidated/export')
+  @ApiOperation({
+    summary: 'Consolidado en .xlsx (los mismos datos que en pantalla)',
+  })
+  async exportConsolidated(
+    @Query({ schema: consolidatedQuerySchema }) q: ConsolidatedQueryDto,
+    @Res() res: Response,
+  ) {
+    send(res, await this.exports.consolidatedReport(q.from, q.to));
+  }
+
+  @Get('inventory/stock/export')
+  @ApiOperation({ summary: 'Existencias en .xlsx' })
+  async exportStock(
+    @Query({ schema: stateQuerySchema }) q: StateQueryDto,
+    @Res() res: Response,
+  ) {
+    send(res, await this.exports.stock(q));
+  }
+
+  @Get('inventory/in-use/export')
+  @ApiOperation({ summary: 'Discos en uso en .xlsx' })
+  async exportInUse(
+    @Query({ schema: stateQuerySchema }) q: StateQueryDto,
+    @Res() res: Response,
+  ) {
+    send(res, await this.exports.inUse(q));
+  }
+
+  @Get('inventory/movements/export')
+  @ApiOperation({ summary: 'Movimientos de discos en .xlsx' })
+  async exportMovements(
+    @Query({ schema: periodQuerySchema }) q: PeriodQueryDto,
+    @Res() res: Response,
+  ) {
+    send(res, await this.exports.movements(q));
+  }
+
+  @Get('inventory/usage-times/export')
+  @ApiOperation({ summary: 'Tiempos de uso en .xlsx' })
+  async exportUsageTimes(
+    @Query({ schema: periodQuerySchema }) q: PeriodQueryDto,
+    @Res() res: Response,
+  ) {
+    send(res, await this.exports.usageTimes(q));
+  }
+
+  @Get('inventory/purchases/export')
+  @ApiOperation({ summary: 'Compras por proveedor en .xlsx' })
+  async exportPurchases(
+    @Query({ schema: periodQuerySchema }) q: PeriodQueryDto,
+    @Res() res: Response,
+  ) {
+    send(res, await this.exports.purchases(q));
+  }
+}
+
+/** Responde con el archivo como descarga (nombre ASCII, sin que el navegador adivine el tipo). */
+function send(res: Response, file: ExportedFile) {
+  res
+    .setHeader('Content-Type', XLSX_MIME)
+    .setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`)
+    .setHeader('X-Content-Type-Options', 'nosniff')
+    .send(file.bytes);
 }

@@ -1,4 +1,5 @@
 import type { ReportArea } from '../domain/consolidated.js';
+import type { ExportSheet } from '../domain/export-sheets.js';
 import type {
   PurchaseInput,
   ReferenceInfo,
@@ -56,4 +57,9 @@ export abstract class InventoryReportSource {
   /** Compras con `from <= date <= to`. */
   abstract purchases(from: string, to: string): Promise<PurchaseInput[]>;
   abstract uses(): Promise<UseRecord[]>;
+}
+
+/** Arma un `.xlsx` con las hojas dadas. */
+export abstract class ExcelExporter {
+  abstract build(sheets: ExportSheet[]): Promise<Buffer>;
 }
