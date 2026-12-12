@@ -32,7 +32,7 @@ pg_dump --format=custom --no-owner --no-privileges "$PG_URL" | encrypt >"$db_fil
 mv "$db_file.tmp" "$db_file"
 echo "Base de datos respaldada en $db_file"
 
-if [ -d "$UPLOADS_DIR" ]; then
+if [[ -d "$UPLOADS_DIR" ]]; then
   up_file="$BACKUP_DIR/vantia-uploads-$STAMP.tar.enc"
   tar -C "$UPLOADS_DIR" -cf - . | encrypt >"$up_file.tmp"
   mv "$up_file.tmp" "$up_file"

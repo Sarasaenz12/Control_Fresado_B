@@ -147,17 +147,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Herramientas de PostgreSQL 16 (pg_dump, pg_restore, psql)
-        run: |
-          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
-            sudo apt-get update -y && sudo apt-get install -y postgresql-client-16
-          fi
-          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
       - name: Aplicar migraciones a la base de origen
         run: npx prisma migrate deploy
+      # Las herramientas (pg_dump 16, psql, openssl) salen de la imagen de respaldo, igual que en producción.
+      - name: Construir la imagen de respaldo
+        run: docker build -f docker/backup.Dockerfile -t vantia-backup .
       - name: Respaldar, restaurar en una base nueva y comparar
-        run: scripts/verify-restore.sh
+        run: >-
+          docker run --rm --network host -e DATABASE_URL -v "$PWD/scripts:/s:ro"
+          --entrypoint bash vantia-backup /s/verify-restore.sh
 
   # Seguridad: dependencias vulnerables y secretos o datos subidos por error.
   seguridad:

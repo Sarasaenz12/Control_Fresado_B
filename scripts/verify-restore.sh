@@ -44,14 +44,14 @@ UPLOADS_DIR="$work/uploads-restored" TARGET_DATABASE_URL="$scratch_url" CONFIRM_
 
 actual="$(psql "$scratch_url" -Atc 'SELECT count(*) FROM "User"')"
 found="$(psql "$scratch_url" -Atc "SELECT count(*) FROM \"User\" WHERE email = 'respaldo-ensayo@test.lab'")"
-if [ "$expected" != "$actual" ] || [ "$found" != "1" ]; then
+if [[ "$expected" != "$actual" ]] || [[ "$found" != "1" ]]; then
   echo "FALLO: usuarios esperados=$expected restaurados=$actual (dato de prueba: $found)" >&2
   exit 1
 fi
 cmp "$work/uploads-src/prueba.txt" "$work/uploads-restored/prueba.txt"
 
 # Con otra frase la restauración debe fallar (no se puede abrir sin la clave).
-if BACKUP_PASSPHRASE="otra-frase" TARGET_DATABASE_URL="$scratch_url" CONFIRM_RESTORE=yes \
+if BACKUP_PASSPHRASE="incorrecta-$(openssl rand -hex 4)" TARGET_DATABASE_URL="$scratch_url" CONFIRM_RESTORE=yes \
   "$here/restore.sh" "$db_file" >/dev/null 2>&1; then
   echo "FALLO: se restauró con una frase incorrecta" >&2
   exit 1

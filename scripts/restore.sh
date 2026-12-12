@@ -15,7 +15,7 @@ up_file="${2:-}"
 : "${BACKUP_PASSPHRASE:?Falta BACKUP_PASSPHRASE}"
 UPLOADS_DIR="${UPLOADS_DIR:-./uploads}"
 
-if [ "${CONFIRM_RESTORE:-}" != "yes" ]; then
+if [[ "${CONFIRM_RESTORE:-}" != "yes" ]]; then
   echo "Esto reemplaza el contenido de la base destino. Repite con CONFIRM_RESTORE=yes para continuar." >&2
   exit 1
 fi
@@ -29,7 +29,7 @@ PG_URL="${TARGET_DATABASE_URL%%\?*}"
 decrypt <"$db_file" | pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error --dbname="$PG_URL"
 echo "Base de datos restaurada desde $db_file"
 
-if [ -n "$up_file" ]; then
+if [[ -n "$up_file" ]]; then
   mkdir -p "$UPLOADS_DIR"
   decrypt <"$up_file" | tar -C "$UPLOADS_DIR" -xf -
   echo "Adjuntos restaurados en $UPLOADS_DIR"
