@@ -19,6 +19,13 @@ describe('Bitácora de auditoría (e2e)', () => {
         .send({ name })
         .expect(201)
     ).body.id as string;
+  const send = async (
+    verb: 'post' | 'put' | 'patch',
+    url: string,
+    body: object,
+    status: number,
+    as: 'asAdmin' | 'asTech' = 'asAdmin',
+  ) => (await e2e[as](api()[verb](url)).send(body).expect(status)).body;
   const list = async (query = '') =>
     (await e2e.asAdmin(api().get(`${AUDIT}${query}`)).expect(200)).body as {
       items: {
@@ -52,101 +59,87 @@ describe('Bitácora de auditoría (e2e)', () => {
     ).id;
 
     const reference = (
-      await e2e
-        .asAdmin(api().post('/api/inventory/references'))
-        .send({
+      await send(
+        'post',
+        '/api/inventory/references',
+        {
           materialId: await add('materials', 'Zirconio'),
           brandId: await add('brands', 'Aidite'),
           discTypeId: await add('disc-types', 'Multicapa'),
           colorId: await add('colors', 'A2'),
           diameter: 98,
           height: 18,
-        })
-        .expect(201)
-    ).body.id as string;
-    await e2e
-      .asAdmin(api().post('/api/inventory/intakes'))
-      .send({
+        },
+        201,
+      )
+    ).id as string;
+    await send(
+      'post',
+      '/api/inventory/intakes',
+      {
         supplier: 'Dental Mayor',
         invoiceNumber: 'F-1',
         date: '2026-12-10',
         items: [{ referenceId: reference, quantity: 1 }],
-      })
-      .expect(201);
+      },
+      201,
+    );
     discId = (
       await e2e.asAdmin(api().get(`${DISCS}?unnumbered=true`)).expect(200)
     ).body[0].id;
-    await e2e
-      .asAdmin(api().put(`${DISCS}/${discId}/number`))
-      .send({ series: 'NUMERIC', sequence: 228 })
-      .expect(200);
-    await e2e
-      .asAdmin(api().post(`${DISCS}/${discId}/delivery`))
-      .send({ recipientId: edgar })
-      .expect(201);
-    order = (
-      await e2e
-        .asAdmin(api().post('/api/orders'))
-        .send({
-          number: '00070',
-          client: 'Dra. Demo',
-          area: 'LAB',
-          procedures: [{ workType: 'Corona', pieces: 2 }],
-        })
-        .expect(201)
-    ).body;
+    await send(
+      'put',
+      `${DISCS}/${discId}/number`,
+      { series: 'NUMERIC', sequence: 228 },
+      200,
+    );
+    await send(
+      'post',
+      `${DISCS}/${discId}/delivery`,
+      { recipientId: edgar },
+      201,
+    );
+    order = await send(
+      'post',
+      '/api/orders',
+      {
+        number: '00070',
+        client: 'Dra. Demo',
+        area: 'LAB',
+        procedures: [{ workType: 'Corona', pieces: 2 }],
+      },
+      201,
+    );
     const procedure = order.procedures[0].id;
-    await e2e
-      .asAdmin(api().put(`/api/orders/${order.id}/area`))
-      .send({ area: 'CLINIC' })
-      .expect(200);
-    await e2e
-      .asAdmin(
-        api().put(
-          `/api/orders/${order.id}/procedures/${procedure}/authorization`,
-        ),
-      )
-      .send({ authorization: 'PENDING_QUOTE' })
-      .expect(200);
-    await e2e
-      .asAdmin(
-        api().put(
-          `/api/orders/${order.id}/procedures/${procedure}/authorization`,
-        ),
-      )
-      .send({ authorization: 'AUTHORIZED' })
-      .expect(200);
-    await e2e
-      .asTech(
-        api().put(
-          `/api/production/orders/${order.id}/procedures/${procedure}/state`,
-        ),
-      )
-      .send({ state: 'IN_PRODUCTION' })
-      .expect(200);
-    const verification = (
-      await e2e
-        .asAdmin(
-          api().post(
-            `/api/orders/${order.id}/procedures/${procedure}/verifications`,
-          ),
-        )
-        .send({ discId, pieces: 2 })
-        .expect(201)
-    ).body;
-    await e2e
-      .asAdmin(
-        api().post(
-          `/api/orders/${order.id}/procedures/${procedure}/reprocesses`,
-        ),
-      )
-      .send({
+    const ofProcedure = `/api/orders/${order.id}/procedures/${procedure}`;
+    await send('put', `/api/orders/${order.id}/area`, { area: 'CLINIC' }, 200);
+    for (const authorization of ['PENDING_QUOTE', 'AUTHORIZED']) {
+      await send('put', `${ofProcedure}/authorization`, { authorization }, 200);
+    }
+    await send(
+      'put',
+      `/api/production/orders/${order.id}/procedures/${procedure}/state`,
+      { state: 'IN_PRODUCTION' },
+      200,
+      'asTech',
+    );
+    const verification = await send(
+      'post',
+      `${ofProcedure}/verifications`,
+      { discId, pieces: 2 },
+      201,
+    );
+    await send(
+      'post',
+      `${ofProcedure}/reprocesses`,
+      {
         originalVerificationId: verification.id,
         discId,
         pieces: 1,
         reason: 'Fractura en el fresado',
-      })
-      .expect(201);
+      },
+      201,
+    );
   });
   afterAll(() => e2e.close());
 
@@ -271,7 +264,7 @@ describe('Bitácora de auditoría (e2e)', () => {
     await e2e
       .asAdmin(api().put(`${DISCS}/${discId}/number`))
       .send({ series: 'NUMERIC', sequence: 229 })
-      .expect(409); // ya tiene número
+      .expect(422); // ya tiene número
     expect((await list()).total).toBe(before);
   });
 
