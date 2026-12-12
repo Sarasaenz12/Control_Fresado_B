@@ -182,7 +182,7 @@ describe('Salida a la hoja «Control de discos» (e2e)', () => {
 
   it('a reprocess is a row of its own, marked in the observations', async () => {
     const original = await e2e.prisma.verification.findFirstOrThrow({
-      where: { orderId: order.id },
+      where: { procedureId: procedureOf('Corona Zirconio') },
     });
     const reprocess = (
       await e2e
