@@ -27,6 +27,35 @@ const record = (over: Partial<SheetRecord> = {}): SheetRecord => ({
   ...over,
 });
 
+describe('parseDetail — dientes y color', () => {
+  it('reads teeth and color from the technical part, whatever their order', () => {
+    expect(
+      parseDetail(
+        '2 x Carilla (T1 · Resina Fresada · dientes 11-22 · color VITA B3) — $ 360.000\n' +
+          '1 x Apoyos adicionales (T1 · dientes 23,24 · material Zirconio) — $ 90.000',
+      ),
+    ).toEqual([
+      { workType: 'Carilla', pieces: 2, teeth: '11-22', color: 'VITA B3' },
+      {
+        workType: 'Apoyos adicionales',
+        pieces: 1,
+        teeth: '23,24',
+        color: null,
+      },
+    ]);
+  });
+  it('leaves them null when the line does not say them (nothing is invented)', () => {
+    expect(
+      parseDetail('2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000'),
+    ).toEqual([
+      { workType: 'Apoyos adicionales', pieces: 2, teeth: null, color: null },
+    ]);
+    expect(parseDetail('1 x Corona — $ 10.000')).toEqual([
+      { workType: 'Corona', pieces: 1, teeth: null, color: null },
+    ]);
+  });
+});
+
 describe('parseSheetDate', () => {
   it('reads dd/mm/yyyy hh:mm in the laboratory time zone', () => {
     expect(parseSheetDate('13/11/2026 16:09', TZ)?.toISOString()).toBe(
@@ -52,8 +81,13 @@ describe('parseDetail', () => {
           '2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000',
       ),
     ).toEqual([
-      { workType: 'Corona Zirconio NT terminada (Tintes y Glase)', pieces: 1 },
-      { workType: 'Apoyos adicionales', pieces: 2 },
+      {
+        workType: 'Corona Zirconio NT terminada (Tintes y Glase)',
+        pieces: 1,
+        teeth: null,
+        color: 'VITA A3.5',
+      },
+      { workType: 'Apoyos adicionales', pieces: 2, teeth: null, color: null },
     ]);
   });
   it.each([
@@ -111,7 +145,14 @@ describe('parseOrderRow', () => {
         priority: 'PRIME',
         paymentStatus: 'PAID',
         receivedAt: new Date('2026-11-13T21:09:00.000Z'),
-        procedures: [{ workType: 'Carilla Resina Fresada', pieces: 2 }],
+        procedures: [
+          {
+            workType: 'Carilla Resina Fresada',
+            pieces: 2,
+            teeth: '11-22',
+            color: 'VITA B3',
+          },
+        ],
       },
     });
   });

@@ -1528,6 +1528,16 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 999
+                        },
+                        "teeth": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "color": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
                         }
                       },
                       "required": [

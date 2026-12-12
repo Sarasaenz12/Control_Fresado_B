@@ -41,7 +41,12 @@ export interface CreateOrderInput {
   client: string;
   area: OrderArea;
   priority?: OrderPriority;
-  procedures: { workType: string; pieces: number }[];
+  procedures: {
+    workType: string;
+    pieces: number;
+    teeth?: string;
+    color?: string;
+  }[];
 }
 
 const clean = (text: string) => text.trim().replace(/\s+/g, ' ');
@@ -99,6 +104,8 @@ export class OrdersService {
       procedures: input.procedures.map((p) => ({
         workType: clean(p.workType),
         pieces: p.pieces,
+        teeth: p.teeth ? clean(p.teeth) : null,
+        color: p.color ? clean(p.color) : null,
       })),
     });
     return this.view(created);

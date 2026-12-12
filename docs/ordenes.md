@@ -11,7 +11,9 @@ Una **orden** es el trabajo que llega al laboratorio: cliente, área, prioridad,
 | `area` | `LAB` (laboratorio) o `CLINIC` (clínica). Las importadas son laboratorio |
 | `priority` | `NORMAL` (3 días) o `PRIME` (1 día hábil). Solo se refleja; precios fuera de V1 |
 | `paymentStatus` | `PENDING`, `PARTIAL`, `PAID` o `null` (no informado). **Informativo: nunca autoriza ni bloquea** |
-| `procedures[]` | `workType`, `pieces` (unidad = pieza, no diente) y `authorization` |
+| `procedures[]` | `workType`, `pieces` (unidad = pieza, no diente), `teeth`, `color` y `authorization` |
+
+`teeth` (dientes, como los dice la orden: `22,23`, `11-22`) y `color` (`VITA B3`) son **opcionales**: vienen del resto técnico del Sheet (`(T1 · … · dientes 11-22 · color VITA B3)`, en cualquier orden) o los escribe Camila al crear la orden a mano. Si la orden no los dice quedan en `null`: **nunca se completan ni se adivinan**. Salen en la hoja de salida (#31).
 
 `authorization` de un procedimiento: `AUTHORIZED` (valor inicial: la orden llega siempre autorizada), `PENDING_QUOTE` (espera cotización; los demás procedimientos avanzan) o `REJECTED` (sale del conteo y de las discrepancias).
 
