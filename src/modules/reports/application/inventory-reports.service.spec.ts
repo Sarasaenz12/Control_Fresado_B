@@ -1,18 +1,7 @@
 import { InventoryReportsService } from './inventory-reports.service.js';
-import {
-  InventoryReportSource,
-  type StockLine,
-  type UseRecord,
-} from './ports.js';
-import type {
-  PurchaseInput,
-  ReferenceInfo,
-} from '../domain/inventory-reports.js';
+import type { StockLine, UseRecord } from './ports.js';
+import { FakeInventorySource } from './testing/fake-report-sources.js';
 
-const REFS: ReferenceInfo[] = [
-  { id: 'zr', name: '98×18 A2', materialId: 'zirconia', material: 'Zirconio' },
-  { id: 'pm', name: '98×20 A1', materialId: 'pmma', material: 'PMMA' },
-];
 const line = (
   referenceId: string,
   available: number,
@@ -30,40 +19,10 @@ const line = (
   lowStock: false,
 });
 
-class FakeSource extends InventoryReportSource {
-  constructor(
-    private readonly data: {
-      stock?: StockLine[];
-      purchases?: PurchaseInput[];
-      uses?: UseRecord[];
-    } = {},
-  ) {
-    super();
-  }
-  stock(filter: { materialId?: string; referenceId?: string }) {
-    return Promise.resolve(
-      (this.data.stock ?? []).filter(
-        (s) => !filter.referenceId || s.referenceId === filter.referenceId,
-      ),
-    );
-  }
-  references() {
-    return Promise.resolve(REFS);
-  }
-  purchases(from: string, to: string) {
-    return Promise.resolve(
-      (this.data.purchases ?? []).filter((p) => p.date >= from && p.date <= to),
-    );
-  }
-  uses() {
-    return Promise.resolve(this.data.uses ?? []);
-  }
-}
-
 const NOW = new Date('2026-12-10T15:00:00Z');
 const make = (data = {}) =>
   new InventoryReportsService(
-    new FakeSource(data),
+    new FakeInventorySource(data),
     'America/Bogota',
     () => NOW,
   );

@@ -1,16 +1,6 @@
 import { ConsolidatedService } from './consolidated.service.js';
-import { MillingSource, type MilledPieces } from './ports.js';
-
-class FakeSource extends MillingSource {
-  calls: [Date, Date][] = [];
-  constructor(private readonly rows: MilledPieces[] = []) {
-    super();
-  }
-  listValid(from: Date, to: Date) {
-    this.calls.push([from, to]);
-    return Promise.resolve(this.rows.filter((r) => r.at >= from && r.at < to));
-  }
-}
+import type { MilledPieces } from './ports.js';
+import { FakeMillingSource } from './testing/fake-report-sources.js';
 
 const row = (at: string, over: Partial<MilledPieces> = {}): MilledPieces => ({
   at: new Date(at),
@@ -22,7 +12,7 @@ const row = (at: string, over: Partial<MilledPieces> = {}): MilledPieces => ({
 });
 
 const service = (rows: MilledPieces[] = []) => {
-  const source = new FakeSource(rows);
+  const source = new FakeMillingSource(rows);
   return { source, svc: new ConsolidatedService(source, 'America/Bogota') };
 };
 

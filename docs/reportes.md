@@ -49,3 +49,25 @@ Sin datos devuelven ceros y listas vacías. Los días se miden en la zona del la
 
 Los números de disco salen tal como se muestran (`#228`, `PM10`, `J01`); nunca el id interno. No hay precios ni datos de
 pacientes. Las existencias son las mismas de `/api/inventory/stock`, aquí con filtro por referencia y totales.
+
+## Exportación a Excel (#42)
+
+Cada reporte tiene su versión `.xlsx` en la misma ruta con `/export` al final y **los mismos filtros** (solo `ADMIN`):
+
+| Pantalla                | Archivo                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `consolidated`          | `consolidated/export` → `consolidado_<desde>_<hasta>.xlsx` (hojas: Resumen, Por día, Por mes, Por área, Por material, Por procedimiento) |
+| `inventory/stock`       | `inventory/stock/export` → `existencias_<hoy>.xlsx` (con fila de total)                                                                  |
+| `inventory/in-use`      | `inventory/in-use/export` → `discos-en-uso_<hoy>.xlsx`                                                                                   |
+| `inventory/movements`   | `inventory/movements/export` → `movimientos_<desde>_<hasta>.xlsx`                                                                        |
+| `inventory/usage-times` | `inventory/usage-times/export` → `tiempos-de-uso_<desde>_<hasta>.xlsx` (hojas: Usos terminados, Promedios)                               |
+| `inventory/purchases`   | `inventory/purchases/export` → `compras_<desde>_<hasta>.xlsx` (hojas: Proveedores, Detalle)                                              |
+
+- **Mismos datos que la pantalla:** el export pide los datos a los mismos servicios que el reporte y solo les cambia el
+  formato; no hay una segunda consulta que pueda diferir.
+- **Sin datos de pacientes:** los reportes no traen órdenes, clientes ni pacientes (solo cantidades, materiales,
+  referencias, números de disco, proveedores y el nombre de quien recibe el disco). Una prueba lo verifica.
+- Las áreas salen como «Laboratorio»/«Clínica»; los números como números; encabezado en negrita. Un valor que empieza con
+  `=` se escribe como texto, nunca como fórmula.
+- Los errores (fechas inválidas, rango largo) responden JSON con el mismo código, no un archivo.
+- La librería es `write-excel-file` (ya se usaba en las pruebas; pasó a dependencia de producción).

@@ -7,8 +7,14 @@ import { UsersModule } from '../users/index.js';
 import { OrdersModule } from '../orders/index.js';
 import { VerificationModule } from '../verification/index.js';
 import { ConsolidatedService } from './application/consolidated.service.js';
+import { ReportExportService } from './application/report-export.service.js';
+import { WriteExcelExporter } from './infrastructure/write-excel-exporter.js';
 import { InventoryReportsService } from './application/inventory-reports.service.js';
-import { InventoryReportSource, MillingSource } from './application/ports.js';
+import {
+  ExcelExporter,
+  InventoryReportSource,
+  MillingSource,
+} from './application/ports.js';
 import { LookupInventoryReportSource } from './infrastructure/lookup-inventory-report-source.js';
 import { LookupMillingSource } from './infrastructure/lookup-milling-source.js';
 import { ReportsController } from './reports.controller.js';
@@ -25,6 +31,28 @@ import { ReportsController } from './reports.controller.js';
   controllers: [ReportsController],
   providers: [
     { provide: MillingSource, useClass: LookupMillingSource },
+    { provide: ExcelExporter, useClass: WriteExcelExporter },
+    {
+      provide: ReportExportService,
+      inject: [
+        ConsolidatedService,
+        InventoryReportsService,
+        ExcelExporter,
+        ConfigService,
+      ],
+      useFactory: (
+        consolidated: ConsolidatedService,
+        inventory: InventoryReportsService,
+        exporter: ExcelExporter,
+        config: ConfigService<Env, true>,
+      ) =>
+        new ReportExportService(
+          consolidated,
+          inventory,
+          exporter,
+          config.get('LAB_TIMEZONE', { infer: true }),
+        ),
+    },
     { provide: InventoryReportSource, useClass: LookupInventoryReportSource },
     {
       provide: InventoryReportsService,

@@ -1,3 +1,4 @@
+import readXlsxFile from 'read-excel-file/node';
 import { startE2eApp } from './helpers/e2e-app.js';
 
 const REPORT = '/api/reports/consolidated';
@@ -378,6 +379,165 @@ describe('Reportes: consolidado de piezas fresadas (e2e)', () => {
         .expect(422);
       await e2e.asAdmin(api().get(`${INV}/purchases`)).expect(400);
       await e2e.asAdmin(api().get(`${INV}/stock?materialId=no`)).expect(400);
+    });
+  });
+
+  describe('Excel export (#42)', () => {
+    const range = 'from=2026-12-10&to=2027-12-09';
+    const XLSX =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const ROUTES = [
+      'consolidated/export?' + range,
+      'inventory/stock/export',
+      'inventory/in-use/export',
+      `inventory/movements/export?${range}`,
+      `inventory/usage-times/export?${range}`,
+      `inventory/purchases/export?${range}`,
+    ];
+    const download = async (path: string) => {
+      const res = await e2e
+        .asAdmin(api().get(`/api/reports/${path}`))
+        .buffer(true)
+        .parse((response, done) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (c: Buffer) => chunks.push(c));
+          response.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      return {
+        headers: res.headers,
+        sheets: await readXlsxFile(res.body as Buffer),
+      };
+    };
+    const json = async (path: string) =>
+      (await e2e.asAdmin(api().get(`/api/reports/${path}`)).expect(200)).body;
+    const sheet = (
+      file: { sheets: { sheet: string; data: unknown[][] }[] },
+      name: string,
+    ) => file.sheets.find((s) => s.sheet === name)!.data;
+
+    it('every export is ADMIN only', async () => {
+      for (const route of ROUTES) {
+        await api().get(`/api/reports/${route}`).expect(401);
+        await e2e.asTech(api().get(`/api/reports/${route}`)).expect(403);
+      }
+    });
+
+    it('every export downloads a real .xlsx with its name', async () => {
+      for (const route of ROUTES) {
+        const { headers, sheets } = await download(route);
+        expect(headers['content-type']).toContain(XLSX);
+        expect(headers['content-disposition']).toMatch(
+          /^attachment; filename="[a-z-]+_[\d-]+(_[\d-]+)?\.xlsx"$/,
+        );
+        expect(sheets.length).toBeGreaterThan(0);
+      }
+    });
+
+    it('the consolidated file has the same numbers as the report on screen', async () => {
+      const screen = await json(`consolidated?${range}`);
+      const file = await download(`consolidated/export?${range}`);
+      expect(sheet(file, 'Resumen')[1]).toEqual([
+        '2026-12-10',
+        '2027-12-09',
+        screen.total,
+      ]);
+      expect(sheet(file, 'Por material').slice(1)).toEqual(
+        screen.byMaterial.map((m: { key: string; pieces: number }) => [
+          m.key,
+          m.pieces,
+        ]),
+      );
+      expect(sheet(file, 'Por procedimiento').slice(1)).toEqual(
+        screen.byProcedure.map((m: { key: string; pieces: number }) => [
+          m.key,
+          m.pieces,
+        ]),
+      );
+      expect(sheet(file, 'Por día')).toHaveLength(screen.byDay.length + 1);
+      expect(sheet(file, 'Por área').slice(1)).toEqual([
+        ['Laboratorio', screen.byArea[0].pieces],
+        ['Clínica', screen.byArea[1].pieces],
+      ]);
+    });
+
+    it('the inventory files have the same rows as their screen reports', async () => {
+      const stock = await json('inventory/stock');
+      expect(
+        sheet(await download('inventory/stock/export'), 'Existencias'),
+      ).toHaveLength(stock.items.length + 2); // encabezado + total
+
+      const movements = await json(`inventory/movements?${range}`);
+      expect(
+        sheet(
+          await download(`inventory/movements/export?${range}`),
+          'Movimientos',
+        )
+          .slice(1)
+          .map((r) => r[5]),
+      ).toEqual(movements.items.map((i: { quantity: number }) => i.quantity));
+
+      const usage = await json(`inventory/usage-times?${range}`);
+      const usageFile = await download(`inventory/usage-times/export?${range}`);
+      expect(sheet(usageFile, 'Usos terminados')).toHaveLength(usage.uses + 1);
+      expect(sheet(usageFile, 'Promedios')[1]).toEqual([
+        'Todos',
+        usage.uses,
+        usage.averageDays,
+      ]);
+
+      const purchases = await json(`inventory/purchases?${range}`);
+      const purchasesFile = await download(
+        `inventory/purchases/export?${range}`,
+      );
+      expect(sheet(purchasesFile, 'Proveedores').slice(1)).toEqual(
+        purchases.suppliers.map(
+          (s: { supplier: string; invoices: number; discs: number }) => [
+            s.supplier,
+            s.invoices,
+            s.discs,
+          ],
+        ),
+      );
+      const inUse = await json('inventory/in-use');
+      expect(
+        sheet(await download('inventory/in-use/export'), 'Discos en uso'),
+      ).toHaveLength(inUse.total + 1);
+    });
+
+    it('has no patient or client data, only what the reports hold, and the filters carry over', async () => {
+      for (const route of ROUTES) {
+        const { sheets } = await download(route);
+        expect(JSON.stringify(sheets)).not.toMatch(/Cliente Rep|Dra\. Demo/);
+      }
+      const onlyPmma = (
+        await e2e.prisma.catalogItem.findFirstOrThrow({
+          where: { name: 'PMMA' },
+        })
+      ).id;
+      const filtered = await download(
+        `inventory/movements/export?${range}&materialId=${onlyPmma}`,
+      );
+      const materials = new Set(
+        sheet(filtered, 'Movimientos')
+          .slice(1)
+          .map((r) => r[3]),
+      );
+      expect([...materials]).toEqual(['PMMA']);
+    });
+
+    it('refuses bad ranges like the screen reports do (a JSON error, not a file)', async () => {
+      const res = await e2e
+        .asAdmin(
+          api().get(
+            '/api/reports/consolidated/export?from=2026-02-30&to=2026-03-01',
+          ),
+        )
+        .expect(422);
+      expect(res.body.code).toBe('REPORT_DATE_INVALID');
+      await e2e
+        .asAdmin(api().get('/api/reports/inventory/purchases/export'))
+        .expect(400);
     });
   });
 });

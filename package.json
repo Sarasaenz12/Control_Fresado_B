@@ -47,6 +47,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "unpdf": "^3.0.0",
+    "write-excel-file": "^4.1.13",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -67,8 +68,7 @@
     "supertest": "^7.0.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
-    "vitest": "^4.1.2",
-    "write-excel-file": "^4.1.13"
+    "vitest": "^4.1.2"
   },
   "prisma": {
     "seed": "node --experimental-strip-types prisma/seed.ts"
