@@ -5,6 +5,7 @@ import {
   UserRepository,
   type NewUser,
 } from '../application/user-repository.js';
+import { revokesSessions } from '../domain/revokes-sessions.js';
 import type { UserRecord } from '../domain/user.js';
 
 @Injectable()
@@ -48,6 +49,10 @@ export class PrismaUserRepository extends UserRepository {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.user.findUniqueOrThrow({ where: { id } });
       const updated = await tx.user.update({ where: { id }, data: patch });
+      // Misma transacción: el cambio y el cierre de sesiones ocurren juntos o no ocurren.
+      if (revokesSessions(current, patch)) {
+        await tx.refreshSession.deleteMany({ where: { userId: id } });
+      }
       const { passwordHash, ...visible } = patch;
       const { before, after } = diffFields(current, visible);
       await writeAudit(tx, {

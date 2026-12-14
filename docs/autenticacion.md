@@ -7,8 +7,8 @@ Decisiones del módulo `auth` (issue #8). No hay registro público: los usuarios
 | Endpoint | Qué hace |
 |---|---|
 | `POST /api/auth/login` | Correo + contraseña → `{ user, accessToken }` y cookie `refresh_token` |
-| `POST /api/auth/refresh` | Con la cookie → nueva sesión (rota la cookie) |
-| `POST /api/auth/logout` | Borra la cookie (204) |
+| `POST /api/auth/refresh` | Con la cookie → nueva sesión (renueva la cookie y la vigencia de la sesión) |
+| `POST /api/auth/logout` | Revoca la sesión en el servidor y borra la cookie (204) |
 
 - **Token de acceso** (15 min, `ACCESS_TOKEN_TTL_SECONDS`): viaja en el cuerpo; el frontend lo guarda **solo en memoria** y lo manda en `Authorization: Bearer`. No se usa `localStorage`: un XSS lo robaría.
 - **Token de refresco** (7 días, `REFRESH_TOKEN_TTL_SECONDS`): solo en cookie `HttpOnly`, `SameSite=Strict`, `Secure` en producción y `Path=/api/auth`. JavaScript no la lee y no viaja en el resto de peticiones.
@@ -24,8 +24,9 @@ Decisiones del módulo `auth` (issue #8). No hay registro público: los usuarios
 
 ## Compromisos conocidos
 
-- Cerrar sesión borra la cookie del navegador, pero no invalida el token en el servidor (es sin estado). Con tokens de 7 días y dos usuarios es aceptable; si se necesita revocación inmediata, se añade una tabla de sesiones.
-- El token de acceso vive hasta 15 min aunque se desactive al usuario; la desactivación se nota en el siguiente `refresh`.
+- **Sesiones revocables:** cada inicio de sesión crea una fila en `RefreshSession` y el token de refresco lleva su id (`jti`). El token solo vale mientras esa sesión exista: `logout` la borra (solo la de ese dispositivo), y cambiar la contraseña, cambiar el rol o desactivar a la persona borra **todas** las suyas, en la misma transacción que el cambio. Un refresh token robado deja de servir al cerrar sesión. Reactivar a alguien no resucita sesiones viejas. Las sesiones vencidas se limpian al iniciar sesión.
+- Al desplegar esta versión, los refresh tokens anteriores (sin `jti`) dejan de valer: cada persona inicia sesión una vez de nuevo.
+- El token de acceso (sin estado) vive hasta 15 min aunque se revoque la sesión o se desactive al usuario; el efecto se nota en el siguiente `refresh`.
 
 ## Roles y permisos (issue #9)
 

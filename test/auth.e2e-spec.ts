@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
@@ -125,6 +126,66 @@ describe('Auth (e2e)', () => {
         .post('/api/auth/refresh')
         .set('Cookie', 'refresh_token=garbage')
         .expect(401);
+    });
+
+    it('logout revokes the session on the server: the stolen cookie stops working', async () => {
+      const first = await login('tech@test.lab').expect(200);
+      const cookie = first.headers['set-cookie'] as unknown as string[];
+      await request(app.getHttpServer())
+        .post('/api/auth/logout')
+        .set('Cookie', cookie)
+        .expect(204);
+      await request(app.getHttpServer())
+        .post('/api/auth/refresh')
+        .set('Cookie', cookie)
+        .expect(401);
+    });
+
+    it('deactivating and reactivating a user does not bring old sessions back', async () => {
+      const adminToken = (await login('admin@test.lab')).body
+        .accessToken as string;
+      const first = await login('tech@test.lab').expect(200);
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { email: 'tech@test.lab' },
+      });
+      for (const active of [false, true]) {
+        await request(app.getHttpServer())
+          .patch(`/api/users/${user.id}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ active })
+          .expect(200);
+      }
+      await request(app.getHttpServer())
+        .post('/api/auth/refresh')
+        .set('Cookie', first.headers['set-cookie'] as unknown as string[])
+        .expect(401);
+    });
+
+    it('a password change closes every session of that user', async () => {
+      const adminToken = (await login('admin@test.lab')).body
+        .accessToken as string;
+      const first = await login('tech@test.lab').expect(200);
+      const second = await login('tech@test.lab').expect(200);
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { email: 'tech@test.lab' },
+      });
+      await request(app.getHttpServer())
+        .put(`/api/users/${user.id}/password`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ password: `Nueva-${randomUUID()}` })
+        .expect(204);
+      for (const session of [first, second]) {
+        await request(app.getHttpServer())
+          .post('/api/auth/refresh')
+          .set('Cookie', session.headers['set-cookie'] as unknown as string[])
+          .expect(401);
+      }
+      // restaura la clave original para el resto de las pruebas
+      await request(app.getHttpServer())
+        .put(`/api/users/${user.id}/password`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ password: PASSWORD })
+        .expect(204);
     });
 
     it('answers 401 once the user has been deactivated', async () => {

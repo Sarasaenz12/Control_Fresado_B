@@ -67,7 +67,7 @@
             "description": ""
           }
         },
-        "summary": "Cierra la sesión (borra la cookie de refresco)",
+        "summary": "Cierra la sesión: la revoca en el servidor y borra la cookie",
         "tags": [
           "auth"
         ]

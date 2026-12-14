@@ -21,14 +21,15 @@ describe('JoseTokenService', () => {
   });
 
   it('round-trips the refresh token', async () => {
-    const token = await tokens.issueRefresh('u1');
+    const token = await tokens.issueRefresh('u1', 's1');
     await expect(tokens.verifyRefresh(token)).resolves.toEqual({
       userId: 'u1',
+      sessionId: 's1',
     });
   });
 
   it('a refresh token cannot be used as an access token, nor the reverse', async () => {
-    const refresh = await tokens.issueRefresh('u1');
+    const refresh = await tokens.issueRefresh('u1', 's1');
     const access = await tokens.issueAccess({ userId: 'u1', role: 'ADMIN' });
     await expect(tokens.verifyAccess(refresh)).rejects.toBeInstanceOf(
       Unauthenticated,
