@@ -44,6 +44,32 @@ describe('Security hardening (e2e)', () => {
     expect(last.body).toMatchObject({ status: 429, code: 'TOO_MANY_REQUESTS' });
   });
 
+  it('CORS: responde solo al origen configurado, con credenciales', async () => {
+    const allowed = await api()
+      .options('/api/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(allowed.headers['access-control-allow-origin']).toBe(
+      'http://localhost:5173',
+    );
+    expect(allowed.headers['access-control-allow-credentials']).toBe('true');
+
+    const denied = await api()
+      .options('/api/auth/login')
+      .set('Origin', 'https://malo.example')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(denied.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('rechaza renovar o cerrar sesión desde otro origen y no deja guardar las respuestas', async () => {
+    const res = await api()
+      .post('/api/auth/refresh')
+      .set('Origin', 'https://malo.example')
+      .expect(403);
+    expect(res.body).toMatchObject({ status: 403, code: 'FORBIDDEN_ORIGIN' });
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
   it('el límite de sesión no afecta al resto de rutas', async () => {
     await api().get('/api/health').expect(200);
   });

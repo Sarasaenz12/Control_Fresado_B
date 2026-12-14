@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseCorsOrigins } from '../common/security/cors.js';
 
 const schema = z.object({
   NODE_ENV: z
@@ -6,7 +7,21 @@ const schema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatoria'),
-  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  // Orígenes del frontend separados por coma (esquema://host[:puerto]); sin comodines ni rutas.
+  CORS_ORIGIN: z
+    .string()
+    .default('http://localhost:5173')
+    .superRefine((value, ctx) => {
+      try {
+        parseCorsOrigins(value);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            error instanceof Error ? error.message : 'CORS_ORIGIN inválida',
+        });
+      }
+    }),
   // Secretos distintos para el token de acceso y el de refresco; sin valor por defecto a propósito.
   JWT_ACCESS_SECRET: z
     .string()

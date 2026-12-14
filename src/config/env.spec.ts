@@ -17,6 +17,19 @@ describe('validateEnv', () => {
     expect(env.LAB_TIMEZONE).toBe('America/Bogota');
   });
 
+  it('rejects a wildcard or malformed CORS_ORIGIN', () => {
+    expect(() => validateEnv({ ...base, CORS_ORIGIN: '*' })).toThrow(
+      /CORS_ORIGIN/,
+    );
+    expect(() =>
+      validateEnv({ ...base, CORS_ORIGIN: 'https://app.vantia.co/ruta' }),
+    ).toThrow(/CORS_ORIGIN/);
+    expect(
+      validateEnv({ ...base, CORS_ORIGIN: 'https://a.co,https://b.co' })
+        .CORS_ORIGIN,
+    ).toBe('https://a.co,https://b.co');
+  });
+
   it('validates the laboratory time zone', () => {
     expect(validateEnv({ ...base, LAB_TIMEZONE: 'UTC' }).LAB_TIMEZONE).toBe(
       'UTC',
