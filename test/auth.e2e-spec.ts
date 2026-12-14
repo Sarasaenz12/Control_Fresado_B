@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
@@ -143,9 +144,9 @@ describe('Auth (e2e)', () => {
     it('deactivating and reactivating a user does not bring old sessions back', async () => {
       const adminToken = (await login('admin@test.lab')).body
         .accessToken as string;
-      const first = await login('locked@test.lab').expect(200);
+      const first = await login('tech@test.lab').expect(200);
       const user = await prisma.user.findUniqueOrThrow({
-        where: { email: 'locked@test.lab' },
+        where: { email: 'tech@test.lab' },
       });
       for (const active of [false, true]) {
         await request(app.getHttpServer())
@@ -171,7 +172,7 @@ describe('Auth (e2e)', () => {
       await request(app.getHttpServer())
         .put(`/api/users/${user.id}/password`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ password: 'una-clave-nueva-larga-1' })
+        .send({ password: `Nueva-${randomUUID()}` })
         .expect(204);
       for (const session of [first, second]) {
         await request(app.getHttpServer())
