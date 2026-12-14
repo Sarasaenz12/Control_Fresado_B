@@ -13,7 +13,6 @@ async function bootstrap() {
   if (config.get('TRUST_PROXY')) app.set('trust proxy', 1);
   configureApp(app);
   if (config.get('NODE_ENV') !== 'production') mountDocs(app);
-  app.enableCors({ origin: config.get('CORS_ORIGIN').split(',') });
   app.enableShutdownHooks();
   await app.listen(config.get('PORT'));
 }

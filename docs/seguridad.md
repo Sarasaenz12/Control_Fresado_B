@@ -22,9 +22,12 @@ El contador vive en memoria del proceso: con varias réplicas, cada una cuenta p
 
 Con `TRUST_PROXY=true` la IP sale de `X-Forwarded-For` (un salto de confianza). Sin esto, todos los clientes compartirían la IP del proxy y se bloquearían entre sí. Actívalo solo si hay un proxy de confianza delante: de lo contrario cualquiera podría falsear su IP.
 
-## CORS
+## CORS y origen de las peticiones
 
-Solo los orígenes de `CORS_ORIGIN` (separados por coma). En producción defínelo con el dominio real del frontend.
+- `CORS_ORIGIN`: orígenes del frontend separados por coma, con la forma `https://app.ejemplo.co` (esquema, host y puerto opcional). **Se valida al arrancar:** un `*`, una ruta, una barra final o un valor mal escrito hacen que la API no arranque, en vez de abrirse en silencio. En producción pon solo el dominio real.
+- Solo esos orígenes reciben respuesta CORS, con credenciales (la cookie de refresco), los métodos `GET POST PUT PATCH DELETE` y las cabeceras `Authorization` y `Content-Type`. El navegador guarda el preflight 10 minutos.
+- **Defensa contra CSRF:** además de `SameSite=Strict`, `POST /api/auth/refresh` y `/api/auth/logout` responden `403 FORBIDDEN_ORIGIN` si traen un `Origin` que no está en la lista.
+- Todas las respuestas de `/api` llevan `Cache-Control: no-store` (la documentación interactiva queda fuera): ni el navegador ni un proxy guardan datos de sesión o del laboratorio.
 
 ## Secretos y registros
 
