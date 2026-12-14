@@ -52,18 +52,24 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token = (req.cookies as Record<string, string> | undefined)?.[
-      REFRESH_COOKIE
-    ];
-    return this.respond(res, await this.auth.refresh(token));
+    return this.respond(res, await this.auth.refresh(this.cookieOf(req)));
   }
 
   @Public()
   @Post('logout')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Cierra la sesión (borra la cookie de refresco)' })
-  logout(@Res({ passthrough: true }) res: Response) {
+  @ApiOperation({
+    summary: 'Cierra la sesión: la revoca en el servidor y borra la cookie',
+  })
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.auth.logout(this.cookieOf(req));
     res.clearCookie(REFRESH_COOKIE, this.cookieOptions);
+  }
+
+  private cookieOf(req: Request): string | undefined {
+    return (req.cookies as Record<string, string> | undefined)?.[
+      REFRESH_COOKIE
+    ];
   }
 
   /** Guarda el refresh token en la cookie y devuelve el resto de la sesión. */

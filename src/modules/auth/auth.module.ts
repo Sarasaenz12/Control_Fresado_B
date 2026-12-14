@@ -3,7 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { PasswordHasher } from '../../common/security/password-hasher.js';
 import type { Env } from '../../config/env.js';
-import { UsersLookup, UsersModule } from '../users/index.js';
+import { UsersLookup, UserSessions, UsersModule } from '../users/index.js';
 import { AuthService } from './application/auth.service.js';
 import { TokenService } from './application/token-service.js';
 import { AuthController } from './auth.controller.js';
@@ -39,13 +39,30 @@ const LOCK_MS = 15 * 60_000;
     },
     {
       provide: AuthService,
-      inject: [UsersLookup, PasswordHasher, TokenService, LoginThrottle],
+      inject: [
+        UsersLookup,
+        PasswordHasher,
+        TokenService,
+        LoginThrottle,
+        UserSessions,
+        ConfigService,
+      ],
       useFactory: (
         users: UsersLookup,
         hasher: PasswordHasher,
         tokens: TokenService,
         throttle: LoginThrottle,
-      ) => new AuthService(users, hasher, tokens, throttle),
+        sessions: UserSessions,
+        config: ConfigService<Env, true>,
+      ) =>
+        new AuthService(
+          users,
+          hasher,
+          tokens,
+          throttle,
+          sessions,
+          config.get('REFRESH_TOKEN_TTL_SECONDS'),
+        ),
     },
     // Guards globales, en este orden: primero sesión (401), después rol (403).
     { provide: APP_GUARD, useClass: JwtAuthGuard },

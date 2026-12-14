@@ -9,9 +9,11 @@ export interface AccessClaims {
 export abstract class TokenService {
   /** Token corto que acompaña cada petición. */
   abstract issueAccess(claims: AccessClaims): Promise<string>;
-  /** Token largo, solo sirve para pedir otro de acceso. */
-  abstract issueRefresh(userId: string): Promise<string>;
+  /** Token largo, solo sirve para pedir otro de acceso; lleva el id de su sesión (si la sesión se borra, deja de valer). */
+  abstract issueRefresh(userId: string, sessionId: string): Promise<string>;
   /** Lanza `Unauthenticated` si el token es inválido, vencido o de otro tipo. */
   abstract verifyAccess(token: string): Promise<AccessClaims>;
-  abstract verifyRefresh(token: string): Promise<{ userId: string }>;
+  abstract verifyRefresh(
+    token: string,
+  ): Promise<{ userId: string; sessionId: string }>;
 }

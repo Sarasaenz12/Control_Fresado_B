@@ -34,9 +34,9 @@ export class JoseTokenService extends TokenService {
     );
   }
 
-  issueRefresh(userId: string) {
+  issueRefresh(userId: string, sessionId: string) {
     return this.sign(
-      {},
+      { jti: sessionId },
       userId,
       this.config.refreshSecret,
       this.config.refreshTtlSeconds,
@@ -51,7 +51,9 @@ export class JoseTokenService extends TokenService {
 
   async verifyRefresh(token: string) {
     const payload = await this.verify(token, this.config.refreshSecret);
-    return { userId: payload.sub };
+    // Sin id de sesión (un token anterior a la revocación) no se acepta: la persona inicia sesión de nuevo.
+    if (!payload.jti) throw new Unauthenticated();
+    return { userId: payload.sub, sessionId: payload.jti };
   }
 
   private sign(

@@ -40,6 +40,19 @@ model User {
   productionChanges     ProductionChange[]
   auditEntries          AuditEntry[]
   burnedNumbers         BurnedNumber[]
+  refreshSessions       RefreshSession[]
+}
+
+/// Sesión de refresco: el token lleva su id; borrarla la revoca (cerrar sesión, cambio de clave, rol o baja).
+model RefreshSession {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 /// Listas administrables (material, marca, tipo de disco, color) que usan las referencias.
