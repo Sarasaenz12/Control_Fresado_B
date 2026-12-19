@@ -2216,6 +2216,21 @@
         ]
       }
     },
+    "/api/verification/overview": {
+      "get": {
+        "operationId": "VerificationOverviewController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Resumen para el Inicio: órdenes por estado de verificación y las que faltan por verificar, la más reciente primero",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
     "/api/reprocesses": {
       "get": {
         "operationId": "VerificationOverviewController_reprocesses",

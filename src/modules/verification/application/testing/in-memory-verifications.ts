@@ -88,6 +88,7 @@ export class InMemoryOrderDirectory extends OrderDirectory {
       id: string;
       number?: string;
       client?: string;
+      receivedAt?: Date;
       area: Area;
       procedures: {
         id: string;
@@ -100,12 +101,26 @@ export class InMemoryOrderDirectory extends OrderDirectory {
     super();
   }
 
-  /** Número y cliente son opcionales en las pruebas: por defecto, el id y «Cliente». */
+  /**
+   * Número, cliente y llegada son opcionales en las pruebas: por defecto, el id, «Cliente» y un día por posición
+   * (la última orden de la lista es la más reciente).
+   */
   get(orderId: string) {
-    const order = this.orders.find((o) => o.id === orderId);
-    return Promise.resolve(
-      order ? { number: order.id, client: 'Cliente', ...order } : null,
-    );
+    const index = this.orders.findIndex((o) => o.id === orderId);
+    return Promise.resolve(index < 0 ? null : this.snapshot(index));
+  }
+
+  listAll() {
+    return Promise.resolve(this.orders.map((_, i) => this.snapshot(i)));
+  }
+
+  private snapshot(index: number) {
+    return {
+      number: this.orders[index].id,
+      client: 'Cliente',
+      receivedAt: new Date(Date.UTC(2026, 11, index + 1)),
+      ...this.orders[index],
+    };
   }
 
   find(orderId: string, procedureId: string) {

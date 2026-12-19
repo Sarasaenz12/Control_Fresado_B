@@ -374,6 +374,28 @@ describe('Milling verification (e2e)', () => {
       .expect(404);
   });
 
+  it('summarizes every order by verification status and lists what is left to verify; closed to technicians', async () => {
+    const res = await e2e
+      .asAdmin(api().get('/api/verification/overview'))
+      .expect(200);
+    expect(res.body.counts).toMatchObject({
+      DISCREPANCIES: expect.any(Number),
+      COMPLETE: expect.any(Number),
+    });
+    expect(res.body.counts.DISCREPANCIES).toBeGreaterThanOrEqual(1); // la orden con la Corona de más
+    expect(res.body.counts.COMPLETE).toBeGreaterThanOrEqual(1); // la de clínica
+    const ids = (
+      res.body.toVerify as { orderId: string; status: string }[]
+    ).map((o) => o.orderId);
+    expect(ids).not.toContain(clinicOrderId);
+    expect(
+      (res.body.toVerify as { status: string }[]).every((o) =>
+        ['PENDING', 'PARTIAL'].includes(o.status),
+      ),
+    ).toBe(true);
+    await e2e.asTech(api().get('/api/verification/overview')).expect(403);
+  });
+
   it('404 for the status of an unknown order', async () => {
     await e2e
       .asAdmin(

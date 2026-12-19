@@ -362,3 +362,39 @@ describe('VerificationService.listByDisc', () => {
     });
   });
 });
+
+describe('VerificationService.overview', () => {
+  it('counts every order by its verification status and lists the ones still to verify, newest first', async () => {
+    const { service } = setup();
+    const before = await service.overview();
+    expect(before.counts).toEqual({
+      PENDING: 2,
+      PARTIAL: 0,
+      DISCREPANCIES: 0,
+      COMPLETE: 0,
+      NOT_REQUIRED: 0,
+    });
+    expect(before.toVerify.map((o) => o.orderId)).toEqual([
+      'clinic-order',
+      'lab-order',
+    ]);
+    expect(before.toVerify[1]).toMatchObject({
+      orderNumber: 'lab-order',
+      client: 'Cliente',
+      area: 'LAB',
+      status: 'PENDING',
+      requested: 4,
+      valid: 0,
+    });
+
+    await service.verify(
+      'clinic-order',
+      'bridge',
+      { discId: 'j-01', pieces: 3 },
+      'camila',
+    );
+    const after = await service.overview();
+    expect(after.counts).toMatchObject({ PENDING: 1, COMPLETE: 1 });
+    expect(after.toVerify.map((o) => o.orderId)).toEqual(['lab-order']);
+  });
+});

@@ -26,6 +26,15 @@ export class VerificationOverviewController {
     return this.verification.discrepancies();
   }
 
+  @Get('verification/overview')
+  @ApiOperation({
+    summary:
+      'Resumen para el Inicio: órdenes por estado de verificación y las que faltan por verificar, la más reciente primero',
+  })
+  overview() {
+    return this.verification.overview();
+  }
+
   @Get('reprocesses')
   @ApiOperation({
     summary:
