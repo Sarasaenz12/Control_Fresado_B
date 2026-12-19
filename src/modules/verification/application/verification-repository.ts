@@ -36,6 +36,8 @@ export abstract class VerificationRepository {
   abstract findById(id: string): Promise<VerificationRecord | null>;
   /** De la orden, en el orden en que se confirmaron. */
   abstract listByOrder(orderId: string): Promise<VerificationRecord[]>;
+  /** Las vigentes (sin revertir) de todas las órdenes. */
+  abstract listActive(): Promise<VerificationRecord[]>;
   /** Marca como revertida una verificación vigente. Lanza `Conflict` (`ALREADY_REVERTED`) si ya lo estaba. */
   abstract revert(input: RevertInput): Promise<VerificationRecord>;
 }

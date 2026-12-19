@@ -153,3 +153,44 @@ describe('ReprocessService.list', () => {
     });
   });
 });
+
+describe('ReprocessService.listAll', () => {
+  it('lists every reprocess, newest first, with its order and procedure', async () => {
+    const { service, original } = await setup();
+    const first = await service.register(
+      'o1',
+      'crown',
+      {
+        originalVerificationId: original.id,
+        discId: 'd1',
+        pieces: 1,
+        reason: 'Se fracturó',
+      },
+      'camila',
+    );
+    const second = await service.register(
+      'o1',
+      'crown',
+      {
+        originalVerificationId: original.id,
+        discId: 'd2',
+        pieces: 1,
+        reason: 'Color equivocado',
+      },
+      'camila',
+    );
+    await service.revert('o1', first.id, 'Registro duplicado', 'camila');
+
+    const all = await service.listAll();
+
+    expect(all.map((r) => r.id)).toEqual([second.id, first.id]);
+    expect(all[0]).toMatchObject({
+      orderNumber: 'o1',
+      client: 'Cliente',
+      area: 'LAB',
+      workType: 'Corona',
+      reason: 'Color equivocado',
+    });
+    expect(all[1]).toMatchObject({ revertReason: 'Registro duplicado' });
+  });
+});

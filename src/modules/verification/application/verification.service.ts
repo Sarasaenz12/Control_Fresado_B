@@ -4,7 +4,11 @@ import {
 } from '../../../common/errors/domain-error.js';
 import { normalizeReason } from '../domain/reason.js';
 import { reasonRequired } from './reason-required.js';
-import { assessOrder, type OrderAssessment } from '../domain/discrepancies.js';
+import {
+  assessOrder,
+  type LineAssessment,
+  type OrderAssessment,
+} from '../domain/discrepancies.js';
 import {
   areaWarning,
   discAreaOf,
@@ -36,6 +40,21 @@ export interface VerificationView {
   revertedAt: string | null;
   revertedById: string | null;
   revertReason: string | null;
+}
+
+/** Un procedimiento con piezas de menos o de más, con su orden: la bandeja de discrepancias. */
+export interface DiscrepancyView {
+  orderId: string;
+  orderNumber: string;
+  client: string;
+  area: Area;
+  procedureId: string;
+  workType: string;
+  requested: number;
+  valid: number;
+  /** `valid - requested`: negativo = faltan, positivo = sobran. */
+  difference: number;
+  discrepancy: NonNullable<LineAssessment['discrepancy']>;
 }
 
 const toView = (v: VerificationRecord): VerificationView => ({
@@ -166,6 +185,43 @@ export class VerificationService {
       verified.filter((v) => v.revertedAt === null),
       reprocessed.filter((r) => r.revertedAt === null),
     );
+  }
+
+  /**
+   * Discrepancias de todas las órdenes (RF-012): solo puede haberlas en una orden con verificaciones vigentes, así que se
+   * evalúan esas, con la misma regla que el estado de cada orden. Se corrigen solas al confirmar la pieza que faltaba.
+   * Por número de orden, la más antigua primero.
+   */
+  async discrepancies(): Promise<DiscrepancyView[]> {
+    const orderIds = [
+      ...new Set((await this.verifications.listActive()).map((v) => v.orderId)),
+    ];
+    const found = await Promise.all(
+      orderIds.map(async (orderId) => {
+        const [order, assessment] = await Promise.all([
+          this.orders.get(orderId),
+          this.status(orderId).catch(() => null),
+        ]);
+        if (!order || !assessment) return [];
+        return assessment.lines
+          .filter((l) => l.discrepancy !== null)
+          .map((l): DiscrepancyView => ({
+            orderId: order.id,
+            orderNumber: order.number,
+            client: order.client,
+            area: order.area,
+            procedureId: l.procedureId,
+            workType: l.workType,
+            requested: l.requested,
+            valid: l.valid,
+            difference: l.difference,
+            discrepancy: l.discrepancy!,
+          }));
+      }),
+    );
+    return found
+      .flat()
+      .sort((a, b) => a.orderNumber.localeCompare(b.orderNumber));
   }
 
   private async requireOrder(orderId: string) {

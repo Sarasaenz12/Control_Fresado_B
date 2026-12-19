@@ -324,6 +324,31 @@ describe('Milling verification (e2e)', () => {
     });
   });
 
+  it('lists the discrepancies of every order with its number and client; closed to technicians', async () => {
+    const res = await e2e.asAdmin(api().get('/api/discrepancies')).expect(200);
+    const crown = (res.body as { procedureId: string }[]).find(
+      (d) => d.procedureId === procedureId('Corona'),
+    );
+    expect(crown).toMatchObject({
+      orderId: order.id,
+      client: 'Cliente Verif',
+      area: 'LAB',
+      workType: 'Corona',
+      requested: 3,
+      valid: 4,
+      difference: 1,
+      discrepancy: 'EXCESS',
+    });
+    // la orden de clínica está completa: no aparece
+    expect(
+      (res.body as { orderId: string }[]).some(
+        (d) => d.orderId === clinicOrderId,
+      ),
+    ).toBe(false);
+    await e2e.asTech(api().get('/api/discrepancies')).expect(403);
+    await api().get('/api/discrepancies').expect(401);
+  });
+
   it('404 for the status of an unknown order', async () => {
     await e2e
       .asAdmin(
@@ -407,6 +432,19 @@ describe('Milling verification (e2e)', () => {
         .asAdmin(api().get(`/api/orders/${order.id}/reprocesses`))
         .expect(200);
       expect(list.body).toHaveLength(1);
+    });
+
+    it('lists every reprocess, newest first, with its order and procedure; closed to technicians', async () => {
+      const res = await e2e.asAdmin(api().get('/api/reprocesses')).expect(200);
+      expect(res.body[0]).toMatchObject({
+        orderId: order.id,
+        client: 'Cliente Verif',
+        area: 'LAB',
+        workType: 'Corona',
+        reason: 'Fresa rota en la pieza',
+      });
+      expect(typeof res.body[0].orderNumber).toBe('string');
+      await e2e.asTech(api().get('/api/reprocesses')).expect(403);
     });
 
     it('requires a reason and validates the rest', async () => {

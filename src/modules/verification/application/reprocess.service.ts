@@ -6,7 +6,11 @@ import { normalizeReprocessReason } from '../domain/reprocess.js';
 import { normalizeReason } from '../domain/reason.js';
 import { reasonRequired } from './reason-required.js';
 import { findVerificationProblem } from '../domain/verification.js';
-import { DiscDirectory, OrderDirectory } from './directories.js';
+import {
+  DiscDirectory,
+  OrderDirectory,
+  type OrderSnapshot,
+} from './directories.js';
 import {
   ReprocessRepository,
   type ReprocessRecord,
@@ -28,6 +32,14 @@ export interface ReprocessView {
   revertedAt: string | null;
   revertedById: string | null;
   revertReason: string | null;
+}
+
+/** Un reproceso con su orden y su procedimiento: la lista de todos los reprocesos. */
+export interface ReprocessListItem extends ReprocessView {
+  orderNumber: string;
+  client: string;
+  area: OrderSnapshot['area'];
+  workType: string;
 }
 
 const toView = (r: ReprocessRecord): ReprocessView => ({
@@ -146,6 +158,30 @@ export class ReprocessService {
         at: this.now(),
       }),
     );
+  }
+
+  /** Todos los reprocesos, vigentes y revertidos, los más recientes primero, con su orden y su procedimiento. */
+  async listAll(): Promise<ReprocessListItem[]> {
+    const rows = await this.reprocesses.listAll();
+    const orders = new Map<string, OrderSnapshot | null>();
+    for (const orderId of new Set(rows.map((r) => r.orderId))) {
+      orders.set(orderId, await this.orders.get(orderId));
+    }
+    return rows.flatMap((r) => {
+      const order = orders.get(r.orderId);
+      if (!order) return [];
+      return [
+        {
+          ...toView(r),
+          orderNumber: order.number,
+          client: order.client,
+          area: order.area,
+          workType:
+            order.procedures.find((p) => p.id === r.procedureId)?.workType ??
+            '',
+        },
+      ];
+    });
   }
 
   async list(orderId: string): Promise<ReprocessView[]> {

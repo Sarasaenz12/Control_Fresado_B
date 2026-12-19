@@ -6,6 +6,9 @@ import type {
 
 export interface OrderSnapshot {
   id: string;
+  /** Número de la orden (`00026`) y cliente: para mostrarla en listas de varias órdenes. */
+  number: string;
+  client: string;
   area: Area;
   procedures: {
     id: string;
