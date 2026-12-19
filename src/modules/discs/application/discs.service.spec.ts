@@ -483,3 +483,52 @@ describe('DiscsService.correctNumber', () => {
     ).rejects.toBeInstanceOf(NotFound);
   });
 });
+
+describe('DiscsService.history', () => {
+  it('returns the intake and every use, newest first, with names', async () => {
+    const { service, repo } = setup(
+      disc('d1', { series: 'NUMERIC', sequence: 228 }),
+    );
+    repo.intakes.set('d1', {
+      id: 'i1',
+      supplier: 'Proveedor Demo',
+      invoiceNumber: 'FV-10',
+      date: '2026-12-01',
+    });
+    await service.deliver('d1', 'edgar', 'camila');
+    await service.returnDisc('d1', '2026-12-11', 'REUSABLE', 'camila');
+    await service.deliver('d1', 'edgar', 'camila');
+
+    const h = await service.history('d1');
+    expect(h.intake).toEqual({
+      id: 'i1',
+      supplier: 'Proveedor Demo',
+      invoiceNumber: 'FV-10',
+      date: '2026-12-01',
+    });
+    expect(h.uses).toEqual([
+      {
+        deliveredAt: NOW.toISOString(),
+        recipient: 'Edgar',
+        deliveredBy: 'Camila',
+        endedOn: null,
+        outcome: null,
+        returnedBy: null,
+      },
+      {
+        deliveredAt: NOW.toISOString(),
+        recipient: 'Edgar',
+        deliveredBy: 'Camila',
+        endedOn: '2026-12-11',
+        outcome: 'REUSABLE',
+        returnedBy: 'Camila',
+      },
+    ]);
+  });
+
+  it('a disc never delivered has no uses; an unknown disc is 404', async () => {
+    const { service } = setup(disc('d1'));
+    expect((await service.history('d1')).uses).toEqual([]);
+    await expect(service.history('nope')).rejects.toBeInstanceOf(NotFound);
+  });
+});

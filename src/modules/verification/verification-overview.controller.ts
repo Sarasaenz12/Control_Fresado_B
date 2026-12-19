@@ -1,10 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
+import { z } from 'zod';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/security/access-control.js';
 import { ReprocessService } from './application/reprocess.service.js';
 import { VerificationService } from './application/verification.service.js';
 
-/** Vistas de todas las órdenes (bandejas de discrepancias y de reprocesos): solo Camila. */
+/** Vistas de varias órdenes (bandejas de discrepancias y reprocesos, fresados de un disco): solo Camila. */
+const idSchema = z.string().uuid();
+
 @ApiTags('verification')
 @Roles('ADMIN')
 @Controller()
@@ -30,5 +33,18 @@ export class VerificationOverviewController {
   })
   reprocesses() {
     return this.reprocess.listAll();
+  }
+
+  @Get('discs/:id/milling')
+  @ApiOperation({
+    summary:
+      'Ficha del disco: los fresados y los reprocesos hechos con él, vigentes y revertidos, los más recientes primero, con su orden',
+  })
+  async milling(@Param('id', { schema: idSchema }) id: string) {
+    const verifications = await this.verification.listByDisc(id);
+    return {
+      verifications,
+      reprocesses: await this.reprocess.listByDisc(id),
+    };
   }
 }

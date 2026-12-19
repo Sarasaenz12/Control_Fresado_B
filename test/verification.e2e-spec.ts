@@ -349,6 +349,31 @@ describe('Milling verification (e2e)', () => {
     await api().get('/api/discrepancies').expect(401);
   });
 
+  it('lists the millings and reprocesses made with a disc, with their order; closed to technicians', async () => {
+    const res = await e2e
+      .asAdmin(api().get(`/api/discs/${delivered.lab}/milling`))
+      .expect(200);
+    expect(res.body.verifications.length).toBeGreaterThan(0);
+    expect(
+      (res.body.verifications as { discId: string }[]).every(
+        (v) => v.discId === delivered.lab,
+      ),
+    ).toBe(true);
+    expect(res.body.verifications[0]).toMatchObject({
+      client: 'Cliente Verif',
+      workType: expect.any(String),
+    });
+    expect(Array.isArray(res.body.reprocesses)).toBe(true);
+    await e2e
+      .asTech(api().get(`/api/discs/${delivered.lab}/milling`))
+      .expect(403);
+    await e2e
+      .asAdmin(
+        api().get('/api/discs/00000000-0000-4000-8000-000000000000/milling'),
+      )
+      .expect(404);
+  });
+
   it('404 for the status of an unknown order', async () => {
     await e2e
       .asAdmin(

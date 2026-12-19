@@ -315,4 +315,37 @@ export class PrismaDiscRepository extends DiscRepository {
       );
     });
   }
+
+  async findHistory(discId: string) {
+    const disc = await this.prisma.disc.findUniqueOrThrow({
+      where: { id: discId },
+      select: {
+        intake: {
+          select: {
+            id: true,
+            invoiceNumber: true,
+            date: true,
+            supplier: { select: { name: true } },
+          },
+        },
+        uses: { orderBy: [{ deliveredAt: 'desc' }, { id: 'desc' }] },
+      },
+    });
+    return {
+      intake: {
+        id: disc.intake.id,
+        supplier: disc.intake.supplier.name,
+        invoiceNumber: disc.intake.invoiceNumber,
+        date: disc.intake.date.toISOString().slice(0, 10),
+      },
+      uses: disc.uses.map((u) => ({
+        deliveredAt: u.deliveredAt,
+        recipientId: u.recipientId,
+        deliveredById: u.deliveredById,
+        endedOn: u.endedAt?.toISOString().slice(0, 10) ?? null,
+        outcome: u.outcome,
+        returnedById: u.returnedById,
+      })),
+    };
+  }
 }

@@ -436,6 +436,26 @@ describe('Discs and numbering (e2e)', () => {
       expect(uses).toHaveLength(2);
       expect(uses[0].outcome).toBe('REUSABLE');
       expect(uses[1].endedAt).toBeNull(); // el segundo periodo está abierto
+
+      // la ficha: su ingreso y los dos periodos, el abierto primero, con nombres
+      const history = (
+        await asAdmin(api().get(`${DISCS}/${disc.id}/history`)).expect(200)
+      ).body;
+      expect(history.intake).toMatchObject({
+        supplier: 'Dental Mayor',
+        invoiceNumber: 'D-1',
+      });
+      expect(history.uses).toHaveLength(2);
+      expect(history.uses[0]).toMatchObject({ endedOn: null, outcome: null });
+      expect(history.uses[1]).toMatchObject({
+        endedOn: today(),
+        outcome: 'REUSABLE',
+      });
+      expect(typeof history.uses[1].recipient).toBe('string');
+      await e2e.asTech(api().get(`${DISCS}/${disc.id}/history`)).expect(403);
+      await asAdmin(
+        api().get(`${DISCS}/00000000-0000-4000-8000-000000000000/history`),
+      ).expect(404);
     });
 
     it('rejects a date before the delivery or in the future, an available disc and technicians', async () => {

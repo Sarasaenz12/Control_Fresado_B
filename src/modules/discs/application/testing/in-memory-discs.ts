@@ -7,8 +7,10 @@ import {
   type CorrectionInput,
   type DeliveryInput,
   type DiscFilter,
+  type DiscIntakeInfo,
   type ReturnInput,
 } from '../disc-repository.js';
+import type { ReturnOutcome } from '../../domain/disc-return.js';
 
 /** Repositorio en memoria para las pruebas: lo único que se simula es la base de datos. */
 export class InMemoryDiscs extends DiscRepository {
@@ -28,6 +30,9 @@ export class InMemoryDiscs extends DiscRepository {
     outcome?: string;
     returnedById?: string;
   })[] = [];
+
+  /** Ingreso de cada disco (por id); sin entrada, uno de ejemplo. */
+  readonly intakes = new Map<string, DiscIntakeInfo>();
 
   constructor(private readonly rows: DiscRecord[] = []) {
     super();
@@ -143,6 +148,28 @@ export class InMemoryDiscs extends DiscRepository {
     row.series = input.series;
     row.sequence = input.sequence;
     return Promise.resolve({ ...row });
+  }
+
+  findHistory(discId: string) {
+    return Promise.resolve({
+      intake: this.intakes.get(discId) ?? {
+        id: 'intake',
+        supplier: 'Proveedor',
+        invoiceNumber: 'F-1',
+        date: '2026-12-01',
+      },
+      uses: this.uses
+        .filter((u) => u.discId === discId)
+        .reverse()
+        .map((u) => ({
+          deliveredAt: u.at,
+          recipientId: u.recipientId,
+          deliveredById: u.deliveredById,
+          endedOn: u.endDate ?? null,
+          outcome: (u.outcome as ReturnOutcome | undefined) ?? null,
+          returnedById: u.returnedById ?? null,
+        })),
+    });
   }
 
   /** Por qué un número no está libre: de otro disco o quemado. */
