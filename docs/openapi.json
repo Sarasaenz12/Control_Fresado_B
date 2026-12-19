@@ -2175,6 +2175,36 @@
         ]
       }
     },
+    "/api/discrepancies": {
+      "get": {
+        "operationId": "VerificationOverviewController_discrepancies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Procedimientos con piezas válidas de menos o de más en todas las órdenes (se corrigen solos al confirmar lo que faltaba)",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/api/reprocesses": {
+      "get": {
+        "operationId": "VerificationOverviewController_reprocesses",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Todos los reprocesos, vigentes y revertidos, los más recientes primero, con su orden y su procedimiento",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
     "/api/production/board": {
       "get": {
         "operationId": "ProductionController_board",
