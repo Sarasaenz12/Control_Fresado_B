@@ -71,3 +71,27 @@ Cada reporte tiene su versión `.xlsx` en la misma ruta con `/export` al final y
   `=` se escribe como texto, nunca como fórmula.
 - Los errores (fechas inválidas, rango largo) responden JSON con el mismo código, no un archivo.
 - La librería es `write-excel-file` (ya se usaba en las pruebas; pasó a dependencia de producción).
+
+## Mis gráficas (#9)
+
+Camila arma y guarda sus propias gráficas (módulo `charts`). Cada gráfica es configuración de quien la crea: solo la ve
+y la cambia esa persona (una ajena responde `404 CHART_NOT_FOUND`), y borrarla la borra de verdad (no es un registro
+de negocio ni se audita). Edgar no tiene gráficas: solo ve el tablero de producción.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/charts` | Mis gráficas, la editada más recientemente primero |
+| `POST /api/charts` | Guarda una: `name`, `metric`, `dimension`, `chartType` |
+| `PATCH /api/charts/:id` | Edita cualquiera de esos campos |
+| `DELETE /api/charts/:id` | La borra (`204`) |
+
+La gráfica guarda **qué** mostrar; las cifras las calcula el frontend con los reportes de arriba en el periodo que se
+elija al verla. Solo usa lo que el servidor ya calcula (decidido por Sara el 19-dic-2026):
+
+| Métrica | Agrupaciones | De dónde salen |
+|---|---|---|
+| `VALID_PIECES` (piezas válidas) | `DAY`, `WEEK`, `MONTH`, `AREA`, `MATERIAL`, `PROCEDURE` | Consolidado |
+| `AVAILABLE_DISCS` (discos disponibles, de ahora) | `REFERENCE`, `MATERIAL` | Existencias |
+
+Una agrupación que la métrica no tiene responde `422 CHART_INVALID_DIMENSION`, también al editar solo una de las dos.
+Tipos: `BAR`, `HBAR`, `LINE`, `AREA`, `PIE`, `DONUT`, `TABLE`.

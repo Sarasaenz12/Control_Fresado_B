@@ -12,6 +12,7 @@ import { DiscsModule } from './modules/discs/index.js';
 import { HealthModule } from './modules/health/index.js';
 import { ImportModule } from './modules/import/index.js';
 import { InventoryModule } from './modules/inventory/index.js';
+import { ChartsModule } from './modules/charts/index.js';
 import { FormLogModule } from './modules/form-log/form-log.module.js';
 import { OrdersModule } from './modules/orders/index.js';
 import { ProductionModule } from './modules/production/index.js';
@@ -45,6 +46,7 @@ import { VerificationModule } from './modules/verification/index.js';
     FormLogModule,
     AuditModule,
     ReportsModule,
+    ChartsModule,
     HealthModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

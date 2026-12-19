@@ -41,6 +41,7 @@ model User {
   auditEntries          AuditEntry[]
   burnedNumbers         BurnedNumber[]
   refreshSessions       RefreshSession[]
+  savedCharts           SavedChart[]
 }
 
 /// Sesión de refresco: el token lleva su id; borrarla la revoca (cerrar sesión, cambio de clave, rol o baja).
@@ -538,4 +539,46 @@ model AuditEntry {
   @@index([entity, entityId])
   @@index([actorId, occurredAt])
   @@index([action])
+}
+
+// --- Mis gráficas --------------------------------------------------------------------------------------------------
+
+enum ChartMetric {
+  VALID_PIECES
+  AVAILABLE_DISCS
+}
+
+enum ChartDimension {
+  DAY
+  WEEK
+  MONTH
+  AREA
+  MATERIAL
+  PROCEDURE
+  REFERENCE
+}
+
+enum ChartType {
+  BAR
+  HBAR
+  LINE
+  AREA
+  PIE
+  DONUT
+  TABLE
+}
+
+/// Gráfica que una persona arma en «Mis gráficas». Es configuración suya, no un registro de negocio: se borra de verdad.
+model SavedChart {
+  id        String         @id @default(uuid())
+  ownerId   String
+  owner     User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  metric    ChartMetric
+  dimension ChartDimension
+  chartType ChartType
+  createdAt DateTime
+  updatedAt DateTime
+
+  @@index([ownerId, updatedAt])
 }
