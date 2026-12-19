@@ -8,6 +8,7 @@ import {
   assessOrder,
   type LineAssessment,
   type OrderAssessment,
+  type OrderVerificationStatus,
 } from '../domain/discrepancies.js';
 import {
   areaWarning,
@@ -41,6 +42,32 @@ export interface VerificationView {
   revertedAt: string | null;
   revertedById: string | null;
   revertReason: string | null;
+}
+
+const ORDER_VERIFICATION_STATUSES: OrderVerificationStatus[] = [
+  'PENDING',
+  'PARTIAL',
+  'DISCREPANCIES',
+  'COMPLETE',
+  'NOT_REQUIRED',
+];
+/** Lo que aún falta por verificar: sin empezar o a medias. */
+const TO_VERIFY: OrderVerificationStatus[] = ['PENDING', 'PARTIAL'];
+
+/** El resumen de verificación de todas las órdenes (Inicio). */
+export interface VerificationOverview {
+  counts: Record<OrderVerificationStatus, number>;
+  toVerify: {
+    orderId: string;
+    orderNumber: string;
+    client: string;
+    area: Area;
+    receivedAt: string;
+    status: OrderVerificationStatus;
+    requested: number;
+    valid: number;
+    percent: number;
+  }[];
 }
 
 /** Un procedimiento con piezas de menos o de más, con su orden: la bandeja de discrepancias. */
@@ -189,22 +216,13 @@ export class VerificationService {
   }
 
   /**
-   * Discrepancias de todas las órdenes (RF-012): solo puede haberlas en una orden con verificaciones vigentes, así que se
-   * evalúan esas, con la misma regla que el estado de cada orden. Se corrigen solas al confirmar la pieza que faltaba.
-   * Por número de orden, la más antigua primero.
+   * Discrepancias de todas las órdenes (RF-012), con la misma regla que el estado de cada orden. Se corrigen solas al
+   * confirmar la pieza que faltaba. Por número de orden, la más antigua primero.
    */
   async discrepancies(): Promise<DiscrepancyView[]> {
-    const orderIds = [
-      ...new Set((await this.verifications.listActive()).map((v) => v.orderId)),
-    ];
-    const found = await Promise.all(
-      orderIds.map(async (orderId) => {
-        const [order, assessment] = await Promise.all([
-          this.orders.get(orderId),
-          this.status(orderId).catch(() => null),
-        ]);
-        if (!order || !assessment) return [];
-        return assessment.lines
+    return (await this.assessAll())
+      .flatMap(({ order, assessment }) =>
+        assessment.lines
           .filter((l) => l.discrepancy !== null)
           .map((l): DiscrepancyView => ({
             orderId: order.id,
@@ -217,12 +235,66 @@ export class VerificationService {
             valid: l.valid,
             difference: l.difference,
             discrepancy: l.discrepancy!,
-          }));
-      }),
-    );
-    return found
-      .flat()
+          })),
+      )
       .sort((a, b) => a.orderNumber.localeCompare(b.orderNumber));
+  }
+
+  /**
+   * Resumen para el Inicio: cuántas órdenes hay en cada estado de verificación y cuáles faltan por verificar (sin
+   * empezar o a medias), la más reciente primero.
+   */
+  async overview(): Promise<VerificationOverview> {
+    const all = await this.assessAll();
+    const counts = Object.fromEntries(
+      ORDER_VERIFICATION_STATUSES.map((s) => [
+        s,
+        all.filter((a) => a.assessment.status === s).length,
+      ]),
+    ) as VerificationOverview['counts'];
+    const toVerify = all
+      .filter(({ assessment: a }) => TO_VERIFY.includes(a.status))
+      .sort(
+        (a, b) => b.order.receivedAt.getTime() - a.order.receivedAt.getTime(),
+      )
+      .map(({ order, assessment: a }) => ({
+        orderId: order.id,
+        orderNumber: order.number,
+        client: order.client,
+        area: order.area,
+        receivedAt: order.receivedAt.toISOString(),
+        status: a.status,
+        requested: a.progress.requested,
+        valid: a.progress.valid,
+        percent: a.progress.percent,
+      }));
+    return { counts, toVerify };
+  }
+
+  /** Evalúa todas las órdenes de una vez con lo vigente (tres lecturas, sin pedir orden por orden). */
+  private async assessAll() {
+    const [orders, verified, reprocessed] = await Promise.all([
+      this.orders.listAll(),
+      this.verifications.listActive(),
+      this.reprocesses.listAll(),
+    ]);
+    const byOrder = <R extends { orderId: string }>(rows: R[]) => {
+      const map = new Map<string, R[]>();
+      for (const row of rows) {
+        map.set(row.orderId, [...(map.get(row.orderId) ?? []), row]);
+      }
+      return map;
+    };
+    const v = byOrder(verified);
+    const r = byOrder(reprocessed.filter((x) => x.revertedAt === null));
+    return orders.map((order) => ({
+      order,
+      assessment: assessOrder(
+        order.procedures,
+        v.get(order.id) ?? [],
+        r.get(order.id) ?? [],
+      ),
+    }));
   }
 
   /** Los fresados hechos con un disco (su ficha), vigentes y revertidos, los más recientes primero, con su orden. */

@@ -10,6 +10,8 @@ export interface OrderSnapshot {
   number: string;
   client: string;
   area: Area;
+  /** Cuándo llegó la orden: las listas van de la más reciente a la más antigua. */
+  receivedAt: Date;
   procedures: {
     id: string;
     workType: string;
@@ -28,6 +30,8 @@ export interface ProcedureTarget {
 export abstract class OrderDirectory {
   /** La orden con sus procedimientos, o null si no existe. */
   abstract get(orderId: string): Promise<OrderSnapshot | null>;
+  /** Todas las órdenes, con sus procedimientos (para el resumen de verificación). */
+  abstract listAll(): Promise<OrderSnapshot[]>;
   /** null si la orden no existe; `procedure` es null si no pertenece a esa orden. */
   abstract find(
     orderId: string,
