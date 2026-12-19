@@ -55,6 +55,12 @@ export class InMemoryVerifications extends VerificationRepository {
     );
   }
 
+  listActive() {
+    return Promise.resolve(
+      this.rows.filter((r) => r.revertedAt === null).map((r) => ({ ...r })),
+    );
+  }
+
   revert({ id, reason, revertedById, at }: RevertInput) {
     const row = this.rows.find((r) => r.id === id);
     if (!row || row.revertedAt) {
@@ -71,6 +77,8 @@ export class InMemoryOrderDirectory extends OrderDirectory {
   constructor(
     private readonly orders: {
       id: string;
+      number?: string;
+      client?: string;
       area: Area;
       procedures: {
         id: string;
@@ -83,8 +91,12 @@ export class InMemoryOrderDirectory extends OrderDirectory {
     super();
   }
 
+  /** Número y cliente son opcionales en las pruebas: por defecto, el id y «Cliente». */
   get(orderId: string) {
-    return Promise.resolve(this.orders.find((o) => o.id === orderId) ?? null);
+    const order = this.orders.find((o) => o.id === orderId);
+    return Promise.resolve(
+      order ? { number: order.id, client: 'Cliente', ...order } : null,
+    );
   }
 
   find(orderId: string, procedureId: string) {
@@ -132,6 +144,10 @@ export class InMemoryReprocesses extends ReprocessRepository {
   findById(id: string) {
     const row = this.rows.find((r) => r.id === id);
     return Promise.resolve(row ? { ...row } : null);
+  }
+
+  listAll() {
+    return Promise.resolve([...this.rows].reverse().map((r) => ({ ...r })));
   }
 
   revert({ id, reason, revertedById, at }: RevertInput) {

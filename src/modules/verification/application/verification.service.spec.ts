@@ -246,3 +246,72 @@ describe('VerificationService.status', () => {
     });
   });
 });
+
+describe('VerificationService.discrepancies', () => {
+  it('lists, across orders, the procedures whose valid pieces differ from the requested ones', async () => {
+    const { service } = setup();
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'zr-228', pieces: 2 },
+      'camila',
+    );
+    await service.verify(
+      'clinic-order',
+      'bridge',
+      { discId: 'j-01', pieces: 4 },
+      'camila',
+    );
+
+    expect(await service.discrepancies()).toEqual([
+      {
+        orderId: 'clinic-order',
+        orderNumber: 'clinic-order',
+        client: 'Cliente',
+        area: 'CLINIC',
+        procedureId: 'bridge',
+        workType: 'Puente',
+        requested: 3,
+        valid: 4,
+        difference: 1,
+        discrepancy: 'EXCESS',
+      },
+      {
+        orderId: 'lab-order',
+        orderNumber: 'lab-order',
+        client: 'Cliente',
+        area: 'LAB',
+        procedureId: 'crown',
+        workType: 'Corona',
+        requested: 3,
+        valid: 2,
+        difference: -1,
+        discrepancy: 'SHORTAGE',
+      },
+    ]);
+  });
+
+  it('a complete procedure, a reverted verification or an order never verified is not a discrepancy', async () => {
+    const { service } = setup();
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'zr-228', pieces: 3 },
+      'camila',
+    );
+    const wrong = await service.verify(
+      'clinic-order',
+      'bridge',
+      { discId: 'j-01', pieces: 1 },
+      'camila',
+    );
+    await service.revert(
+      'clinic-order',
+      wrong.id,
+      'Disco equivocado',
+      'camila',
+    );
+
+    expect(await service.discrepancies()).toEqual([]);
+  });
+});

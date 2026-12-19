@@ -83,4 +83,11 @@ export class PrismaVerificationRepository extends VerificationRepository {
       orderBy: { verifiedAt: 'asc' },
     });
   }
+
+  listActive() {
+    return this.prisma.verification.findMany({
+      where: { revertedAt: null },
+      orderBy: { verifiedAt: 'asc' },
+    });
+  }
 }

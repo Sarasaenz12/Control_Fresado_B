@@ -14,6 +14,8 @@ export class OrdersDirectory extends OrderDirectory {
     return order
       ? {
           id: order.id,
+          number: order.number,
+          client: order.client,
           area: order.area,
           procedures: order.procedures.map((p) => ({
             id: p.id,
