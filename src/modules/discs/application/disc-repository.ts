@@ -30,6 +30,26 @@ export interface CorrectionInput {
   correctedById: string;
 }
 
+/** De qué ingreso (factura de compra) salió un disco. */
+export interface DiscIntakeInfo {
+  id: string;
+  supplier: string;
+  invoiceNumber: string;
+  /** Fecha de la factura (`AAAA-MM-DD`). */
+  date: string;
+}
+
+/** Un periodo de uso tal como se guarda (ids de personas; los nombres los pone el servicio). */
+export interface DiscUseRecord {
+  deliveredAt: Date;
+  recipientId: string;
+  deliveredById: string;
+  /** Día de la devolución (`AAAA-MM-DD`); nulo mientras sigue en uso. */
+  endedOn: string | null;
+  outcome: ReturnOutcome | null;
+  returnedById: string | null;
+}
+
 export interface DiscFilter {
   status?: DiscStatus;
   referenceId?: string;
@@ -84,4 +104,9 @@ export abstract class DiscRepository {
    * El disco conserva su id interno, así que sus fresados siguen enlazados.
    */
   abstract correctNumber(input: CorrectionInput): Promise<DiscRecord>;
+
+  /** El ingreso del disco y sus periodos de uso, los más recientes primero. El disco debe existir. */
+  abstract findHistory(
+    discId: string,
+  ): Promise<{ intake: DiscIntakeInfo; uses: DiscUseRecord[] }>;
 }

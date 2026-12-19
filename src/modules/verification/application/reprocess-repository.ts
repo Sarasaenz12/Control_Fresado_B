@@ -30,6 +30,8 @@ export abstract class ReprocessRepository {
   abstract listByOrder(orderId: string): Promise<ReprocessRecord[]>;
   /** Todos, vigentes y revertidos, los más recientes primero. */
   abstract listAll(): Promise<ReprocessRecord[]>;
+  /** Los hechos con el disco, vigentes y revertidos, los más recientes primero. */
+  abstract listByDisc(discId: string): Promise<ReprocessRecord[]>;
   abstract findById(id: string): Promise<ReprocessRecord | null>;
   /** Marca como revertido un reproceso vigente. Lanza `Conflict` (`ALREADY_REVERTED`) si ya lo estaba. */
   abstract revert(input: RevertInput): Promise<ReprocessRecord>;

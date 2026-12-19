@@ -6,16 +6,13 @@ import { normalizeReprocessReason } from '../domain/reprocess.js';
 import { normalizeReason } from '../domain/reason.js';
 import { reasonRequired } from './reason-required.js';
 import { findVerificationProblem } from '../domain/verification.js';
-import {
-  DiscDirectory,
-  OrderDirectory,
-  type OrderSnapshot,
-} from './directories.js';
+import { DiscDirectory, OrderDirectory } from './directories.js';
 import {
   ReprocessRepository,
   type ReprocessRecord,
 } from './reprocess-repository.js';
 import { VerificationRepository } from './verification-repository.js';
+import { withOrderLabels, type OrderLabels } from './order-labels.js';
 
 /** Lo único que sale por la API de un reproceso. */
 export interface ReprocessView {
@@ -35,12 +32,8 @@ export interface ReprocessView {
 }
 
 /** Un reproceso con su orden y su procedimiento: la lista de todos los reprocesos. */
-export interface ReprocessListItem extends ReprocessView {
-  orderNumber: string;
-  client: string;
-  area: OrderSnapshot['area'];
-  workType: string;
-}
+/** Un reproceso con su orden y su procedimiento, para las listas de varias órdenes. */
+export type ReprocessListItem = ReprocessView & OrderLabels;
 
 const toView = (r: ReprocessRecord): ReprocessView => ({
   id: r.id,
@@ -162,26 +155,20 @@ export class ReprocessService {
 
   /** Todos los reprocesos, vigentes y revertidos, los más recientes primero, con su orden y su procedimiento. */
   async listAll(): Promise<ReprocessListItem[]> {
-    const rows = await this.reprocesses.listAll();
-    const orders = new Map<string, OrderSnapshot | null>();
-    for (const orderId of new Set(rows.map((r) => r.orderId))) {
-      orders.set(orderId, await this.orders.get(orderId));
-    }
-    return rows.flatMap((r) => {
-      const order = orders.get(r.orderId);
-      if (!order) return [];
-      return [
-        {
-          ...toView(r),
-          orderNumber: order.number,
-          client: order.client,
-          area: order.area,
-          workType:
-            order.procedures.find((p) => p.id === r.procedureId)?.workType ??
-            '',
-        },
-      ];
-    });
+    return withOrderLabels(
+      await this.reprocesses.listAll(),
+      this.orders,
+      toView,
+    );
+  }
+
+  /** Los reprocesos hechos con un disco (su ficha), los más recientes primero, con su orden. */
+  async listByDisc(discId: string): Promise<ReprocessListItem[]> {
+    return withOrderLabels(
+      await this.reprocesses.listByDisc(discId),
+      this.orders,
+      toView,
+    );
   }
 
   async list(orderId: string): Promise<ReprocessView[]> {

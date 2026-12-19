@@ -66,6 +66,15 @@ export class DiscsController {
     return this.discs.get(id);
   }
 
+  @Get(':id/history')
+  @ApiOperation({
+    summary:
+      'Ficha del disco: el ingreso del que salió (proveedor, factura, fecha) y sus periodos de uso, los más recientes primero',
+  })
+  history(@Param('id', { schema: idSchema }) id: string) {
+    return this.discs.history(id);
+  }
+
   @Put(':id/number')
   @ApiOperation({
     summary:

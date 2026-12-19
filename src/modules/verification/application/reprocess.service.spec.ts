@@ -194,3 +194,23 @@ describe('ReprocessService.listAll', () => {
     expect(all[1]).toMatchObject({ revertReason: 'Registro duplicado' });
   });
 });
+
+describe('ReprocessService.listByDisc', () => {
+  it('lists the reprocesses made with the disc, newest first, with their order', async () => {
+    const { service, original } = await setup();
+    const register = (discId: string, reason: string) =>
+      service.register(
+        'o1',
+        'crown',
+        { originalVerificationId: original.id, discId, pieces: 1, reason },
+        'camila',
+      );
+    const first = await register('d1', 'Se fracturó');
+    await register('d2', 'Color equivocado');
+    const third = await register('d1', 'Poro en la pieza');
+
+    const rows = await service.listByDisc('d1');
+    expect(rows.map((r) => r.id)).toEqual([third.id, first.id]);
+    expect(rows[0]).toMatchObject({ orderNumber: 'o1', workType: 'Corona' });
+  });
+});

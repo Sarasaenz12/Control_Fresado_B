@@ -72,4 +72,11 @@ export class PrismaReprocessRepository extends ReprocessRepository {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   }
+
+  listByDisc(discId: string) {
+    return this.prisma.reprocess.findMany({
+      where: { discId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  }
 }

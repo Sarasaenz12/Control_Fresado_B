@@ -315,3 +315,50 @@ describe('VerificationService.discrepancies', () => {
     expect(await service.discrepancies()).toEqual([]);
   });
 });
+
+describe('VerificationService.listByDisc', () => {
+  it('lists every milling made with the disc, newest first, with its order; reverted ones included', async () => {
+    const { service } = setup();
+    const first = await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'zr-228', pieces: 2 },
+      'camila',
+    );
+    await service.verify(
+      'clinic-order',
+      'bridge',
+      { discId: 'j-01', pieces: 1 },
+      'camila',
+    );
+    const second = await service.verify(
+      'clinic-order',
+      'bridge',
+      { discId: 'zr-228', pieces: 1 },
+      'camila',
+    );
+    await service.revert('lab-order', first.id, 'Disco equivocado', 'camila');
+
+    const rows = await service.listByDisc('zr-228');
+    expect(rows.map((r) => r.id)).toEqual([second.id, first.id]);
+    expect(rows[0]).toMatchObject({
+      orderNumber: 'clinic-order',
+      client: 'Cliente',
+      area: 'CLINIC',
+      workType: 'Puente',
+      pieces: 1,
+      revertedAt: null,
+    });
+    expect(rows[1]).toMatchObject({
+      workType: 'Corona',
+      revertReason: 'Disco equivocado',
+    });
+  });
+
+  it('an unknown disc is 404', async () => {
+    const { service } = setup();
+    await expect(service.listByDisc('nope')).rejects.toMatchObject({
+      code: 'DISC_NOT_FOUND',
+    });
+  });
+});

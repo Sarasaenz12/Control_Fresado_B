@@ -61,6 +61,15 @@ export class InMemoryVerifications extends VerificationRepository {
     );
   }
 
+  listByDisc(discId: string) {
+    return Promise.resolve(
+      this.rows
+        .filter((r) => r.discId === discId)
+        .reverse()
+        .map((r) => ({ ...r })),
+    );
+  }
+
   revert({ id, reason, revertedById, at }: RevertInput) {
     const row = this.rows.find((r) => r.id === id);
     if (!row || row.revertedAt) {
@@ -148,6 +157,12 @@ export class InMemoryReprocesses extends ReprocessRepository {
 
   listAll() {
     return Promise.resolve([...this.rows].reverse().map((r) => ({ ...r })));
+  }
+
+  listByDisc(discId: string) {
+    return this.listAll().then((rows) =>
+      rows.filter((r) => r.discId === discId),
+    );
   }
 
   revert({ id, reason, revertedById, at }: RevertInput) {

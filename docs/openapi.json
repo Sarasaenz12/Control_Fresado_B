@@ -1107,6 +1107,32 @@
         ]
       }
     },
+    "/api/discs/{id}/history": {
+      "get": {
+        "operationId": "DiscsController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Ficha del disco: el ingreso del que salió (proveedor, factura, fecha) y sus periodos de uso, los más recientes primero",
+        "tags": [
+          "discs"
+        ]
+      }
+    },
     "/api/discs/{id}/number": {
       "put": {
         "operationId": "DiscsController_assign",
@@ -2200,6 +2226,32 @@
           }
         },
         "summary": "Todos los reprocesos, vigentes y revertidos, los más recientes primero, con su orden y su procedimiento",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/api/discs/{id}/milling": {
+      "get": {
+        "operationId": "VerificationOverviewController_milling",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Ficha del disco: los fresados y los reprocesos hechos con él, vigentes y revertidos, los más recientes primero, con su orden",
         "tags": [
           "verification"
         ]

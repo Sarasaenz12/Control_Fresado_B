@@ -15,7 +15,11 @@ import {
   nextSequence,
   type DiscSeries,
 } from '../domain/disc-number.js';
-import { DiscRepository, type DiscFilter } from './disc-repository.js';
+import {
+  DiscRepository,
+  type DiscFilter,
+  type DiscIntakeInfo,
+} from './disc-repository.js';
 import { UserDirectory } from './user-directory.js';
 
 /** Lo único que sale por la API de un disco. */
@@ -51,6 +55,28 @@ export interface ReturnView {
   endDate: string;
 }
 
+/** Un periodo de uso: de la entrega a la devolución. */
+export interface DiscUseView {
+  /** Instante de la entrega (ISO 8601, UTC). */
+  deliveredAt: string;
+  /** Nombre de quien lo recibió. */
+  recipient: string;
+  /** Nombre de quien lo entregó. */
+  deliveredBy: string;
+  /** Día de la devolución (`AAAA-MM-DD`); nulo mientras sigue en uso. */
+  endedOn: string | null;
+  outcome: ReturnOutcome | null;
+  /** Nombre de quien registró la devolución. */
+  returnedBy: string | null;
+}
+
+/** De dónde salió un disco y por qué manos pasó. */
+export interface DiscHistoryView {
+  intake: DiscIntakeInfo;
+  /** Los más recientes primero. */
+  uses: DiscUseView[];
+}
+
 export interface NumberSuggestion {
   series: DiscSeries;
   sequence: number;
@@ -83,6 +109,31 @@ export class DiscsService {
 
   async get(id: string): Promise<DiscView> {
     return toView(await this.require(id));
+  }
+
+  /** El ingreso del disco y sus periodos de uso, con los nombres de las personas. */
+  async history(id: string): Promise<DiscHistoryView> {
+    await this.require(id);
+    const { intake, uses } = await this.discs.findHistory(id);
+    const names = new Map<string, string>();
+    const name = async (userId: string) => {
+      if (!names.has(userId)) {
+        names.set(userId, (await this.users.findById(userId))?.name ?? '—');
+      }
+      return names.get(userId)!;
+    };
+    const views: DiscUseView[] = [];
+    for (const u of uses) {
+      views.push({
+        deliveredAt: u.deliveredAt.toISOString(),
+        recipient: await name(u.recipientId),
+        deliveredBy: await name(u.deliveredById),
+        endedOn: u.endedOn,
+        outcome: u.outcome,
+        returnedBy: u.returnedById ? await name(u.returnedById) : null,
+      });
+    }
+    return { intake, uses: views };
   }
 
   /** El siguiente número de la serie. Es una sugerencia: quien asigna primero se lo queda, el otro recibe 409. */

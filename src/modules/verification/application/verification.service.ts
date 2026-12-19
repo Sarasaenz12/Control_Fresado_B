@@ -16,6 +16,7 @@ import {
   type Area,
 } from '../domain/verification.js';
 import { DiscDirectory, OrderDirectory } from './directories.js';
+import { withOrderLabels, type OrderLabels } from './order-labels.js';
 import { ReprocessRepository } from './reprocess-repository.js';
 import {
   VerificationRepository,
@@ -222,6 +223,20 @@ export class VerificationService {
     return found
       .flat()
       .sort((a, b) => a.orderNumber.localeCompare(b.orderNumber));
+  }
+
+  /** Los fresados hechos con un disco (su ficha), vigentes y revertidos, los más recientes primero, con su orden. */
+  async listByDisc(
+    discId: string,
+  ): Promise<(VerificationView & OrderLabels)[]> {
+    if (!(await this.discs.find(discId))) {
+      throw new NotFound('El disco no existe.', 'DISC_NOT_FOUND');
+    }
+    return withOrderLabels(
+      await this.verifications.listByDisc(discId),
+      this.orders,
+      toView,
+    );
   }
 
   private async requireOrder(orderId: string) {

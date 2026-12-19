@@ -90,4 +90,11 @@ export class PrismaVerificationRepository extends VerificationRepository {
       orderBy: { verifiedAt: 'asc' },
     });
   }
+
+  listByDisc(discId: string) {
+    return this.prisma.verification.findMany({
+      where: { discId },
+      orderBy: [{ verifiedAt: 'desc' }, { id: 'desc' }],
+    });
+  }
 }
