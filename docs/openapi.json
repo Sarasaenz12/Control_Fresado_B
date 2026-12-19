@@ -3067,6 +3067,186 @@
         ]
       }
     },
+    "/api/charts": {
+      "get": {
+        "operationId": "ChartsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mis gráficas, la editada más recientemente primero",
+        "tags": [
+          "charts"
+        ]
+      },
+      "post": {
+        "operationId": "ChartsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "metric": {
+                    "type": "string",
+                    "enum": [
+                      "VALID_PIECES",
+                      "AVAILABLE_DISCS"
+                    ]
+                  },
+                  "dimension": {
+                    "type": "string",
+                    "enum": [
+                      "DAY",
+                      "WEEK",
+                      "MONTH",
+                      "AREA",
+                      "MATERIAL",
+                      "PROCEDURE",
+                      "REFERENCE"
+                    ]
+                  },
+                  "chartType": {
+                    "type": "string",
+                    "enum": [
+                      "BAR",
+                      "HBAR",
+                      "LINE",
+                      "AREA",
+                      "PIE",
+                      "DONUT",
+                      "TABLE"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "metric",
+                  "dimension",
+                  "chartType"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Guarda una gráfica (la agrupación tiene que ser de la métrica: CHART_INVALID_DIMENSION)",
+        "tags": [
+          "charts"
+        ]
+      }
+    },
+    "/api/charts/{id}": {
+      "patch": {
+        "operationId": "ChartsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "metric": {
+                    "type": "string",
+                    "enum": [
+                      "VALID_PIECES",
+                      "AVAILABLE_DISCS"
+                    ]
+                  },
+                  "dimension": {
+                    "type": "string",
+                    "enum": [
+                      "DAY",
+                      "WEEK",
+                      "MONTH",
+                      "AREA",
+                      "MATERIAL",
+                      "PROCEDURE",
+                      "REFERENCE"
+                    ]
+                  },
+                  "chartType": {
+                    "type": "string",
+                    "enum": [
+                      "BAR",
+                      "HBAR",
+                      "LINE",
+                      "AREA",
+                      "PIE",
+                      "DONUT",
+                      "TABLE"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Edita una gráfica propia",
+        "tags": [
+          "charts"
+        ]
+      },
+      "delete": {
+        "operationId": "ChartsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Borra una gráfica propia",
+        "tags": [
+          "charts"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "HealthController_live",
