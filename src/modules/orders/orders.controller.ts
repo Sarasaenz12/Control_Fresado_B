@@ -51,7 +51,7 @@ export class OrdersController {
   @Get()
   @ApiOperation({
     summary:
-      'Lista órdenes, las más recientes primero (filtros: área, prioridad, autorización, número, cliente; paginada)',
+      'Lista órdenes, las más recientes primero o, con sort=urgency, Prime primero y luego las más antiguas (filtros: área, prioridad, autorización, número, cliente; paginada)',
   })
   list(@Query({ schema: listOrdersQuerySchema }) query: ListOrdersQueryDto) {
     return this.orders.list(query);

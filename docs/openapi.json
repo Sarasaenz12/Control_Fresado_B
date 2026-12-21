@@ -1472,6 +1472,19 @@
             }
           },
           {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "recent",
+              "type": "string",
+              "enum": [
+                "recent",
+                "urgency"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -1499,7 +1512,7 @@
             "description": ""
           }
         },
-        "summary": "Lista órdenes, las más recientes primero (filtros: área, prioridad, autorización, número, cliente; paginada)",
+        "summary": "Lista órdenes, las más recientes primero o, con sort=urgency, Prime primero y luego las más antiguas (filtros: área, prioridad, autorización, número, cliente; paginada)",
         "tags": [
           "orders"
         ]

@@ -52,6 +52,18 @@ describe('ProductionService.board', () => {
     expect(board.DELIVERED).toEqual([]);
   });
 
+  it('each card carries the committed date of its order (business days, lab time zone)', async () => {
+    const { service } = setup([
+      order({ id: 'a', number: '00026' }),
+      order({ id: 'b', number: '00027', priority: 'PRIME' }),
+    ]);
+    const due = Object.fromEntries(
+      (await service.board()).RECEIVED.map((c) => [c.orderNumber, c.dueDate]),
+    );
+    // Recibidas el jueves 10-dic: Normal, tres días hábiles (martes 15); Prime, uno (viernes 11).
+    expect(due).toEqual({ '00026': '2026-12-15', '00027': '2026-12-11' });
+  });
+
   it('orders each column by priority: Prime first, then the oldest', async () => {
     const { service } = setup([
       order({

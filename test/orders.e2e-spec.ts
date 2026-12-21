@@ -86,6 +86,12 @@ describe('Orders (e2e)', () => {
     expect(await numbers('?limit=1&offset=1')).toEqual(['00003']);
   });
 
+  it('by urgency: Prime first, then the oldest; an unknown sort is 400', async () => {
+    expect(await numbers('?sort=urgency')).toEqual(['00002', '00001', '00003']);
+    expect(await numbers('?sort=urgency&limit=1&offset=1')).toEqual(['00001']);
+    await e2e.asAdmin(api().get(`${ORDERS}?sort=due`)).expect(400);
+  });
+
   it('filters by area, priority, authorization, number and client', async () => {
     expect(await numbers('?area=CLINIC')).toEqual(['00002']);
     expect(await numbers('?priority=PRIME')).toEqual(['00002']);

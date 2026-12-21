@@ -2,3 +2,5 @@
 export { OrdersModule } from './orders.module.js';
 export { OrdersLookup } from './application/orders-lookup.js';
 export type { OrderRecord } from './domain/order.js';
+// La fecha comprometida se calcula igual en la orden y en el tablero de producción.
+export { dueDay } from './domain/due-date.js';

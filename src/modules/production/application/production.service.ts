@@ -15,6 +15,7 @@ import {
   type Role,
 } from '../domain/production.js';
 import { dayRange, isValidDay } from '../../../common/time/day-range.js';
+import { dueDay } from '../../orders/index.js';
 import {
   OrderDirectory,
   ProductionRepository,
@@ -28,6 +29,8 @@ export interface BoardCard {
   area: 'LAB' | 'CLINIC';
   priority: Priority;
   receivedAt: string;
+  /** Fecha comprometida de la orden (AAAA-MM-DD), calculada igual que en la ficha de la orden. */
+  dueDate: string;
   procedureId: string;
   workType: string;
   pieces: number;
@@ -119,6 +122,7 @@ export class ProductionService {
               area: order.area,
               priority: order.priority,
               receivedAt: order.receivedAt.toISOString(),
+              dueDate: dueDay(order.priority, order.receivedAt, this.timeZone),
               procedureId: procedure.id,
               workType: procedure.workType,
               pieces: procedure.pieces,
