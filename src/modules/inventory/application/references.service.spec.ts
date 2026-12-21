@@ -45,13 +45,15 @@ function setup() {
 }
 
 describe('ReferencesService.create', () => {
-  it('creates a reference and shows only its names and the short size', async () => {
+  it('creates a reference and shows its names, the short size and the size in millimetres', async () => {
     const { service, input } = setup();
     expect(
       await service.create({ ...input, minStock: 3, code: 'AID-98-18-A2' }),
     ).toEqual({
       id: expect.any(String),
       name: '98×18 A2',
+      diameter: 98,
+      height: 18,
       material: 'Zirconio',
       brand: 'Aidite',
       discType: 'Multicapa',
