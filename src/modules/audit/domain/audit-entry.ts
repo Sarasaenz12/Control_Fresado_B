@@ -28,6 +28,9 @@ export const AUDIT_ACTIONS = [
   'VERIFICATION_REVERTED',
   'REPROCESS_CREATED',
   'REPROCESS_REVERTED',
+  // La discrepancia se calcula (no se guarda): su aparición y su resolución automática quedan aquí.
+  'DISCREPANCY_DETECTED',
+  'DISCREPANCY_RESOLVED',
   'PRODUCTION_STATE_CHANGED',
   // Usuarios
   'USER_CREATED',

@@ -1,4 +1,8 @@
-import { assessOrder } from './discrepancies.js';
+import {
+  assessOrder,
+  discrepancyChange,
+  type LineAssessment,
+} from './discrepancies.js';
 import type { Authorization } from './verification.js';
 
 const proc = (
@@ -159,5 +163,62 @@ describe('assessOrder — reprocesses never count twice', () => {
     const r = assessOrder([proc('a', 3)], [done('a', 2)]);
     expect(r.lines[0].reprocessed).toBe(0);
     expect(r.progress.physical).toBe(2);
+  });
+});
+
+describe('discrepancyChange — what goes to the history', () => {
+  const line = (
+    valid: number,
+    discrepancy: LineAssessment['discrepancy'],
+    status: LineAssessment['status'] = discrepancy ? 'DISCREPANCY' : 'VERIFIED',
+  ): LineAssessment => ({
+    procedureId: 'crown',
+    workType: 'Corona',
+    requested: 3,
+    valid,
+    reprocessed: 0,
+    difference: valid - 3,
+    status,
+    discrepancy,
+  });
+
+  it('a discrepancy that goes away is resolved, with before and after', () => {
+    expect(discrepancyChange(line(2, 'SHORTAGE'), line(3, null))).toEqual({
+      action: 'DISCREPANCY_RESOLVED',
+      procedureId: 'crown',
+      before: {
+        discrepancy: 'SHORTAGE',
+        requested: 3,
+        valid: 2,
+        difference: -1,
+      },
+      after: { discrepancy: null, requested: 3, valid: 3, difference: 0 },
+    });
+    // Revertir todo lo de un excedente lo deja pendiente: también se resolvió.
+    expect(
+      discrepancyChange(line(4, 'EXCESS'), line(0, null, 'PENDING'))?.action,
+    ).toBe('DISCREPANCY_RESOLVED');
+  });
+
+  it('a new discrepancy, or one that flips from missing to extra, is detected', () => {
+    expect(
+      discrepancyChange(line(0, null, 'PENDING'), line(2, 'SHORTAGE'))?.action,
+    ).toBe('DISCREPANCY_DETECTED');
+    expect(
+      discrepancyChange(line(2, 'SHORTAGE'), line(4, 'EXCESS')),
+    ).toMatchObject({
+      action: 'DISCREPANCY_DETECTED',
+      before: { discrepancy: 'SHORTAGE' },
+      after: { discrepancy: 'EXCESS', difference: 1 },
+    });
+  });
+
+  it('nothing to record when the kind does not change (still missing, or still fine)', () => {
+    expect(
+      discrepancyChange(line(1, 'SHORTAGE'), line(2, 'SHORTAGE')),
+    ).toBeNull();
+    expect(
+      discrepancyChange(line(0, null, 'PENDING'), line(3, null)),
+    ).toBeNull();
   });
 });

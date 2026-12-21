@@ -6,6 +6,7 @@ import { normalizeReason } from '../domain/reason.js';
 import { reasonRequired } from './reason-required.js';
 import {
   assessOrder,
+  discrepancyChange,
   type LineAssessment,
   type OrderAssessment,
   type OrderVerificationStatus,
@@ -138,18 +139,27 @@ export class VerificationService {
     if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
 
     const discArea = discAreaOf(disc.series);
+    const discrepancy = await this.discrepancyAudit(
+      orderId,
+      procedureId,
+      (active) => [...active, { procedureId, pieces: input.pieces }],
+      'Automática: al confirmar piezas fresadas.',
+    );
     return toView(
-      await this.verifications.create({
-        orderId,
-        procedureId,
-        discId: disc.id,
-        pieces: input.pieces,
-        discArea,
-        orderArea: target.orderArea,
-        areaWarning: areaWarning(discArea, target.orderArea),
-        verifiedById,
-        verifiedAt: this.now(),
-      }),
+      await this.verifications.create(
+        {
+          orderId,
+          procedureId,
+          discId: disc.id,
+          pieces: input.pieces,
+          discArea,
+          orderArea: target.orderArea,
+          areaWarning: areaWarning(discArea, target.orderArea),
+          verifiedById,
+          verifiedAt: this.now(),
+        },
+        discrepancy,
+      ),
     );
   }
 
@@ -182,12 +192,19 @@ export class VerificationService {
         'VERIFICATION_HAS_REPROCESSES',
       );
     }
+    const discrepancy = await this.discrepancyAudit(
+      orderId,
+      found.procedureId,
+      (active) => active.filter((v) => v.id !== id),
+      'Automática: al revertir un fresado.',
+    );
     return toView(
       await this.verifications.revert({
         id,
         reason,
         revertedById,
         at: this.now(),
+        discrepancy,
       }),
     );
   }
@@ -309,6 +326,35 @@ export class VerificationService {
       this.orders,
       toView,
     );
+  }
+
+  /**
+   * La discrepancia no se guarda (se calcula), así que su historial sale de comparar la línea del procedimiento antes
+   * y después del cambio. Se calcula justo antes de escribir: es un rastro informativo, no un candado.
+   */
+  private async discrepancyAudit(
+    orderId: string,
+    procedureId: string,
+    apply: (
+      active: { id?: string; procedureId: string; pieces: number }[],
+    ) => { procedureId: string; pieces: number }[],
+    reason: string,
+  ) {
+    const order = await this.requireOrder(orderId);
+    const [verified, reprocessed] = await Promise.all([
+      this.verifications.listByOrder(orderId),
+      this.reprocesses.listByOrder(orderId),
+    ]);
+    const active = verified.filter((v) => v.revertedAt === null);
+    const rework = reprocessed.filter((r) => r.revertedAt === null);
+    const line = (vs: { procedureId: string; pieces: number }[]) =>
+      assessOrder(order.procedures, vs, rework).lines.find(
+        (l) => l.procedureId === procedureId,
+      );
+    const before = line(active);
+    const after = line(apply(active));
+    const change = before && after ? discrepancyChange(before, after) : null;
+    return change ? { ...change, reason } : null;
   }
 
   private async requireOrder(orderId: string) {

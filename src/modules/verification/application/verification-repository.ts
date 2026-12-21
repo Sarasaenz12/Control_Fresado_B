@@ -1,4 +1,8 @@
+import type { DiscrepancyChange } from '../domain/discrepancies.js';
 import type { Area } from '../domain/verification.js';
+
+/** Cambio de discrepancia que se guarda en el historial junto con la verificación o la reversión que lo causa. */
+export type DiscrepancyAudit = DiscrepancyChange & { reason: string };
 
 export interface VerificationRecord {
   id: string;
@@ -22,6 +26,8 @@ export interface RevertInput {
   reason: string;
   revertedById: string;
   at: Date;
+  /** Si la reversión cambia la discrepancia del procedimiento, va al historial en la misma transacción. */
+  discrepancy?: DiscrepancyAudit | null;
 }
 
 export type NewVerification = Omit<
@@ -32,7 +38,11 @@ export type NewVerification = Omit<
 /** Puerto de persistencia de verificaciones (Prisma en producción, memoria en las pruebas). */
 export abstract class VerificationRepository {
   /** Lanza `Conflict` (`VERIFICATION_EXISTS`) si ese procedimiento ya se confirmó con ese disco. */
-  abstract create(input: NewVerification): Promise<VerificationRecord>;
+  abstract create(
+    input: NewVerification,
+    /** Si la verificación cambia la discrepancia del procedimiento, va al historial en la misma transacción. */
+    discrepancy?: DiscrepancyAudit | null,
+  ): Promise<VerificationRecord>;
   abstract findById(id: string): Promise<VerificationRecord | null>;
   /** De la orden, en el orden en que se confirmaron. */
   abstract listByOrder(orderId: string): Promise<VerificationRecord[]>;

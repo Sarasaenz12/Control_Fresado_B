@@ -11,6 +11,7 @@ import {
 } from '../reprocess-repository.js';
 import {
   VerificationRepository,
+  type DiscrepancyAudit,
   type NewVerification,
   type RevertInput,
   type VerificationRecord,
@@ -19,8 +20,10 @@ import type { Area, Authorization } from '../../domain/verification.js';
 
 export class InMemoryVerifications extends VerificationRepository {
   readonly rows: VerificationRecord[] = [];
+  /** Lo que iría al historial como cambio de discrepancia. */
+  readonly discrepancyChanges: DiscrepancyAudit[] = [];
 
-  create(input: NewVerification) {
+  create(input: NewVerification, discrepancy?: DiscrepancyAudit | null) {
     if (
       this.rows.some(
         (r) =>
@@ -41,6 +44,7 @@ export class InMemoryVerifications extends VerificationRepository {
       revertReason: null,
     };
     this.rows.push(row);
+    if (discrepancy) this.discrepancyChanges.push(discrepancy);
     return Promise.resolve({ ...row });
   }
 
@@ -70,7 +74,7 @@ export class InMemoryVerifications extends VerificationRepository {
     );
   }
 
-  revert({ id, reason, revertedById, at }: RevertInput) {
+  revert({ id, reason, revertedById, at, discrepancy }: RevertInput) {
     const row = this.rows.find((r) => r.id === id);
     if (!row || row.revertedAt) {
       return Promise.reject(
@@ -78,6 +82,7 @@ export class InMemoryVerifications extends VerificationRepository {
       );
     }
     Object.assign(row, { revertedAt: at, revertedById, revertReason: reason });
+    if (discrepancy) this.discrepancyChanges.push(discrepancy);
     return Promise.resolve({ ...row });
   }
 }

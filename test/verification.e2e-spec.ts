@@ -757,4 +757,47 @@ describe('Milling verification (e2e)', () => {
       ).rejects.toThrow();
     });
   });
+
+  it('records in the history when a discrepancy appears and when it resolves itself', async () => {
+    const own = await createOrder('00090', 'LAB', [
+      { workType: 'Corona Historial', pieces: 3 },
+    ]);
+    const proc = own.procedures[0].id;
+    await verify(own.id, proc, { discId: delivered.lab, pieces: 2 }).expect(
+      201,
+    );
+    await verify(own.id, proc, { discId: delivered.clinic, pieces: 1 }).expect(
+      201,
+    );
+    const history = (
+      await e2e
+        .asAdmin(
+          api().get(
+            `/api/audit?entity=OrderProcedure&entityId=${proc}&limit=50&offset=0`,
+          ),
+        )
+        .expect(200)
+    ).body.items as {
+      action: string;
+      before: unknown;
+      after: unknown;
+      reason: string | null;
+    }[];
+    const changes = history
+      .filter((e) => e.action.startsWith('DISCREPANCY_'))
+      .reverse();
+    expect(changes.map((e) => e.action)).toEqual([
+      'DISCREPANCY_DETECTED',
+      'DISCREPANCY_RESOLVED',
+    ]);
+    expect(changes[0].after).toMatchObject({
+      discrepancy: 'SHORTAGE',
+      difference: -1,
+    });
+    expect(changes[1]).toMatchObject({
+      before: { discrepancy: 'SHORTAGE' },
+      after: { discrepancy: null, valid: 3 },
+    });
+    expect(changes[1].reason).toMatch(/automática/i);
+  });
 });
