@@ -547,6 +547,39 @@ describe('Discs and numbering (e2e)', () => {
         },
       });
     };
+    it('says beforehand whether a number is free, taken or burned (admin only)', async () => {
+      const taken = await fresh(8101);
+      await correct(taken.id, {
+        series: 'NUMERIC',
+        sequence: 8102,
+        reason: 'Se escribió mal',
+      }).expect(200);
+      const check = (q: string) =>
+        asAdmin(api().get(`${DISCS}/number-availability?${q}`));
+      expect(
+        (await check('series=NUMERIC&sequence=8103').expect(200)).body,
+      ).toEqual({
+        series: 'NUMERIC',
+        sequence: 8103,
+        number: '#8103',
+        available: true,
+        reason: null,
+      });
+      expect(
+        (await check('series=NUMERIC&sequence=8102').expect(200)).body,
+      ).toMatchObject({ available: false, reason: 'TAKEN' });
+      expect(
+        (await check('series=NUMERIC&sequence=8101').expect(200)).body,
+      ).toMatchObject({ available: false, reason: 'BURNED' });
+      await check('series=NUMERIC&sequence=0').expect(400);
+      await check('series=X&sequence=1').expect(400);
+      await e2e
+        .asTech(
+          api().get(`${DISCS}/number-availability?series=NUMERIC&sequence=1`),
+        )
+        .expect(403);
+    });
+
     it('moves to a free number, burns the old one with reason, who and when, and keeps the disc id', async () => {
       const disc = await fresh(8001);
       const res = await correct(disc.id, {

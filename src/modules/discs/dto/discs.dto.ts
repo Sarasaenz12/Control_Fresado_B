@@ -16,6 +16,15 @@ export type ListDiscsQueryDto = z.infer<typeof listDiscsQuerySchema>;
 export const nextNumberQuerySchema = z.object({ series });
 export type NextNumberQueryDto = z.infer<typeof nextNumberQuerySchema>;
 
+/** Serie y secuencia a consultar (la query llega como texto: se convierte a entero). */
+export const numberAvailabilityQuerySchema = z.object({
+  series,
+  sequence: z.coerce.number().int().min(1).max(999_999),
+});
+export type NumberAvailabilityQueryDto = z.infer<
+  typeof numberAvailabilityQuerySchema
+>;
+
 export const assignNumberSchema = z.object({
   series,
   sequence: z.number().int().min(1).max(999_999),

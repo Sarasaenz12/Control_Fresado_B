@@ -64,6 +64,15 @@ export class InMemoryDiscs extends DiscRepository {
     return Promise.resolve(used.length ? Math.max(...used) : null);
   }
 
+  numberStatus(series: DiscSeries, sequence: number) {
+    if (this.burned.some((b) => b.series === series && b.sequence === sequence))
+      return Promise.resolve('BURNED' as const);
+    const taken = this.rows.some(
+      (d) => d.series === series && d.sequence === sequence,
+    );
+    return Promise.resolve(taken ? ('TAKEN' as const) : ('FREE' as const));
+  }
+
   assignNumber(id: string, series: DiscSeries, sequence: number) {
     const row = this.rows.find((d) => d.id === id)!;
     if (row.series !== null) {

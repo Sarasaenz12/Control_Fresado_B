@@ -57,12 +57,19 @@ export interface DiscFilter {
   unnumbered?: boolean;
 }
 
+export type NumberStatus = 'FREE' | 'TAKEN' | 'BURNED';
+
 /** Puerto de persistencia de discos (Prisma en producción, memoria en las pruebas). */
 export abstract class DiscRepository {
   abstract list(filter: DiscFilter): Promise<DiscRecord[]>;
   abstract findById(id: string): Promise<DiscRecord | null>;
   /** Mayor secuencia usada en la serie (de cualquier disco, retirados y números quemados incluidos), o null si no hay. */
   abstract highestSequence(series: DiscSeries): Promise<number | null>;
+  /** Si el número está libre, lo tiene otro disco (aunque esté retirado) o quedó quemado por una corrección. */
+  abstract numberStatus(
+    series: DiscSeries,
+    sequence: number,
+  ): Promise<NumberStatus>;
   /**
    * Asigna el número solo si el disco aún no tiene uno. La base garantiza la unicidad por (serie, secuencia):
    * dos asignaciones simultáneas del mismo número no pasan las dos.
