@@ -17,6 +17,9 @@ export interface ReferenceView {
   id: string;
   /** Medida corta: `98×18 A2`. */
   name: string;
+  /** Tamaño en milímetros, para filtrar las existencias por tamaño (`?diameter=&height=`). */
+  diameter: number;
+  height: number;
   material: string;
   brand: string;
   discType: string;
@@ -137,6 +140,8 @@ export class ReferencesService {
     return {
       id: row.id,
       name: formatSize(row.diameter, row.height, name(row.colorId)),
+      diameter: row.diameter,
+      height: row.height,
       material: name(row.materialId),
       brand: name(row.brandId),
       discType: name(row.discTypeId),
