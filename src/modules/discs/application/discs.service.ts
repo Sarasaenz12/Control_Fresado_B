@@ -83,6 +83,12 @@ export interface NumberSuggestion {
   number: string;
 }
 
+/** ¿Se puede usar ese número? `reason` dice por qué no: lo tiene otro disco o quedó quemado. */
+export interface NumberAvailability extends NumberSuggestion {
+  available: boolean;
+  reason: 'TAKEN' | 'BURNED' | null;
+}
+
 const toView = (d: DiscRecord): DiscView => ({
   id: d.id,
   number:
@@ -143,6 +149,24 @@ export class DiscsService {
       await this.discs.highestSequence(series),
     );
     return { series, sequence, number: formatDiscNumber(series, sequence) };
+  }
+
+  /**
+   * Dice si un número está libre, para validar en vivo al corregir o asignar. Es solo una ayuda: la escritura
+   * vuelve a decidir (unicidad en la base), porque entre esta lectura y el guardado otro puede tomarlo.
+   */
+  async numberAvailability(
+    series: DiscSeries,
+    sequence: number,
+  ): Promise<NumberAvailability> {
+    const status = await this.discs.numberStatus(series, sequence);
+    return {
+      series,
+      sequence,
+      number: formatDiscNumber(series, sequence),
+      available: status === 'FREE',
+      reason: status === 'FREE' ? null : status,
+    };
   }
 
   /**

@@ -1081,6 +1081,45 @@
         ]
       }
     },
+    "/api/discs/number-availability": {
+      "get": {
+        "operationId": "DiscsController_numberAvailability",
+        "parameters": [
+          {
+            "name": "series",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NUMERIC",
+                "PM",
+                "J"
+              ]
+            }
+          },
+          {
+            "name": "sequence",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Dice si un número está libre, lo tiene otro disco (TAKEN) o quedó quemado (BURNED)",
+        "tags": [
+          "discs"
+        ]
+      }
+    },
     "/api/discs/{id}": {
       "get": {
         "operationId": "DiscsController_get",

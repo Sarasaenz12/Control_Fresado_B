@@ -20,6 +20,7 @@ import {
   listDiscsQuerySchema,
   returnDiscSchema,
   nextNumberQuerySchema,
+  numberAvailabilityQuerySchema,
   type AssignNumberDto,
   type CorrectNumberDto,
   type DeliverDto,
@@ -27,6 +28,7 @@ import {
   type ListDiscsQueryDto,
   type ReturnDiscDto,
   type NextNumberQueryDto,
+  type NumberAvailabilityQueryDto,
 } from './dto/discs.dto.js';
 import { z } from 'zod';
 
@@ -58,6 +60,19 @@ export class DiscsController {
     @Query({ schema: nextNumberQuerySchema }) query: NextNumberQueryDto,
   ) {
     return this.discs.suggestNumber(query.series);
+  }
+
+  // También antes de `:id`.
+  @Get('number-availability')
+  @ApiOperation({
+    summary:
+      'Dice si un número está libre, lo tiene otro disco (TAKEN) o quedó quemado (BURNED)',
+  })
+  numberAvailability(
+    @Query({ schema: numberAvailabilityQuerySchema })
+    query: NumberAvailabilityQueryDto,
+  ) {
+    return this.discs.numberAvailability(query.series, query.sequence);
   }
 
   @Get(':id')

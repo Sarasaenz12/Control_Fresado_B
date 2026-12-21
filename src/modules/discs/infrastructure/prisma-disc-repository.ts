@@ -85,6 +85,16 @@ export class PrismaDiscRepository extends DiscRepository {
     return used.length ? Math.max(...used) : null;
   }
 
+  async numberStatus(series: DiscSeries, sequence: number) {
+    const key = { series_sequence: { series, sequence } };
+    const [burned, disc] = await Promise.all([
+      this.prisma.burnedNumber.findUnique({ where: key, select: { id: true } }),
+      this.prisma.disc.findUnique({ where: key, select: { id: true } }),
+    ]);
+    if (burned) return 'BURNED' as const;
+    return disc ? ('TAKEN' as const) : ('FREE' as const);
+  }
+
   async assignNumber(id: string, series: DiscSeries, sequence: number) {
     return this.inFreeNumberTransaction(async (tx) => {
       await this.requireNotBurned(tx, series, sequence);

@@ -59,6 +59,43 @@ describe('DiscsService.suggestNumber', () => {
   });
 });
 
+describe('DiscsService.numberAvailability', () => {
+  it('says whether a number is free, held by another disc (retired too) or burned', async () => {
+    const { service, repo } = setup(
+      disc('a', { series: 'NUMERIC', sequence: 230, status: 'RETIRED' }),
+      disc('b', { series: 'PM', sequence: 12 }),
+    );
+    repo.burned.push({
+      series: 'NUMERIC',
+      sequence: 229,
+      reason: 'Mal escrito',
+      discId: 'b',
+      byId: 'camila',
+    });
+    expect(await service.numberAvailability('NUMERIC', 231)).toEqual({
+      series: 'NUMERIC',
+      sequence: 231,
+      number: '#231',
+      available: true,
+      reason: null,
+    });
+    expect(await service.numberAvailability('NUMERIC', 230)).toMatchObject({
+      number: '#230',
+      available: false,
+      reason: 'TAKEN',
+    });
+    expect(await service.numberAvailability('NUMERIC', 229)).toMatchObject({
+      available: false,
+      reason: 'BURNED',
+    });
+    // La misma secuencia en otra serie es otro número.
+    expect(await service.numberAvailability('J', 12)).toMatchObject({
+      number: 'J12',
+      available: true,
+    });
+  });
+});
+
 describe('DiscsService.assignNumber', () => {
   it('gives an available disc its number', async () => {
     const { service } = setup(disc('a'));
