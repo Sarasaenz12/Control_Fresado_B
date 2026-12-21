@@ -140,3 +140,46 @@ export function assessOrder(
     },
   };
 }
+
+/** Lo que se guarda de una línea antes y después de un cambio de discrepancia. */
+export interface DiscrepancySnapshot {
+  discrepancy: LineAssessment['discrepancy'];
+  requested: number;
+  valid: number;
+  difference: number;
+}
+
+/** Un cambio de discrepancia de un procedimiento, para dejarlo en el historial (la discrepancia no se guarda). */
+export interface DiscrepancyChange {
+  action: 'DISCREPANCY_DETECTED' | 'DISCREPANCY_RESOLVED';
+  procedureId: string;
+  before: DiscrepancySnapshot;
+  after: DiscrepancySnapshot;
+}
+
+const snapshot = (l: LineAssessment): DiscrepancySnapshot => ({
+  discrepancy: l.discrepancy,
+  requested: l.requested,
+  valid: l.valid,
+  difference: l.difference,
+});
+
+/**
+ * Compara la línea antes y después de un cambio: si la discrepancia desapareció, se resolvió sola; si apareció o pasó
+ * de faltar a sobrar, se detectó. Si sigue igual (sigue faltando, o sigue bien), no hay nada que registrar.
+ */
+export function discrepancyChange(
+  before: LineAssessment,
+  after: LineAssessment,
+): DiscrepancyChange | null {
+  if (before.discrepancy === after.discrepancy) return null;
+  return {
+    action:
+      after.discrepancy === null
+        ? 'DISCREPANCY_RESOLVED'
+        : 'DISCREPANCY_DETECTED',
+    procedureId: after.procedureId,
+    before: snapshot(before),
+    after: snapshot(after),
+  };
+}

@@ -398,3 +398,68 @@ describe('VerificationService.overview', () => {
     expect(after.toVerify.map((o) => o.orderId)).toEqual(['lab-order']);
   });
 });
+
+describe('VerificationService — automatic discrepancy history', () => {
+  it('verifying records when a discrepancy appears and when it resolves itself', async () => {
+    const { service, repo } = setup();
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'zr-228', pieces: 2 },
+      'camila',
+    );
+    expect(repo.discrepancyChanges.at(-1)).toMatchObject({
+      action: 'DISCREPANCY_DETECTED',
+      procedureId: 'crown',
+      after: { discrepancy: 'SHORTAGE', difference: -1 },
+    });
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'j-01', pieces: 1 },
+      'camila',
+    );
+    expect(repo.discrepancyChanges.at(-1)).toMatchObject({
+      action: 'DISCREPANCY_RESOLVED',
+      before: { discrepancy: 'SHORTAGE' },
+      after: { discrepancy: null, valid: 3 },
+    });
+    expect(repo.discrepancyChanges).toHaveLength(2);
+  });
+
+  it('an exact verification records nothing', async () => {
+    const { service, repo } = setup();
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'zr-228', pieces: 3 },
+      'camila',
+    );
+    expect(repo.discrepancyChanges).toHaveLength(0);
+  });
+
+  it('reverting records the discrepancy it brings back, and the one it clears', async () => {
+    const { service, repo } = setup();
+    await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'zr-228', pieces: 3 },
+      'camila',
+    );
+    const extra = await service.verify(
+      'lab-order',
+      'crown',
+      { discId: 'j-01', pieces: 1 },
+      'camila',
+    );
+    expect(repo.discrepancyChanges.at(-1)).toMatchObject({
+      action: 'DISCREPANCY_DETECTED',
+      after: { discrepancy: 'EXCESS' },
+    });
+    await service.revert('lab-order', extra.id, 'Disco equivocado', 'camila');
+    expect(repo.discrepancyChanges.at(-1)).toMatchObject({
+      action: 'DISCREPANCY_RESOLVED',
+      before: { discrepancy: 'EXCESS' },
+    });
+  });
+});

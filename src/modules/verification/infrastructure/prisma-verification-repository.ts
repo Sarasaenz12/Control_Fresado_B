@@ -5,9 +5,21 @@ import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   VerificationRepository,
+  type DiscrepancyAudit,
   type NewVerification,
   type RevertInput,
 } from '../application/verification-repository.js';
+
+/** El cambio de discrepancia queda en el historial del procedimiento (así lo ve la ficha de la orden). */
+const auditDiscrepancy = (tx: Prisma.TransactionClient, d: DiscrepancyAudit) =>
+  writeAudit(tx, {
+    action: d.action,
+    entity: 'OrderProcedure',
+    entityId: d.procedureId,
+    before: { ...d.before },
+    after: { ...d.after },
+    reason: d.reason,
+  });
 
 @Injectable()
 export class PrismaVerificationRepository extends VerificationRepository {
@@ -15,7 +27,7 @@ export class PrismaVerificationRepository extends VerificationRepository {
     super();
   }
 
-  async create(input: NewVerification) {
+  async create(input: NewVerification, discrepancy?: DiscrepancyAudit | null) {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.verification.create({ data: input });
@@ -31,6 +43,7 @@ export class PrismaVerificationRepository extends VerificationRepository {
             areaWarning: created.areaWarning,
           },
         });
+        if (discrepancy) await auditDiscrepancy(tx, discrepancy);
         return created;
       });
     } catch (error) {
@@ -52,7 +65,7 @@ export class PrismaVerificationRepository extends VerificationRepository {
    * Revierte una verificación vigente: el filtro `revertedAt: null` es el candado (dos reversiones simultáneas no pasan
    * las dos) y el rastro va en la misma transacción.
    */
-  revert({ id, reason, revertedById, at }: RevertInput) {
+  revert({ id, reason, revertedById, at, discrepancy }: RevertInput) {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.verification.updateMany({
         where: { id, revertedAt: null },
@@ -69,6 +82,7 @@ export class PrismaVerificationRepository extends VerificationRepository {
         after: { reverted: true },
         reason,
       });
+      if (discrepancy) await auditDiscrepancy(tx, discrepancy);
       return tx.verification.findUniqueOrThrow({ where: { id } });
     });
   }
