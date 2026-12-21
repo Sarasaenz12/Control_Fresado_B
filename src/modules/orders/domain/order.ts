@@ -2,6 +2,13 @@ export const ORDER_AREAS = ['LAB', 'CLINIC'] as const;
 export type OrderArea = (typeof ORDER_AREAS)[number];
 
 export const ORDER_PRIORITIES = ['NORMAL', 'PRIME'] as const;
+/**
+ * Orden de la lista: `recent` = las recibidas más recientemente primero (por defecto); `urgency` = Prime primero y
+ * luego las más antiguas. Dentro de una prioridad la fecha comprometida crece con la de recepción, así que `urgency`
+ * equivale a ordenar por prioridad y fecha comprometida.
+ */
+export const ORDER_SORTS = ['recent', 'urgency'] as const;
+export type OrderSort = (typeof ORDER_SORTS)[number];
 export type OrderPriority = (typeof ORDER_PRIORITIES)[number];
 
 /** Informativo: nunca autoriza ni bloquea nada. */

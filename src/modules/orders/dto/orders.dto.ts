@@ -3,6 +3,7 @@ import {
   AUTHORIZATIONS,
   ORDER_AREAS,
   ORDER_PRIORITIES,
+  ORDER_SORTS,
 } from '../domain/order.js';
 
 export const listOrdersQuerySchema = z.object({
@@ -11,6 +12,7 @@ export const listOrdersQuerySchema = z.object({
   authorization: z.enum(AUTHORIZATIONS).optional(),
   number: z.string().trim().min(1).max(20).optional(),
   client: z.string().trim().min(1).max(100).optional(),
+  sort: z.enum(ORDER_SORTS).default('recent'),
   // Los parámetros de la URL llegan como texto: se convierten a número.
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),

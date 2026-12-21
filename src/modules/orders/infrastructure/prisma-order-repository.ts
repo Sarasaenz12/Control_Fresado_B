@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
 import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
-import type { OrderRecord, PaymentStatus } from '../domain/order.js';
+import type { OrderRecord, OrderSort, PaymentStatus } from '../domain/order.js';
 import {
   OrderRepository,
   type AreaChangeInput,
@@ -39,6 +39,17 @@ const toRecord = (row: OrderRow): OrderRecord => ({
   procedures: row.procedures,
 });
 
+/**
+ * Orden de la lista. `urgency`: Prime primero (el enum declara NORMAL antes que PRIME, así que va descendente) y luego
+ * las más antiguas, que son las de fecha comprometida más cercana.
+ */
+const orderByFor = (
+  sort: OrderSort = 'recent',
+): Prisma.OrderOrderByWithRelationInput[] =>
+  sort === 'urgency'
+    ? [{ priority: 'desc' }, { receivedAt: 'asc' }, { number: 'asc' }]
+    : [{ receivedAt: 'desc' }, { number: 'asc' }];
+
 @Injectable()
 export class PrismaOrderRepository extends OrderRepository {
   constructor(private readonly prisma: PrismaService) {
@@ -61,7 +72,7 @@ export class PrismaOrderRepository extends OrderRepository {
       this.prisma.order.findMany({
         where,
         include: withProcedures,
-        orderBy: [{ receivedAt: 'desc' }, { number: 'asc' }],
+        orderBy: orderByFor(filter.sort),
         take: filter.limit,
         skip: filter.offset,
       }),

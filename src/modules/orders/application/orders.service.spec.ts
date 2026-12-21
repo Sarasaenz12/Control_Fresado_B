@@ -151,6 +151,28 @@ describe('OrdersService', () => {
       (await s.list({ limit: 2, offset: 2 })).items.map((o) => o.number),
     ).toEqual(['00001']);
   });
+
+  it('by urgency: Prime first, then the oldest (the earliest due date first)', async () => {
+    const s = service(
+      order('00001', { receivedAt: new Date('2026-12-01T00:00:00Z') }),
+      order('00002', {
+        priority: 'PRIME',
+        receivedAt: new Date('2026-12-03T00:00:00Z'),
+      }),
+      order('00003', { receivedAt: new Date('2026-11-28T00:00:00Z') }),
+      order('00004', {
+        priority: 'PRIME',
+        receivedAt: new Date('2026-12-02T00:00:00Z'),
+      }),
+    );
+    const { items } = await s.list({ ...page, sort: 'urgency' });
+    expect(items.map((o) => o.number)).toEqual([
+      '00004',
+      '00002',
+      '00003',
+      '00001',
+    ]);
+  });
 });
 
 describe('OrdersService.create', () => {

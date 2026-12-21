@@ -33,10 +33,13 @@ export class InMemoryOrders extends OrderRepository {
           (!filter.number || o.number.includes(filter.number)) &&
           (!client || o.client.toLowerCase().includes(client)),
       )
-      .sort(
-        (a, b) =>
-          b.receivedAt.getTime() - a.receivedAt.getTime() ||
-          a.number.localeCompare(b.number),
+      .sort((a, b) =>
+        filter.sort === 'urgency'
+          ? Number(b.priority === 'PRIME') - Number(a.priority === 'PRIME') ||
+            a.receivedAt.getTime() - b.receivedAt.getTime() ||
+            a.number.localeCompare(b.number)
+          : b.receivedAt.getTime() - a.receivedAt.getTime() ||
+            a.number.localeCompare(b.number),
       );
     return Promise.resolve({
       items: matching.slice(filter.offset, filter.offset + filter.limit),

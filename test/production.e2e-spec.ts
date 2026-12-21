@@ -108,6 +108,7 @@ describe('Production board (e2e)', () => {
       'authorization',
       'blocked',
       'client',
+      'dueDate',
       'orderId',
       'orderNumber',
       'pieces',

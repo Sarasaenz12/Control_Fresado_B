@@ -4,6 +4,7 @@ import type {
   OrderArea,
   OrderPriority,
   OrderRecord,
+  OrderSort,
 } from '../domain/order.js';
 
 export interface NewOrder {
@@ -53,6 +54,8 @@ export interface OrderFilter {
   number?: string;
   /** Texto contenido en el nombre del cliente (sin distinguir mayúsculas). */
   client?: string;
+  /** `recent` si no se indica. */
+  sort?: OrderSort;
   limit: number;
   offset: number;
 }
@@ -65,7 +68,7 @@ export interface OrderPage {
 
 /** Puerto de persistencia de órdenes (Prisma en producción, memoria en las pruebas). */
 export abstract class OrderRepository {
-  /** Más recientes primero (por fecha de recepción y luego por número). */
+  /** Más recientes primero (por fecha de recepción y luego por número); con `urgency`, Prime primero y luego las más antiguas. */
   abstract list(filter: OrderFilter): Promise<OrderPage>;
   abstract findById(id: string): Promise<OrderRecord | null>;
   /** Todas las órdenes con sus procedimientos (para el tablero de producción), las más antiguas primero. */
