@@ -120,4 +120,41 @@ describe('Clients (e2e)', () => {
       ['CLIENT_UPDATED', 'CLIENT_UPDATED', 'CLIENT_CREATED'],
     );
   });
+
+  it('joins an order that only had a name and lists the orders of a client by date', async () => {
+    const loose = await order('900', { client: 'Nombre suelto' }).expect(201);
+    const put = (clientId: string) =>
+      asAdmin(api().put(`${ORDERS}/${loose.body.id}/client`)).send({
+        clientId,
+      });
+    await e2e
+      .asTech(api().put(`${ORDERS}/${loose.body.id}/client`))
+      .send({ clientId: id })
+      .expect(403);
+    const other = await asAdmin(api().post(CLIENTS))
+      .send({ name: 'Cliente Lista', type: 'DOCTOR' })
+      .expect(201);
+    const joined = await put(other.body.id as string).expect(200);
+    expect(joined.body).toMatchObject({
+      client: 'Nombre suelto',
+      clientId: other.body.id,
+    });
+    await put(other.body.id as string).expect(422);
+
+    const list = async (query: object) =>
+      (
+        await asAdmin(api().get(ORDERS))
+          .query({ clientId: other.body.id, ...query })
+          .expect(200)
+      ).body.total as number;
+    expect(await list({})).toBe(1);
+    expect(await list({ to: '2020-01-01' })).toBe(0);
+    expect(await list({ from: '2020-01-01' })).toBe(1);
+    await asAdmin(api().get(ORDERS)).query({ from: 'ayer' }).expect(400);
+    expect(
+      await e2e.prisma.auditEntry.count({
+        where: { action: 'ORDER_CLIENT_CHANGED', entityId: loose.body.id },
+      }),
+    ).toBe(1);
+  });
 });

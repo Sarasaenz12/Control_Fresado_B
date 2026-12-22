@@ -35,6 +35,14 @@ export function normalizeOrderNumber(raw: string): string | null {
   return letter.toUpperCase() + significant.padStart(LETTERED_MIN_DIGITS, '0');
 }
 
+/** Tipo de cliente que dice la letra de un número ya normalizado; null si no lleva letra. */
+export function clientTypeOf(
+  normalized: string,
+): 'DOCTOR' | 'DENTAL_TECHNICIAN' | null {
+  if (normalized.startsWith('D')) return 'DOCTOR';
+  return normalized.startsWith('T') ? 'DENTAL_TECHNICIAN' : null;
+}
+
 /** Si un número ya normalizado lleva la letra del tipo de cliente (los que asigna el Apps Script de pedidos). */
 export function hasClientLetter(normalized: string): boolean {
   return /^[DT]/.test(normalized);

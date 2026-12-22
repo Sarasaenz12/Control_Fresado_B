@@ -11,6 +11,7 @@ const clients = {
         ? { id, name: 'Dra. Prueba', active: id === 'active' }
         : null,
     ),
+  findByName: () => Promise.resolve(null),
 };
 
 const order = (
@@ -483,6 +484,62 @@ describe('OrdersService.changeArea', () => {
       service.changeArea('nope', 'CLINIC', 'camila'),
     ).rejects.toBeInstanceOf(NotFound);
     expect(repo.areaChanges).toHaveLength(0);
+  });
+});
+
+describe('OrdersService.setClient', () => {
+  const setup = (over: Partial<OrderRecord> = {}) =>
+    new OrdersService(new InMemoryOrders([order('00026', over)]), clients);
+
+  it('joins the order with the client record and keeps the written name', async () => {
+    const view = await setup().setClient('id-00026', 'active');
+    expect(view).toMatchObject({ clientId: 'active', client: 'Clínica Demo' });
+  });
+
+  it('takes the name of the new record when it came from another one', async () => {
+    const view = await setup({ clientId: 'other' }).setClient(
+      'id-00026',
+      'active',
+    );
+    expect(view).toMatchObject({ clientId: 'active', client: 'Dra. Prueba' });
+  });
+
+  it('rejects the same client, one turned off, and what does not exist', async () => {
+    const code = (c: string) => ({ code: c });
+    await expect(
+      setup({ clientId: 'active' }).setClient('id-00026', 'active'),
+    ).rejects.toMatchObject(code('CLIENT_UNCHANGED'));
+    await expect(setup().setClient('id-00026', 'off')).rejects.toMatchObject(
+      code('CLIENT_INACTIVE'),
+    );
+    await expect(setup().setClient('id-00026', 'nope')).rejects.toMatchObject(
+      code('CLIENT_NOT_FOUND'),
+    );
+    await expect(setup().setClient('nope', 'active')).rejects.toMatchObject(
+      code('ORDER_NOT_FOUND'),
+    );
+  });
+});
+
+describe('OrdersService.list by client and dates', () => {
+  it('filters by client record and by whole lab days', async () => {
+    const at = (iso: string) => ({ receivedAt: new Date(iso) });
+    const service = new OrdersService(
+      new InMemoryOrders([
+        order('00001', { clientId: 'c1', ...at('2026-12-10T04:59:00Z') }), // 9 dic, 23:59 en Bogotá
+        order('00002', { clientId: 'c1', ...at('2026-12-10T05:00:00Z') }),
+        order('00003', { clientId: 'c1', ...at('2026-12-12T04:59:00Z') }), // 11 dic, 23:59
+        order('00004', { clientId: 'c2', ...at('2026-12-10T15:00:00Z') }),
+      ]),
+      clients,
+    );
+    const { items } = await service.list({
+      ...page,
+      clientId: 'c1',
+      from: '2026-12-10',
+      to: '2026-12-11',
+    });
+    expect(items.map((o) => o.number)).toEqual(['00003', '00002']);
   });
 });
 

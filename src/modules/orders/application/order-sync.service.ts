@@ -2,6 +2,7 @@ import {
   BusinessRuleViolation,
   Conflict,
 } from '../../../common/errors/domain-error.js';
+import type { ClientsLookup } from '../../clients/index.js';
 import { localDay } from '../domain/due-date.js';
 import {
   indexSheet,
@@ -9,6 +10,7 @@ import {
   type OrderDraft,
   type SkipReason,
 } from '../domain/order-sheet.js';
+import { clientTypeOf } from '../domain/order-number.js';
 import { OrderRepository } from './order-repository.js';
 import { OrderSheetReader } from './order-sheet-reader.js';
 
@@ -33,6 +35,7 @@ export class OrderSyncService {
   constructor(
     private readonly reader: OrderSheetReader,
     private readonly orders: OrderRepository,
+    private readonly clients: ClientsLookup,
     private readonly timeZone: string,
     /** Primer día (`AAAA-MM-DD`, hora del laboratorio) desde el que se importan órdenes; null = sin configurar. */
     private readonly cutoffDay: string | null,
@@ -89,7 +92,12 @@ export class OrderSyncService {
           summary,
         );
       try {
-        await this.orders.create(draft);
+        // Se une al cliente que se llama así; si no hay uno claro, la orden queda con el nombre y Camila la une.
+        const client = await this.clients.findByName(
+          draft.client,
+          clientTypeOf(draft.number),
+        );
+        await this.orders.create({ ...draft, clientId: client?.id ?? null });
         summary.created += 1;
       } catch (error) {
         // Otra corrida la creó entre la lectura y la escritura: se trata como existente, no como duplicado.
