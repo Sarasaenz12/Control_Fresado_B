@@ -76,6 +76,8 @@ export interface OrderFilter {
   number?: string;
   /** Texto contenido en el nombre del cliente (sin distinguir mayúsculas). */
   client?: string;
+  /** Solo estas órdenes (las de una etapa). */
+  ids?: string[];
   /** Órdenes unidas a esa ficha. */
   clientId?: string;
   /** Recibidas desde este instante (incluido) y antes de `receivedBefore`. */

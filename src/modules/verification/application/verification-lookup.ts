@@ -25,6 +25,8 @@ export interface ValidVerification {
 export abstract class VerificationLookup {
   /** Verificaciones y reprocesos desde `from` (inclusive), los más antiguos primero. */
   abstract listSince(from: Date): Promise<VerifiedMilling[]>;
+  /** Piezas válidas ya asociadas a un disco, por procedimiento (sin reprocesos ni revertidas). */
+  abstract validPieces(): Promise<Map<string, number>>;
   /** Verificaciones vigentes con `from <= verifiedAt < to`. Sin reprocesos ni revertidas. */
   abstract listValidBetween(from: Date, to: Date): Promise<ValidVerification[]>;
 }

@@ -21,6 +21,21 @@ Una **orden** es el trabajo que llega al laboratorio: cliente, área, prioridad,
 
 La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rechazados) y `pendingQuote` (algún procedimiento espera cotización).
 
+## Etapas: pendientes, por revisar e historial
+
+Decidido por Sara (22-dic-2026). Módulo `order-tracking`, sin tablas propias: la etapa **se calcula** con lo que saben órdenes, producción y verificación.
+
+| Etapa | Cuándo |
+|---|---|
+| `PENDING` | Falta entregar algún trabajo (los rechazados no cuentan; uno pendiente de cotización sí) |
+| `REVIEW` | Todo está entregado y Camila debe asociar el disco: faltan piezas válidas con disco |
+| `CLOSED` | Cada pieza tiene su disco, o la orden se canceló o se rechazó completa. Solo está en el historial |
+
+- `GET /api/order-stages` → `{ PENDING, REVIEW }`, cuántas hay.
+- `GET /api/order-stages/:stage/orders` → las de esa etapa, con los filtros y la paginación de `GET /api/orders` (que es el **historial**: todas).
+- `GET /api/order-stages/orders/:id` → etapa de una orden y, por trabajo, si se entregó y cuántas piezas tienen disco.
+- Si se devuelve un trabajo a producción o se revierte un fresado, la orden vuelve sola a la etapa que le toca. Solo `ADMIN`.
+
 ## API (solo `ADMIN`)
 
 | Ruta | Qué hace |

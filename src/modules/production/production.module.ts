@@ -4,6 +4,7 @@ import type { Env } from '../../config/env.js';
 import { UsersModule } from '../users/index.js';
 import { UsersDirectory } from './infrastructure/users-directory.js';
 import { OrdersModule } from '../orders/index.js';
+import { ProductionLookup } from './application/production-lookup.js';
 import { ProductionService } from './application/production.service.js';
 import {
   OrderDirectory,
@@ -18,8 +19,10 @@ import { ProductionController } from './production.controller.js';
 @Module({
   imports: [OrdersModule, UsersModule],
   controllers: [ProductionController],
+  exports: [ProductionLookup],
   providers: [
     { provide: ProductionRepository, useClass: PrismaProductionRepository },
+    { provide: ProductionLookup, useExisting: ProductionRepository },
     { provide: OrderDirectory, useClass: OrdersDirectory },
     { provide: UserDirectory, useClass: UsersDirectory },
     {

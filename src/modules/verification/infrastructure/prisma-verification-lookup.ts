@@ -25,6 +25,15 @@ export class PrismaVerificationLookup extends VerificationLookup {
     });
   }
 
+  async validPieces() {
+    const rows = await this.prisma.verification.groupBy({
+      by: ['procedureId'],
+      where: { revertedAt: null },
+      _sum: { pieces: true },
+    });
+    return new Map(rows.map((r) => [r.procedureId, r._sum.pieces ?? 0]));
+  }
+
   async listSince(from: Date): Promise<VerifiedMilling[]> {
     const [verifications, reprocesses] = await Promise.all([
       this.prisma.verification.findMany({

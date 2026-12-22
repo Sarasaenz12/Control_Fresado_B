@@ -33,6 +33,7 @@ const order = (id: string, cancelled: boolean): OrderRecord => ({
 const source = (orders: OrderRecord[]) =>
   new LookupMillingSource(
     {
+      validPieces: () => Promise.resolve(new Map()),
       listValidBetween: () =>
         Promise.resolve(
           orders.map((o) => ({

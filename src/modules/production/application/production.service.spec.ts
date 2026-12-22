@@ -128,7 +128,7 @@ describe('ProductionService.board', () => {
     ]);
   });
 
-  it('moves a card to its new column; delivered ones leave the board after 7 days', async () => {
+  it('moves a card to its new column; an order with everything delivered leaves the board', async () => {
     const { service, repo } = setup([
       order({ id: 'a', number: '00026' }),
       order({ id: 'b', number: '00027' }),
@@ -142,7 +142,9 @@ describe('ProductionService.board', () => {
       state: 'DELIVERED',
       updatedAt: new Date('2026-12-01T10:00:00Z'),
     });
-    expect((await service.board()).DELIVERED).toEqual([]);
+    const board = await service.board();
+    expect(board.DELIVERED).toEqual([]);
+    expect(board.RECEIVED).toEqual([]);
   });
 });
 
