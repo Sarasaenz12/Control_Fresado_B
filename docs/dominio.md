@@ -11,7 +11,7 @@ Decididas por Sara; no reabrir sin que lo pida. Detalle y motivos en el reposito
 7. Producción: Recibida → En producción → Lista → Entregada. Edgar puede retroceder entre las tres primeras; solo Camila reabre Entregada, con motivo.
 8. Roles: Camila (ADMIN) todo; Edgar (TECHNICIAN) sus órdenes, sus discos asignados y su historial, solo lectura de lo demás.
 9. Unidad de conteo: pieza fresada válida (no diente).
-10. Fuera de V1: integración con la fresadora, desgaste/capacidad restante, notificaciones externas, facturación fiscal, precios y cobros.
+10. Fuera de V1: integración con la fresadora, desgaste/capacidad restante, notificaciones externas, facturación fiscal. Los precios y cobros sí entran (21-dic-2026); el catálogo está en `productos.md`.
 11. Lo inventado nunca entra: la lectura automática (OCR) no completa datos faltantes.
 
 ## Alcance de Edgar (laboratorio)

@@ -590,3 +590,52 @@ model SavedChart {
 
   @@index([ownerId, updatedAt])
 }
+
+// --- Catálogo de productos -----------------------------------------------------------------------------------------
+
+enum ProductCategory {
+  CROWN
+  VENEER
+  INLAY
+  PROVISIONAL
+  SERVICE
+}
+
+/// Público del catálogo. DENTAL_TECHNICIAN = técnico-cliente (compra), no el técnico del laboratorio (Role.TECHNICIAN).
+enum ProductAudience {
+  DOCTOR
+  DENTAL_TECHNICIAN
+  PUBLIC
+}
+
+/// Lo que VANTIA ofrece: una sola ficha, con una versión (nombre, textos y precio) por público. No se borra: se apaga.
+model Product {
+  id            String          @id @default(uuid())
+  category      ProductCategory
+  material      String?
+  /// Foto: clave en el almacenamiento (la genera el servidor) y tipo real del archivo.
+  photoKey      String?         @unique
+  photoMimeType String?
+  createdAt     DateTime        @default(now())
+
+  versions ProductVersion[]
+}
+
+model ProductVersion {
+  productId   String
+  audience    ProductAudience
+  name        String
+  /// Nombre sin mayúsculas, tildes ni espacios sobrantes: único dentro de cada público.
+  key         String
+  description String
+  note        String?
+  facts       String[]
+  /// Pesos colombianos. Nulo = «A cotizar» en doctor y técnico-cliente; la versión pública nunca lleva precio.
+  price       Int?
+  active      Boolean         @default(true)
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@id([productId, audience])
+  @@unique([audience, key])
+}
