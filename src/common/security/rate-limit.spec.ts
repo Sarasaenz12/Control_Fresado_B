@@ -25,6 +25,9 @@ describe('isAuthRoute', () => {
     ['/api/auth/login', true],
     ['/api/auth/refresh', true],
     ['/api/auth/login?x=1', true],
+    ['/api/portal/auth/register', true],
+    ['/api/portal/auth/login', true],
+    ['/api/portal/auth/refresh', true],
     ['/api/auth/logout', false],
     ['/api/orders', false],
   ])('%s → %s', (url, expected) => {

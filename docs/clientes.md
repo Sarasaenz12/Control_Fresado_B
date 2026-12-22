@@ -33,5 +33,5 @@ Lo que no se sabe queda en `null`. Un cliente **no necesita cuenta en el portal*
 
 ## Pendiente
 
-- Unir la ficha con la cuenta cuando el cliente se registre en el portal con ese correo, **solo si ya lo confirmó**: sin confirmar, cualquiera podría ver los pedidos de otro.
+- Unir la ficha con la cuenta cuando el cliente confirme ese correo (`cuentas-clientes.md`).
 - El tipo no decide todavía la letra del número de las órdenes a mano: mientras viva el Google Form siguen sin letra (`ordenes.md`).

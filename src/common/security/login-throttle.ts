@@ -7,6 +7,12 @@ export interface LoginThrottleOptions {
   now?: () => number;
 }
 
+/** Bloqueo de las dos entradas: 5 fallos seguidos, 15 minutos. */
+export const LOGIN_LOCK: LoginThrottleOptions = {
+  maxFailures: 5,
+  lockMs: 15 * 60_000,
+};
+
 interface Entry {
   failures: number;
   lockedUntil: number;

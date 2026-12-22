@@ -25,6 +25,7 @@ src/
     ├── verification/       fresados, discrepancias, reprocesos      (M6)
     ├── production/         tablero, estados, historial              (M7)
     ├── clients/            quién pide: fichas de doctores y técnicos-clientes
+    ├── client-accounts/    cuenta de los clientes en el catálogo (aparte de auth)
     ├── products/           catálogo de productos y precios
     ├── audit/              bitácora transversal                     (M8)
     ├── reports/            consolidado, reportes, exportación       (M9)
@@ -62,6 +63,7 @@ auth → users
 discs → inventory, audit
 orders → clients, audit
 clients → audit
+client-accounts → clients
 products → audit
 import → orders
 verification → orders, discs, audit

@@ -5,7 +5,13 @@ import type { ThrottlerOptions } from '@nestjs/throttler';
 const WINDOW_MS = 60_000;
 
 /** Rutas donde se prueban credenciales o sesiones: tienen un límite más estricto que el resto. */
-const AUTH_PATHS = ['/api/auth/login', '/api/auth/refresh'];
+const AUTH_PATHS = [
+  '/api/auth/login',
+  '/api/auth/refresh',
+  '/api/portal/auth/register',
+  '/api/portal/auth/login',
+  '/api/portal/auth/refresh',
+];
 
 /** ¿La URL pedida es de inicio o renovación de sesión? (ignora la query) */
 export function isAuthRoute(url: string): boolean {
@@ -14,7 +20,7 @@ export function isAuthRoute(url: string): boolean {
 }
 
 /**
- * Límites de peticiones por IP: uno general y otro estricto para /auth/login y /auth/refresh.
+ * Límites de peticiones por IP: uno general y otro estricto para las rutas de `AUTH_PATHS`.
  * Frenan la fuerza bruta y el abuso; no deciden qué acciones puede hacer cada rol (eso es de los guards).
  */
 export function rateLimitConfig(limits: {

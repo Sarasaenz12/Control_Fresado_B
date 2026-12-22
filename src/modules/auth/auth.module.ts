@@ -1,20 +1,19 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import {
+  LOGIN_LOCK,
+  LoginThrottle,
+} from '../../common/security/login-throttle.js';
 import { PasswordHasher } from '../../common/security/password-hasher.js';
 import type { Env } from '../../config/env.js';
 import { UsersLookup, UserSessions, UsersModule } from '../users/index.js';
 import { AuthService } from './application/auth.service.js';
 import { TokenService } from './application/token-service.js';
 import { AuthController } from './auth.controller.js';
-import { LoginThrottle } from './domain/login-throttle.js';
 import { JoseTokenService } from './infrastructure/jose-token.service.js';
 import { JwtAuthGuard } from './infrastructure/jwt-auth.guard.js';
 import { RolesGuard } from './infrastructure/roles.guard.js';
-
-/** Bloqueo tras 5 fallos seguidos durante 15 minutos. */
-const MAX_FAILURES = 5;
-const LOCK_MS = 15 * 60_000;
 
 /** Módulo Auth. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
@@ -34,8 +33,7 @@ const LOCK_MS = 15 * 60_000;
     },
     {
       provide: LoginThrottle,
-      useFactory: () =>
-        new LoginThrottle({ maxFailures: MAX_FAILURES, lockMs: LOCK_MS }),
+      useFactory: () => new LoginThrottle(LOGIN_LOCK),
     },
     {
       provide: AuthService,

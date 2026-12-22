@@ -53,7 +53,12 @@ export function corsOptions(origins: string[]): CorsOptions {
 }
 
 /** Rutas que se autentican con la cookie de refresco: son las que un sitio ajeno podría intentar usar (CSRF). */
-const COOKIE_PATHS = ['/api/auth/refresh', '/api/auth/logout'];
+const COOKIE_PATHS = [
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/portal/auth/refresh',
+  '/api/portal/auth/logout',
+];
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**

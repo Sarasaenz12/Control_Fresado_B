@@ -1,7 +1,6 @@
-import {
-  TooManyAttempts,
-  Unauthenticated,
-} from '../../../common/errors/domain-error.js';
+import { Unauthenticated } from '../../../common/errors/domain-error.js';
+import { CredentialCheck } from '../../../common/security/credential-check.js';
+import { LoginThrottle } from '../../../common/security/login-throttle.js';
 import { PasswordHasher } from '../../../common/security/password-hasher.js';
 import {
   toPublicUser,
@@ -10,7 +9,6 @@ import {
   UserSessions,
   type UserRecord,
 } from '../../users/index.js';
-import { LoginThrottle } from '../domain/login-throttle.js';
 import { TokenService } from './token-service.js';
 
 export interface AuthSession {
@@ -19,47 +17,26 @@ export interface AuthSession {
   refreshToken: string;
 }
 
-/** Mismo mensaje para correo inexistente, contraseña errónea y usuario inactivo: no revela cuál falló. */
-const invalidCredentials = () =>
-  new Unauthenticated(
-    'Correo o contraseña incorrectos.',
-    'INVALID_CREDENTIALS',
-  );
-
 /** Casos de uso de sesión: iniciar, renovar y cerrar. El token de refresco solo vale mientras exista su sesión. */
 export class AuthService {
-  /** Hash de relleno: comparar contra él cuando el correo no existe iguala el tiempo de respuesta. */
-  private readonly decoyHash: Promise<string>;
+  private readonly credentials: CredentialCheck;
 
   constructor(
     private readonly users: UsersLookup,
-    private readonly hasher: PasswordHasher,
+    hasher: PasswordHasher,
     private readonly tokens: TokenService,
-    private readonly throttle: LoginThrottle,
+    throttle: LoginThrottle,
     private readonly sessions: UserSessions,
     private readonly refreshTtlSeconds: number,
     private readonly now: () => Date = () => new Date(),
   ) {
-    this.decoyHash = hasher.hash('decoy-password-never-matches');
+    this.credentials = new CredentialCheck(hasher, throttle);
   }
 
   async login(email: string, password: string): Promise<AuthSession> {
-    const normalized = email.trim().toLowerCase();
-
-    const lockedMs = this.throttle.lockedForMs(normalized);
-    if (lockedMs > 0) throw new TooManyAttempts(Math.ceil(lockedMs / 1000));
-
-    const user = await this.users.findByEmail(normalized);
-    const passwordMatches = await this.hasher.verify(
-      password,
-      user?.passwordHash ?? (await this.decoyHash),
+    const user = await this.credentials.verify(email, password, (e) =>
+      this.users.findByEmail(e),
     );
-    if (!user || !passwordMatches || !user.active) {
-      this.throttle.recordFailure(normalized);
-      throw invalidCredentials();
-    }
-
-    this.throttle.reset(normalized);
     return this.openSession(user);
   }
 

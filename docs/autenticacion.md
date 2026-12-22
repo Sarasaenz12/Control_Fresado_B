@@ -1,6 +1,6 @@
 # Autenticación y sesión
 
-Decisiones del módulo `auth` (issue #8). No hay registro público: los usuarios los crea Camila (issue #10).
+Decisiones del módulo `auth` (issue #8). No hay registro público: los usuarios los crea Camila (issue #10). Los clientes del catálogo tienen otra entrada, aparte: `cuentas-clientes.md`.
 
 ## Cómo funciona
 
