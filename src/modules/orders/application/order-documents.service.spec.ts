@@ -21,6 +21,7 @@ const order = (number: string): OrderRecord => ({
   id: `id-${number}`,
   number,
   client: 'Cliente',
+  clientId: null,
   area: 'LAB',
   priority: 'NORMAL',
   paymentStatus: null,

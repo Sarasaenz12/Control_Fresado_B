@@ -127,6 +127,7 @@ describe('Orders (e2e)', () => {
       'area',
       'cancellation',
       'client',
+      'clientId',
       'countablePieces',
       'dueDate',
       'id',

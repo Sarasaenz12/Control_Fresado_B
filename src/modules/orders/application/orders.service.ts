@@ -2,6 +2,7 @@ import {
   BusinessRuleViolation,
   NotFound,
 } from '../../../common/errors/domain-error.js';
+import type { ClientsLookup } from '../../clients/index.js';
 import { dueDay } from '../domain/due-date.js';
 import {
   hasClientLetter,
@@ -32,6 +33,8 @@ export interface OrderView {
   id: string;
   number: string;
   client: string;
+  /** Ficha del cliente; null = solo se conoce el nombre. */
+  clientId: string | null;
   area: OrderRecord['area'];
   priority: OrderRecord['priority'];
   /** Informativo; null = no informado. */
@@ -54,7 +57,10 @@ export interface OrderView {
 /** Lo que Camila escribe al crear una orden a mano. El área es obligatoria y no tiene valor por defecto. */
 export interface CreateOrderInput {
   number: string;
-  client: string;
+  /** Ficha elegida en la lista de clientes. Va esta o `client`, no las dos (lo valida el DTO). */
+  clientId?: string;
+  /** Nombre escrito, sin ficha. */
+  client?: string;
   area: OrderArea;
   priority?: OrderPriority;
   procedures: {
@@ -76,6 +82,7 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   id: o.id,
   number: o.number,
   client: o.client,
+  clientId: o.clientId,
   area: o.area,
   priority: o.priority,
   paymentStatus: o.paymentStatus,
@@ -94,6 +101,7 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
 export class OrdersService implements OrderCancellation {
   constructor(
     private readonly orders: OrderRepository,
+    private readonly clients: ClientsLookup,
     /** Reloj inyectable: las pruebas fijan la hora. */
     private readonly now: () => Date = () => new Date(),
     /** Zona horaria del laboratorio: de ella depende el día de recepción y, con él, la fecha comprometida. */
@@ -126,7 +134,7 @@ export class OrdersService implements OrderCancellation {
     }
     const created = await this.orders.create({
       number,
-      client: clean(input.client),
+      ...(await this.clientOf(input)),
       area: input.area,
       priority: input.priority ?? 'NORMAL',
       receivedAt: this.now(),
@@ -138,6 +146,22 @@ export class OrdersService implements OrderCancellation {
       })),
     });
     return this.view(created);
+  }
+
+  /** El nombre se copia de la ficha: la orden muestra a quién se le hizo, aunque la ficha se corrija después. */
+  private async clientOf({ clientId, client }: CreateOrderInput) {
+    if (!clientId) return { client: clean(client ?? ''), clientId: null };
+    const chosen = await this.clients.findById(clientId);
+    if (!chosen) {
+      throw new NotFound('El cliente no existe.', 'CLIENT_NOT_FOUND');
+    }
+    if (!chosen.active) {
+      throw new BusinessRuleViolation(
+        'Ese cliente está apagado. Préndelo en la lista de clientes para usarlo.',
+        'CLIENT_INACTIVE',
+      );
+    }
+    return { client: chosen.name, clientId };
   }
 
   async list(filter: OrderFilter): Promise<OrderListView> {

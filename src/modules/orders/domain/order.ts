@@ -40,7 +40,10 @@ export interface OrderRecord {
   id: string;
   /** Único, ya normalizado: `00026` o, con letra del tipo de cliente, `D001` / `T001`. */
   number: string;
+  /** Nombre del cliente cuando se creó la orden. */
   client: string;
+  /** Ficha del cliente; null = solo se conoce el nombre (órdenes viejas y del Sheet). */
+  clientId: string | null;
   area: OrderArea;
   priority: OrderPriority;
   paymentStatus: PaymentStatus | null;

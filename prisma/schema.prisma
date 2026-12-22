@@ -260,13 +260,41 @@ enum Authorization {
   REJECTED
 }
 
+/// Quien pide a VANTIA. DENTAL_TECHNICIAN = técnico-cliente (compra), no el técnico del laboratorio (Role.TECHNICIAN).
+enum ClientType {
+  DOCTOR
+  DENTAL_TECHNICIAN
+}
+
+/// Ficha del cliente. Puede no tener cuenta en el portal. No se borra: se apaga.
+model Client {
+  id        String     @id @default(uuid())
+  name      String
+  type      ClientType
+  /// Solo doctores; únicamente dígitos.
+  rethus    String?
+  clinic    String?
+  phone     String?
+  /// En minúsculas. Opcional y único: con él se reconoce al cliente cuando se registra en el portal.
+  email     String?    @unique
+  active    Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  orders Order[]
+}
+
 /// Orden de trabajo del laboratorio (sin datos de pacientes: solo el cliente que la envía).
 model Order {
   id            String         @id @default(uuid())
   /// Número de la orden, único: antiguas y manuales con 5 dígitos (`00026`); las del sistema de pedidos con la letra
   /// del tipo de cliente y al menos 3 dígitos (`D001` doctor, `T001` técnico-cliente).
   number        String         @unique
+  /// Nombre del cliente al crear la orden; se conserva aunque su ficha cambie.
   client        String
+  /// Ficha del cliente. Nulo en las órdenes viejas y en las del Sheet, que solo traen el nombre.
+  clientId      String?
+  clientRecord  Client?        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   area          OrderArea
   priority      OrderPriority  @default(NORMAL)
   /// Nulo = no informado. Informativo.
@@ -289,6 +317,7 @@ model Order {
   productionChanges ProductionChange[]
 
   @@index([area])
+  @@index([clientId])
   @@index([receivedAt])
   @@index([cancelledAt])
 }

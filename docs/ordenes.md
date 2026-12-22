@@ -39,12 +39,13 @@ El cambio de área y la autorización están abajo.
 
 ## Crear una orden a mano
 
-`POST /api/orders` `{ number, client, area, priority?, procedures: [{ workType, pieces }] }` → `201` con la orden.
+`POST /api/orders` `{ number, clientId, area, priority?, procedures: [{ workType, pieces }] }` → `201` con la orden.
 
 - **Área obligatoria y sin valor por defecto** (`LAB` o `CLINIC`): sin ella `400`. Las de clínica las crea Camila a mano.
 - **Número de orden:** de 1 a 5 dígitos, se guarda con 5 y ceros (`26` → `00026`). Es **único**: `26` y `00026` son la misma orden (`409 ORDER_NUMBER_TAKEN`); si no es un número válido, `422 ORDER_NUMBER_INVALID`. Camila lo escribe como viene en la orden física o digital; el sistema no lo inventa.
 - **Números con letra (`D001`, `T001`):** los asigna el Apps Script de pedidos según el tipo de cliente (`D` doctor, `T` técnico-cliente; decidido por Sara el 21-dic-2026, grill del 22-dic). Se guardan en mayúscula con al menos 3 dígitos, como los imprime el script (`D1000` pasado el 999). Las formas escritas a mano son la misma orden: `d1`, `D-001`, `D 0001`, `N° D1` → `D001`. `D001` y `00001` son órdenes distintas. **Mientras siga vivo el Google Form, una orden manual no puede llevar letra** (`422 ORDER_NUMBER_RESERVED`): el contador del script no conoce las órdenes de Vantia y podría repetir el número. La búsqueda por número no distingue mayúsculas.
 - **Procedimientos:** al menos uno; cada uno con tipo de trabajo y piezas (≥ 1). Todos nacen **autorizados**.
+- **Cliente:** `clientId` de la lista de clientes (`clientes.md`), o `client` con el nombre escrito; exactamente uno (`400` si van los dos o ninguno). La orden copia el nombre de la ficha y lo conserva aunque la ficha cambie. Un cliente apagado no se puede elegir (`422 CLIENT_INACTIVE`). Las órdenes viejas y las del Sheet tienen `clientId: null`.
 - **Prioridad:** `NORMAL` si no se indica.
 - **Atómica:** la orden y sus procedimientos se crean juntos o no se crea nada. Con dos peticiones simultáneas del mismo número gana una.
 - El estado de pago queda sin informar (`null`).

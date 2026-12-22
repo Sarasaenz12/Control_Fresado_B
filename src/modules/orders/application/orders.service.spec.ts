@@ -3,6 +3,16 @@ import type { OrderRecord } from '../domain/order.js';
 import { OrdersService, type CreateOrderInput } from './orders.service.js';
 import { InMemoryOrders } from './testing/in-memory-orders.js';
 
+/** Lista de clientes ficticia: uno activo y uno apagado. */
+const clients = {
+  findById: (id: string) =>
+    Promise.resolve(
+      id === 'active' || id === 'off'
+        ? { id, name: 'Dra. Prueba', active: id === 'active' }
+        : null,
+    ),
+};
+
 const order = (
   number: string,
   over: Partial<OrderRecord> = {},
@@ -10,6 +20,7 @@ const order = (
   id: `id-${number}`,
   number,
   client: 'Clínica Demo',
+  clientId: null,
   area: 'LAB',
   priority: 'NORMAL',
   paymentStatus: null,
@@ -33,7 +44,7 @@ const page = { limit: 50, offset: 0 };
 
 describe('OrdersService', () => {
   const service = (...rows: OrderRecord[]) =>
-    new OrdersService(new InMemoryOrders(rows));
+    new OrdersService(new InMemoryOrders(rows), clients);
 
   it('shows an order with its procedures, its countable pieces and whether a quote is pending', async () => {
     const view = await service(
@@ -71,6 +82,7 @@ describe('OrdersService', () => {
       id: 'id-00026',
       number: '00026',
       client: 'Clínica Demo',
+      clientId: null,
       area: 'LAB',
       priority: 'NORMAL',
       paymentStatus: 'PARTIAL',
@@ -189,7 +201,7 @@ describe('OrdersService.create', () => {
   const NOW = new Date('2026-12-11T15:00:00Z');
   const setup = (...rows: OrderRecord[]) => {
     const repo = new InMemoryOrders(rows);
-    return { service: new OrdersService(repo, () => NOW), repo };
+    return { service: new OrdersService(repo, clients, () => NOW), repo };
   };
   const input = (over: Partial<CreateOrderInput> = {}): CreateOrderInput => ({
     number: '26',
@@ -197,6 +209,23 @@ describe('OrdersService.create', () => {
     area: 'CLINIC',
     procedures: [{ workType: ' Corona ', pieces: 2 }],
     ...over,
+  });
+
+  it('takes the name from the chosen client, and keeps the link', async () => {
+    const view = await setup().service.create(
+      input({ client: undefined, clientId: 'active' }),
+    );
+    expect(view).toMatchObject({ client: 'Dra. Prueba', clientId: 'active' });
+    expect((await setup().service.create(input())).clientId).toBeNull();
+  });
+
+  it.each([
+    ['nope', 'CLIENT_NOT_FOUND'],
+    ['off', 'CLIENT_INACTIVE'],
+  ])('refuses the client «%s» (%s)', async (clientId, code) => {
+    await expect(
+      setup().service.create(input({ client: undefined, clientId })),
+    ).rejects.toMatchObject({ code });
   });
 
   it('keeps the teeth and color Camila types, cleaned, and leaves them null otherwise', async () => {
@@ -307,7 +336,7 @@ describe('OrdersService.setAuthorization', () => {
     });
   const setup = () => {
     const repo = new InMemoryOrders([twoProcedures()]);
-    return { service: new OrdersService(repo, () => NOW), repo };
+    return { service: new OrdersService(repo, clients, () => NOW), repo };
   };
   const stateOf = async (service: OrdersService, procedureId: string) =>
     (await service.get('id-00026')).procedures.find(
@@ -410,7 +439,7 @@ describe('OrdersService.changeArea', () => {
   const NOW = new Date('2026-12-11T15:00:00Z');
   const setup = () => {
     const repo = new InMemoryOrders([order('00026')]);
-    return { service: new OrdersService(repo, () => NOW), repo };
+    return { service: new OrdersService(repo, clients, () => NOW), repo };
   };
 
   it('moves the order to the other area and records from, to, who and when', async () => {
@@ -467,6 +496,7 @@ describe('OrdersService due date', () => {
       new InMemoryOrders([
         order('00026', { priority, receivedAt: new Date(receivedAt) }),
       ]),
+      clients,
       () => new Date(),
       timeZone,
     ).get('id-00026');
@@ -494,7 +524,7 @@ describe('OrdersService order status (missing information and cancellation)', ()
   const NOW = new Date('2026-12-22T15:00:00Z');
   const setup = (...rows: OrderRecord[]) => {
     const repo = new InMemoryOrders(rows.length ? rows : [order('D045')]);
-    return { service: new OrdersService(repo, () => NOW), repo };
+    return { service: new OrdersService(repo, clients, () => NOW), repo };
   };
 
   it('a new order has nothing missing and is not cancelled', async () => {
