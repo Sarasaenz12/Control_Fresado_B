@@ -5,6 +5,7 @@ import {
 } from '../../../common/errors/domain-error.js';
 import {
   compareCards,
+  findCancelProblem,
   findMoveProblem,
   isVisibleOnBoard,
   normalizeMoveReason,
@@ -37,6 +38,8 @@ export interface BoardCard {
   authorization: Authorization;
   /** Pendiente de cotización: se ve en el tablero pero no se mueve. */
   blocked: boolean;
+  /** Qué le falta a la orden («Falta información»); null = nada. Solo avisa: la tarjeta se mueve igual. */
+  missingInfo: string | null;
 }
 
 export type Board = Record<ProductionState, BoardCard[]>;
@@ -93,46 +96,54 @@ export class ProductionService {
     const stored = new Map(rows.map((r) => [r.procedureId, r]));
     const now = this.now();
 
-    const cards = orders.flatMap((order) =>
-      order.procedures.flatMap((procedure) => {
-        const row = stored.get(procedure.id);
-        const state = row?.state ?? 'RECEIVED';
-        const visible = isVisibleOnBoard(
-          {
-            authorization: procedure.authorization,
-            state,
-            updatedAt: row?.updatedAt ?? null,
-          },
-          now,
-        );
-        if (!visible) return [];
-        return [
-          {
-            state,
-            sort: {
-              priority: order.priority,
-              receivedAt: order.receivedAt,
-              orderNumber: order.number,
-              workType: procedure.workType,
-            },
-            card: {
-              orderId: order.id,
-              orderNumber: order.number,
-              client: order.client,
-              area: order.area,
-              priority: order.priority,
-              receivedAt: order.receivedAt.toISOString(),
-              dueDate: dueDay(order.priority, order.receivedAt, this.timeZone),
-              procedureId: procedure.id,
-              workType: procedure.workType,
-              pieces: procedure.pieces,
+    // Una orden cancelada sale del tablero completa; sus estados se conservan por si se reabre.
+    const cards = orders
+      .filter((order) => !order.cancelled)
+      .flatMap((order) =>
+        order.procedures.flatMap((procedure) => {
+          const row = stored.get(procedure.id);
+          const state = row?.state ?? 'RECEIVED';
+          const visible = isVisibleOnBoard(
+            {
               authorization: procedure.authorization,
-              blocked: procedure.authorization !== 'AUTHORIZED',
-            } satisfies BoardCard,
-          },
-        ];
-      }),
-    );
+              state,
+              updatedAt: row?.updatedAt ?? null,
+            },
+            now,
+          );
+          if (!visible) return [];
+          return [
+            {
+              state,
+              sort: {
+                priority: order.priority,
+                receivedAt: order.receivedAt,
+                orderNumber: order.number,
+                workType: procedure.workType,
+              },
+              card: {
+                orderId: order.id,
+                orderNumber: order.number,
+                client: order.client,
+                area: order.area,
+                priority: order.priority,
+                receivedAt: order.receivedAt.toISOString(),
+                dueDate: dueDay(
+                  order.priority,
+                  order.receivedAt,
+                  this.timeZone,
+                ),
+                procedureId: procedure.id,
+                workType: procedure.workType,
+                pieces: procedure.pieces,
+                authorization: procedure.authorization,
+                blocked: procedure.authorization !== 'AUTHORIZED',
+                missingInfo: order.missingInfo,
+              } satisfies BoardCard,
+            },
+          ];
+        }),
+      );
     cards.sort((a, b) => compareCards(a.sort, b.sort));
 
     const board = Object.fromEntries(
@@ -175,6 +186,7 @@ export class ProductionService {
       to,
       role: actor.role,
       reason,
+      orderCancelled: order.cancelled,
     });
     if (problem?.kind === 'FORBIDDEN')
       throw new Forbidden(problem.message, problem.code);
@@ -190,6 +202,28 @@ export class ProductionService {
       at: this.now(),
     });
     return { procedureId, state: row.state };
+  }
+
+  /**
+   * Camila cancela la orden completa. Producción es dueño del estado de cada procedimiento, así que aquí se verifica
+   * que nada esté entregado; el motivo y el estado de la orden los valida el módulo de órdenes, que deja el rastro.
+   */
+  async cancelOrder(
+    orderId: string,
+    reason: string,
+    actor: { userId: string },
+  ): Promise<void> {
+    const order = await this.orders.get(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    const states = await Promise.all(
+      order.procedures.map(
+        async (p) =>
+          (await this.production.findState(p.id))?.state ?? 'RECEIVED',
+      ),
+    );
+    const problem = findCancelProblem(states);
+    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
+    await this.orders.cancel(orderId, reason, actor.userId);
   }
 
   /**

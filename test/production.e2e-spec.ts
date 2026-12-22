@@ -109,6 +109,7 @@ describe('Production board (e2e)', () => {
       'blocked',
       'client',
       'dueDate',
+      'missingInfo',
       'orderId',
       'orderNumber',
       'pieces',
@@ -375,5 +376,93 @@ describe('Production board (e2e)', () => {
         })
       ).state,
     ).toBe('READY');
+  });
+
+  // Al final: estas órdenes no deben alterar las columnas que esperan las pruebas anteriores.
+  describe('order status on the board: missing information and cancellation', () => {
+    const cancel = (orderId: string, reason: string, asTech = false) => {
+      const req = api().post(`/api/production/orders/${orderId}/cancel`);
+      return (asTech ? e2e.asTech(req) : e2e.asAdmin(req)).send({ reason });
+    };
+    const numbersOnBoard = async () =>
+      Object.values(await board())
+        .flat()
+        .map((c) => (c as { orderNumber: string }).orderNumber);
+
+    it('a card shows what its order is missing and still moves', async () => {
+      const order = await createOrder('00081', 'NORMAL', [
+        { workType: 'Corona', pieces: 1 },
+      ]);
+      await e2e
+        .asAdmin(api().put(`/api/orders/${order.id}/missing-info`))
+        .send({ note: 'falta el STL del 22' })
+        .expect(200);
+      const card = (await board()).RECEIVED.find(
+        (c: { orderNumber: string }) => c.orderNumber === '00081',
+      );
+      expect(card.missingInfo).toBe('falta el STL del 22');
+      await move(
+        true,
+        order.id,
+        order.procedures[0].id,
+        'IN_PRODUCTION',
+      ).expect(200);
+    });
+
+    it('Camila cancels: the cards leave the board, do not move, and come back where they were when reopened', async () => {
+      const order = await createOrder('00082', 'NORMAL', [
+        { workType: 'Corona', pieces: 1 },
+      ]);
+      const crown = order.procedures[0].id;
+      await move(true, order.id, crown, 'IN_PRODUCTION').expect(200);
+      await cancel(order.id, 'El doctor desistió').expect(204);
+      expect(await numbersOnBoard()).not.toContain('00082');
+      expect(
+        (await move(false, order.id, crown, 'READY').expect(422)).body.code,
+      ).toBe('ORDER_CANCELLED');
+      expect(
+        (await e2e.asAdmin(api().get(`/api/orders/${order.id}`)).expect(200))
+          .body.cancellation,
+      ).toMatchObject({ reason: 'El doctor desistió' });
+      await e2e
+        .asAdmin(api().post(`/api/orders/${order.id}/reopen`))
+        .send({ note: 'Fue un error' })
+        .expect(200);
+      expect(
+        (await board()).IN_PRODUCTION.map(
+          (c: { orderNumber: string }) => c.orderNumber,
+        ),
+      ).toContain('00082');
+    });
+
+    it('refuses an order with something delivered, a short reason, technicians and an unknown order', async () => {
+      const order = await createOrder('00083', 'NORMAL', [
+        { workType: 'Corona', pieces: 1 },
+        { workType: 'Puente', pieces: 3 },
+      ]);
+      const crown = order.procedures.find(
+        (p: { workType: string }) => p.workType === 'Corona',
+      ).id;
+      for (const state of ['IN_PRODUCTION', 'READY', 'DELIVERED']) {
+        await move(true, order.id, crown, state).expect(200);
+      }
+      expect(
+        (await cancel(order.id, 'El doctor desistió').expect(422)).body.code,
+      ).toBe('ORDER_HAS_DELIVERIES');
+      const other = await createOrder('00084', 'NORMAL', [
+        { workType: 'Corona', pieces: 1 },
+      ]);
+      expect((await cancel(other.id, 'x').expect(422)).body.code).toBe(
+        'STATUS_NOTE_INVALID',
+      );
+      await cancel(other.id, 'El doctor desistió', true).expect(403);
+      await cancel('123e4567-e89b-12d3-a456-426614174000', 'Motivo').expect(
+        404,
+      );
+      expect(
+        (await e2e.asAdmin(api().get(`/api/orders/${other.id}`)).expect(200))
+          .body.cancellation,
+      ).toBeNull();
+    });
   });
 });

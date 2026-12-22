@@ -14,6 +14,8 @@ const order = (
   area: 'LAB',
   priority: 'NORMAL',
   receivedAt: new Date('2026-12-10T10:00:00Z'),
+  missingInfo: null,
+  cancelled: false,
   procedures: [
     {
       id: `${over.id}-p1`,
@@ -30,11 +32,13 @@ const camila = { userId: 'camila', role: 'ADMIN' } as const;
 
 const setup = (orders: OrderSnapshot[]) => {
   const repo = new InMemoryProduction();
+  const directory = new InMemoryOrderDirectory(orders);
   return {
     repo,
+    directory,
     service: new ProductionService(
       repo,
-      new InMemoryOrderDirectory(orders),
+      directory,
       new InMemoryUserDirectory({ edgar: 'Edgar', camila: 'Camila' }),
       'America/Bogota',
       () => NOW,
@@ -375,5 +379,96 @@ describe('ProductionService.history (#37)', () => {
     await expect(service.history('2026-02-30')).rejects.toMatchObject({
       code: 'HISTORY_DATE_INVALID',
     });
+  });
+});
+
+describe('ProductionService — order status (missing information and cancellation)', () => {
+  it('a card shows what its order is missing, and still moves', async () => {
+    const { service } = setup([
+      order({ id: 'a', number: 'D045', missingInfo: 'falta el STL del 22' }),
+      order({ id: 'b', number: 'D046' }),
+    ]);
+    const cards = (await service.board()).RECEIVED;
+    expect(cards.map((c) => [c.orderNumber, c.missingInfo])).toEqual([
+      ['D045', 'falta el STL del 22'],
+      ['D046', null],
+    ]);
+    await service.move('a', 'a-p1', 'IN_PRODUCTION', edgar);
+    expect((await service.board()).IN_PRODUCTION[0].orderNumber).toBe('D045');
+  });
+
+  it('a cancelled order leaves the board and its cards do not move', async () => {
+    const { service } = setup([
+      order({ id: 'a', number: 'D045', cancelled: true }),
+      order({ id: 'b', number: 'D046' }),
+    ]);
+    expect((await service.board()).RECEIVED.map((c) => c.orderNumber)).toEqual([
+      'D046',
+    ]);
+    await expect(
+      service.move('a', 'a-p1', 'IN_PRODUCTION', camila),
+    ).rejects.toMatchObject({ code: 'ORDER_CANCELLED' });
+  });
+
+  it('Camila cancels an order with nothing delivered, even with pieces already milled', async () => {
+    const { service, directory } = setup([
+      order({
+        id: 'a',
+        number: 'D045',
+        procedures: [
+          {
+            id: 'crown',
+            workType: 'Corona',
+            pieces: 1,
+            authorization: 'AUTHORIZED',
+          },
+          {
+            id: 'bridge',
+            workType: 'Puente',
+            pieces: 3,
+            authorization: 'AUTHORIZED',
+          },
+        ],
+      }),
+    ]);
+    await service.move('a', 'crown', 'IN_PRODUCTION', edgar);
+    await service.move('a', 'crown', 'READY', edgar);
+    await service.cancelOrder('a', 'El doctor desistió', camila);
+    expect(directory.cancelled).toEqual([
+      { orderId: 'a', reason: 'El doctor desistió', changedById: 'camila' },
+    ]);
+  });
+
+  it('does not cancel an order with something delivered, nor an unknown order', async () => {
+    const { service, directory } = setup([
+      order({
+        id: 'a',
+        number: 'D045',
+        procedures: [
+          {
+            id: 'crown',
+            workType: 'Corona',
+            pieces: 1,
+            authorization: 'AUTHORIZED',
+          },
+          {
+            id: 'bridge',
+            workType: 'Puente',
+            pieces: 3,
+            authorization: 'AUTHORIZED',
+          },
+        ],
+      }),
+    ]);
+    for (const to of ['IN_PRODUCTION', 'READY', 'DELIVERED'] as const) {
+      await service.move('a', 'crown', to, edgar);
+    }
+    await expect(
+      service.cancelOrder('a', 'El doctor desistió', camila),
+    ).rejects.toMatchObject({ code: 'ORDER_HAS_DELIVERIES' });
+    await expect(
+      service.cancelOrder('nope', 'El doctor desistió', camila),
+    ).rejects.toMatchObject({ code: 'ORDER_NOT_FOUND' });
+    expect(directory.cancelled).toEqual([]);
   });
 });

@@ -35,6 +35,7 @@ export type Role = 'ADMIN' | 'TECHNICIAN';
 
 export interface MoveProblem {
   code:
+    | 'ORDER_CANCELLED'
     | 'PROCEDURE_NOT_AUTHORIZED'
     | 'STATE_UNCHANGED'
     | 'DELIVERED_REOPEN_ADMIN_ONLY'
@@ -64,6 +65,7 @@ const rule = (code: MoveProblem['code'], message: string): MoveProblem => ({
 
 /**
  * ¿Puede este rol hacer este movimiento? (RF-041)
+ * - Lo de una orden cancelada no se mueve (sale del tablero; si se reabre, vuelve donde estaba).
  * - Pendiente de cotización o rechazado no se mueve (los demás de la orden sí).
  * - Edgar (`TECHNICIAN`) va y viene entre Recibida, En producción y Lista; solo puede entregar desde Lista, y
  *   **Entregada es final para él**: no la reabre.
@@ -77,7 +79,14 @@ export function findMoveProblem(input: {
   role: Role;
   /** Motivo ya normalizado, o null si no hay. */
   reason: string | null;
+  orderCancelled: boolean;
 }): MoveProblem | null {
+  if (input.orderCancelled) {
+    return rule(
+      'ORDER_CANCELLED',
+      'La orden está cancelada: reábrela para mover sus trabajos.',
+    );
+  }
   if (input.authorization !== 'AUTHORIZED') {
     return rule(
       'PROCEDURE_NOT_AUTHORIZED',
@@ -115,6 +124,27 @@ export function findMoveProblem(input: {
     );
   }
   return null;
+}
+
+export interface CancelProblem {
+  code: 'ORDER_HAS_DELIVERIES';
+  message: string;
+}
+
+/**
+ * ¿Se puede cancelar la orden completa, dados los estados de sus procedimientos? Con algo ya entregado no: se
+ * rechazan los pendientes (Sara, 22-dic-2026). Lo fresado sin entregar no impide cancelar.
+ */
+export function findCancelProblem(
+  states: ProductionState[],
+): CancelProblem | null {
+  return states.includes('DELIVERED')
+    ? {
+        code: 'ORDER_HAS_DELIVERIES',
+        message:
+          'La orden ya tiene trabajos entregados: rechaza los pendientes en lugar de cancelarla.',
+      }
+    : null;
 }
 
 /** El rechazado no sale en el tablero; el Entregado sale pasados `DELIVERED_VISIBLE_DAYS` días. */

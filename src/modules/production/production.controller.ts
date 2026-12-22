@@ -1,12 +1,24 @@
-import { Body, Controller, Get, Param, Put, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Roles } from '../../common/security/access-control.js';
 import type { AuthenticatedRequest } from '../auth/index.js';
 import { ProductionService } from './application/production.service.js';
 import {
+  cancelOrderSchema,
   historyQuerySchema,
   moveSchema,
+  type CancelOrderDto,
   type HistoryQueryDto,
   type MoveDto,
 } from './dto/production.dto.js';
@@ -47,6 +59,21 @@ export class ProductionController {
       req.user!,
       body.reason,
     );
+  }
+
+  @Post('orders/:orderId/cancel')
+  @HttpCode(204)
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary:
+      'Cancela la orden completa con motivo (solo Camila). No se permite si algún trabajo ya se entregó: se rechazan los pendientes. Sus tarjetas salen del tablero; se reabre con POST /api/orders/:id/reopen',
+  })
+  async cancelOrder(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Body({ schema: cancelOrderSchema }) body: CancelOrderDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    await this.production.cancelOrder(orderId, body.reason, req.user!);
   }
 
   @Get('history')

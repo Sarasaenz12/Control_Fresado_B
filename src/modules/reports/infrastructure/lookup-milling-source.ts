@@ -4,7 +4,10 @@ import { OrdersLookup, type OrderRecord } from '../../orders/index.js';
 import { VerificationLookup } from '../../verification/index.js';
 import { MillingSource, type MilledPieces } from '../application/ports.js';
 
-/** Une las verificaciones vigentes con su orden (tipo de trabajo y área actual) y su disco (material). */
+/**
+ * Une las verificaciones vigentes con su orden (tipo de trabajo y área actual) y su disco (material). Las de una
+ * orden cancelada no cuentan como producción.
+ */
 @Injectable()
 export class LookupMillingSource extends MillingSource {
   constructor(
@@ -31,6 +34,8 @@ export class LookupMillingSource extends MillingSource {
       const material = materials.get(v.discId);
       // Las claves foráneas garantizan que existen; si no, no se inventa un dato: no se cuenta.
       if (!order || !procedure || !material) continue;
+      // Una orden cancelada no cuenta en la producción del cliente; su gasto de disco sigue en los reportes de discos.
+      if (order.cancellation) continue;
       result.push({
         at: v.verifiedAt,
         material,
