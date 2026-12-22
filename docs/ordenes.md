@@ -39,7 +39,7 @@ El cambio de área y la autorización están abajo.
 
 ## Crear una orden a mano
 
-`POST /api/orders` `{ number, clientId, area, priority?, procedures: [{ workType, pieces }] }` → `201` con la orden.
+`POST /api/orders` `{ number, clientId, area, priority?, procedures: [{ workType, pieces }] }` → `201` con la orden. `workType` admite hasta 120 caracteres, como el nombre de un producto: la pantalla los ofrece del catálogo del cliente (doctor o técnico), y también se puede escribir otro.
 
 - **Área obligatoria y sin valor por defecto** (`LAB` o `CLINIC`): sin ella `400`. Las de clínica las crea Camila a mano.
 - **Número de orden:** de 1 a 5 dígitos, se guarda con 5 y ceros (`26` → `00026`). Es **único**: `26` y `00026` son la misma orden (`409 ORDER_NUMBER_TAKEN`); si no es un número válido, `422 ORDER_NUMBER_INVALID`. Camila lo escribe como viene en la orden física o digital; el sistema no lo inventa.

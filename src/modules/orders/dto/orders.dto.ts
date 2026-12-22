@@ -33,7 +33,8 @@ export const createOrderSchema = z
     procedures: z
       .array(
         z.object({
-          workType: z.string().trim().min(1).max(60),
+          /** Largo del nombre de un producto: los procedimientos salen del catálogo. */
+          workType: z.string().trim().min(1).max(120),
           /** Unidad = pieza fresada, no diente. */
           pieces: z.number().int().min(1).max(999),
           /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
