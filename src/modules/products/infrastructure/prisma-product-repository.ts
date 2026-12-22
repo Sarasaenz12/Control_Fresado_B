@@ -33,6 +33,7 @@ const toRecord = (row: Row): ProductRecord => ({
   id: row.id,
   category: row.category,
   material: row.material,
+  aestheticLevel: row.aestheticLevel,
   photo:
     row.photoKey && row.photoMimeType
       ? { key: row.photoKey, mimeType: row.photoMimeType }

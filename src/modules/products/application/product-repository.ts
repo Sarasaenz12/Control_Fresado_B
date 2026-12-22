@@ -10,12 +10,17 @@ export interface ProductRecord {
   id: string;
   category: ProductCategory;
   material: string | null;
+  /** Estrellas del catálogo, de 1 a 5; nulo = no aplica. */
+  aestheticLevel: number | null;
   photo: PhotoMeta | null;
   /** Solo los públicos que tienen versión. */
   versions: Partial<Record<Audience, VersionContent>>;
 }
 
-export type ProductData = Pick<ProductRecord, 'category' | 'material'>;
+export type ProductData = Pick<
+  ProductRecord,
+  'category' | 'material' | 'aestheticLevel'
+>;
 
 /**
  * Puerto de persistencia del catálogo de productos. Guardar una versión con un nombre que otro producto ya usa en ese

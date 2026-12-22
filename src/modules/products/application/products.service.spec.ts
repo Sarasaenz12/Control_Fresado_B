@@ -12,7 +12,11 @@ const version = (over: Partial<VersionInput> = {}): VersionInput => ({
   active: true,
   ...over,
 });
-const crown = { category: 'CROWN', material: 'Zirconio' } as const;
+const crown = {
+  category: 'CROWN',
+  material: 'Zirconio',
+  aestheticLevel: 4,
+} as const;
 
 function setup() {
   const repo = new InMemoryProducts();
@@ -43,6 +47,7 @@ describe('ProductsService.create', () => {
       id: expect.any(String),
       category: 'CROWN',
       material: 'Zirconio',
+      aestheticLevel: 4,
       hasPhoto: false,
       versions: {
         DOCTOR: {
@@ -145,6 +150,17 @@ describe('ProductsService: changes', () => {
     });
   });
 
+  it('updates the aesthetic level (stars) and clears it when it does not apply', async () => {
+    const { service, id } = await withProduct();
+    expect(await service.update(id, { aestheticLevel: 5 })).toMatchObject({
+      aestheticLevel: 5,
+      material: 'Zirconio',
+    });
+    expect(await service.update(id, { aestheticLevel: null })).toMatchObject({
+      aestheticLevel: null,
+    });
+  });
+
   it('updates the category and the material', async () => {
     const { service, id } = await withProduct();
     expect(
@@ -173,6 +189,7 @@ describe('ProductsService: changes', () => {
       service.create({
         category,
         material: null,
+        aestheticLevel: null,
         versions: { DENTAL_TECHNICIAN: version({ name }) },
       });
     await add('SERVICE', 'Escáner');

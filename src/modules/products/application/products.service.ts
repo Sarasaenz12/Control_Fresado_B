@@ -38,6 +38,7 @@ export interface ProductView {
   id: string;
   category: ProductCategory;
   material: string | null;
+  aestheticLevel: number | null;
   hasPhoto: boolean;
   /** Los tres públicos siempre; nulo = el producto no tiene versión para ese público. */
   versions: Record<Audience, VersionView | null>;
@@ -58,6 +59,7 @@ const toView = (product: ProductRecord): ProductView => ({
   id: product.id,
   category: product.category,
   material: product.material,
+  aestheticLevel: product.aestheticLevel,
   hasPhoto: product.photo !== null,
   versions: {
     DOCTOR: toVersionView('DOCTOR', product.versions.DOCTOR),
@@ -117,8 +119,13 @@ export class ProductsService {
         'PRODUCT_WITHOUT_VERSIONS',
       );
     }
-    const { category, material } = input;
-    return toView(await this.products.create({ category, material }, versions));
+    const { category, material, aestheticLevel } = input;
+    return toView(
+      await this.products.create(
+        { category, material, aestheticLevel },
+        versions,
+      ),
+    );
   }
 
   async update(id: string, patch: Partial<ProductData>): Promise<ProductView> {
