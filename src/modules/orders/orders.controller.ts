@@ -21,11 +21,13 @@ import {
   createOrderSchema,
   listOrdersQuerySchema,
   setAuthorizationSchema,
+  setClientSchema,
   statusNoteSchema,
   type ChangeAreaDto,
   type CreateOrderDto,
   type ListOrdersQueryDto,
   type SetAuthorizationDto,
+  type SetClientDto,
   type StatusNoteDto,
 } from './dto/orders.dto.js';
 
@@ -54,7 +56,7 @@ export class OrdersController {
   @Get()
   @ApiOperation({
     summary:
-      'Lista órdenes, las más recientes primero o, con sort=urgency, Prime primero y luego las más antiguas (filtros: área, prioridad, autorización, número, cliente; paginada)',
+      'Lista órdenes, las más recientes primero o, con sort=urgency, Prime primero y luego las más antiguas (filtros: área, prioridad, autorización, número, cliente, ficha del cliente, fechas de recepción; paginada)',
   })
   list(@Query({ schema: listOrdersQuerySchema }) query: ListOrdersQueryDto) {
     return this.orders.list(query);
@@ -92,6 +94,18 @@ export class OrdersController {
       body.authorization,
       req.user!.userId,
     );
+  }
+
+  @Put(':id/client')
+  @ApiOperation({
+    summary:
+      'Une la orden con la ficha de un cliente, o la corrige; solo Camila, con rastro',
+  })
+  setClient(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: setClientSchema }) body: SetClientDto,
+  ) {
+    return this.orders.setClient(id, body.clientId);
   }
 
   @Put(':id/area')

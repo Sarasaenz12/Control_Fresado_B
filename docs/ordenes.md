@@ -52,6 +52,10 @@ El cambio de área y la autorización están abajo.
 
 ## Autorización por procedimiento
 
+`PUT /api/orders/:id/client` `{ clientId }` (solo `ADMIN`) → `200`: une la orden con la ficha de un cliente activo, o la corrige; queda en la bitácora (`ORDER_CLIENT_CHANGED`). El nombre escrito se conserva; si venía de otra ficha, pasa al de la nueva. `422 CLIENT_UNCHANGED` si ya era de él.
+
+`GET /api/orders?clientId=…&from=AAAA-MM-DD&to=AAAA-MM-DD` lista las órdenes de un cliente; `from` y `to` son días de recepción en hora del laboratorio, los dos incluidos, y sirven también sin `clientId`.
+
 `PUT /api/orders/:id/procedures/:procedureId/authorization` `{ authorization }` (solo `ADMIN`) → `200` con la orden.
 
 - **Estados:** `AUTHORIZED` (valor inicial), `PENDING_QUOTE` (espera cotización) y `REJECTED`. Solo Camila los cambia; la marca puede venir del ticket de precios («A COTIZAR», llega con M5) o ponerla ella a mano.
@@ -102,6 +106,7 @@ Lee la pestaña **«Órdenes»** del Sheet (la del formulario y los pagos; las d
 
 - **Columnas** (se buscan por nombre de encabezado, sin importar mayúsculas, acentos ni el orden): `N° orden`, `Fecha` (`dd/mm/aaaa hh:mm`, hora del laboratorio), `Prioridad` (`Normal` / `⚡ PRIME`), `Estado de pago` (`Pendiente` / `Pago parcial` / `Pagada`), `Nombre del doctor / responsable` y `Detalle de la orden` (una línea por procedimiento: `2 x Carilla … — $ precio`). Los precios no se leen (fuera de V1). Si falta una columna obligatoria responde `422 SHEET_HEADERS_MISSING` con la lista.
 - **Fecha de corte** (`ORDERS_SYNC_FROM`, `AAAA-MM-DD`, hora del laboratorio): solo se importan órdenes de ese día en adelante. Sin ella `422 SYNC_NOT_CONFIGURED`. **Se importan sin importar el estado de pago**; el área es siempre laboratorio.
+- **Cliente:** al crear la orden se une a la ficha del cliente activo que se llama igual (sin contar tildes, mayúsculas ni «Dr./Dra.») y cuyo tipo coincide con la letra (`D` doctor, `T` técnico-cliente). Si no hay ninguno o hay varios, **no se adivina**: queda con el nombre escrito y Camila la une con `PUT /api/orders/:id/client`.
 - **Idempotente por número de orden:** correr la sincronización otra vez no duplica nada, así que **reintentar tras cualquier fallo es seguro** (Google caído → `502 SHEET_UNAVAILABLE`, sin escribir nada). Un fallo al guardar una orden no detiene las demás: queda en `skipped` (`SAVE_FAILED`) y la siguiente corrida la completa.
 - **Reenviar una orden existente la actualiza** solo en el **estado de pago** (el Sheet es su fuente). El área, la autorización y los procedimientos son de Camila y **no se pisan**.
 - **Lo inventado nunca entra:** una fila que no se entiende (número ausente o inválido, fecha, prioridad o pago desconocidos, sin cliente, detalle ilegible) **se salta con su motivo** en `skipped`; nunca se completa ni se adivina. La cola de revisión persistente y la columna «A cotizar» llegan con #30.

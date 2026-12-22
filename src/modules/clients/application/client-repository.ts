@@ -1,4 +1,5 @@
-import type { ClientData, ClientRecord } from '../domain/client.js';
+import type { ClientData, ClientRecord, ClientType } from '../domain/client.js';
+import { matchClientByName } from '../domain/match-name.js';
 import type { ClientsLookup } from './clients-lookup.js';
 import type { ClientsRegistry } from './clients-registry.js';
 
@@ -10,6 +11,9 @@ export abstract class ClientRepository
 {
   abstract list(): Promise<ClientRecord[]>;
   abstract findById(id: string): Promise<ClientRecord | null>;
+  async findByName(name: string, type: ClientType | null) {
+    return matchClientByName(await this.list(), name, type);
+  }
   abstract create(data: ClientData): Promise<ClientRecord>;
   abstract update(id: string, patch: ClientPatch): Promise<ClientRecord>;
 }

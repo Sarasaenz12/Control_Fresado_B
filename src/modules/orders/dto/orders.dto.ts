@@ -12,6 +12,11 @@ export const listOrdersQuerySchema = z.object({
   authorization: z.enum(AUTHORIZATIONS).optional(),
   number: z.string().trim().min(1).max(20).optional(),
   client: z.string().trim().min(1).max(100).optional(),
+  /** Ficha del cliente: sus órdenes. */
+  clientId: z.string().uuid().optional(),
+  /** Días de recepción (`AAAA-MM-DD`, hora del laboratorio), los dos incluidos. */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
   sort: z.enum(ORDER_SORTS).default('recent'),
   // Los parámetros de la URL llegan como texto: se convierten a número.
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -56,6 +61,9 @@ export const setAuthorizationSchema = z.object({
   authorization: z.enum(AUTHORIZATIONS),
 });
 export type SetAuthorizationDto = z.infer<typeof setAuthorizationSchema>;
+
+export const setClientSchema = z.object({ clientId: z.string().uuid() });
+export type SetClientDto = z.infer<typeof setClientSchema>;
 
 export const changeAreaSchema = z.object({
   /** `LAB` o `CLINIC`. */

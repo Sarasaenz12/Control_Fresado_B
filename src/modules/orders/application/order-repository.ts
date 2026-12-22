@@ -60,6 +60,13 @@ export interface StatusChangeInput {
   at: Date;
 }
 
+export interface ClientChangeInput {
+  orderId: string;
+  /** Ficha que el servicio leyó: el cambio solo se aplica si la orden sigue así. */
+  from: { clientId: string | null; client: string };
+  to: { clientId: string; client: string };
+}
+
 export interface OrderFilter {
   area?: OrderArea;
   priority?: OrderPriority;
@@ -69,6 +76,11 @@ export interface OrderFilter {
   number?: string;
   /** Texto contenido en el nombre del cliente (sin distinguir mayúsculas). */
   client?: string;
+  /** Órdenes unidas a esa ficha. */
+  clientId?: string;
+  /** Recibidas desde este instante (incluido) y antes de `receivedBefore`. */
+  receivedFrom?: Date;
+  receivedBefore?: Date;
   /** `recent` si no se indica. */
   sort?: OrderSort;
   limit: number;
@@ -111,6 +123,11 @@ export abstract class OrderRepository {
    * Solo si la orden sigue en `from`: si otra petición la cambió antes lanza `Conflict` (`ORDER_STATUS_CHANGED`).
    */
   abstract changeStatus(input: StatusChangeInput): Promise<OrderRecord>;
+  /**
+   * Une la orden con la ficha de un cliente y deja el rastro, en una transacción. Solo si sigue en `from`: si otra
+   * petición la cambió antes lanza `Conflict` (`ORDER_CLIENT_CHANGED`).
+   */
+  abstract changeClient(input: ClientChangeInput): Promise<OrderRecord>;
   abstract findByNumber(number: string): Promise<OrderRecord | null>;
   /** Cambia solo el estado de pago (informativo); no toca autorización, área ni procedimientos. */
   abstract setPaymentStatus(

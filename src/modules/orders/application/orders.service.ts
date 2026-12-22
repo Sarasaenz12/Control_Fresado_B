@@ -2,6 +2,7 @@ import {
   BusinessRuleViolation,
   NotFound,
 } from '../../../common/errors/domain-error.js';
+import { dayRange } from '../../../common/time/day-range.js';
 import type { ClientsLookup } from '../../clients/index.js';
 import { dueDay } from '../domain/due-date.js';
 import {
@@ -72,6 +73,11 @@ export interface CreateOrderInput {
 }
 
 const clean = (text: string) => text.trim().replace(/\s+/g, ' ');
+
+export type OrderListQuery = Omit<
+  OrderFilter,
+  'receivedFrom' | 'receivedBefore'
+> & { from?: string; to?: string };
 
 export interface OrderListView {
   items: OrderView[];
@@ -148,8 +154,34 @@ export class OrdersService implements OrderCancellation {
     return this.view(created);
   }
 
+  /**
+   * Camila une la orden con la ficha de su cliente (las que llegan del Sheet solo traen el nombre), o la corrige. El
+   * nombre escrito en la orden se conserva; si venía de otra ficha, pasa a ser el de la nueva.
+   */
+  async setClient(orderId: string, clientId: string): Promise<OrderView> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    if (order.clientId === clientId) {
+      throw new BusinessRuleViolation(
+        'La orden ya es de ese cliente.',
+        'CLIENT_UNCHANGED',
+      );
+    }
+    const chosen = await this.clientOf({ clientId });
+    return this.view(
+      await this.orders.changeClient({
+        orderId,
+        from: { clientId: order.clientId, client: order.client },
+        to: { clientId, client: order.clientId ? chosen.client : order.client },
+      }),
+    );
+  }
+
   /** El nombre se copia de la ficha: la orden muestra a quién se le hizo, aunque la ficha se corrija después. */
-  private async clientOf({ clientId, client }: CreateOrderInput) {
+  private async clientOf({
+    clientId,
+    client,
+  }: Pick<CreateOrderInput, 'clientId' | 'client'>) {
     if (!clientId) return { client: clean(client ?? ''), clientId: null };
     const chosen = await this.clients.findById(clientId);
     if (!chosen) {
@@ -164,8 +196,13 @@ export class OrdersService implements OrderCancellation {
     return { client: chosen.name, clientId };
   }
 
-  async list(filter: OrderFilter): Promise<OrderListView> {
-    const { items, total } = await this.orders.list(filter);
+  /** `from` y `to`: días del laboratorio (`AAAA-MM-DD`), los dos incluidos. */
+  async list({ from, to, ...filter }: OrderListQuery): Promise<OrderListView> {
+    const { items, total } = await this.orders.list({
+      ...filter,
+      receivedFrom: from ? dayRange(from, this.timeZone).from : undefined,
+      receivedBefore: to ? dayRange(to, this.timeZone).to : undefined,
+    });
     return { items: items.map((o) => this.view(o)), total };
   }
 

@@ -3,6 +3,7 @@ import {
   Conflict,
   UpstreamUnavailable,
 } from '../../../common/errors/domain-error.js';
+import type { ClientsLookup } from '../../clients/index.js';
 import type { OrderRecord } from '../domain/order.js';
 import { type NewOrder } from './order-repository.js';
 import { OrderSheetReader } from './order-sheet-reader.js';
@@ -42,6 +43,17 @@ class FakeReader extends OrderSheetReader {
   }
 }
 
+/** Un solo cliente registrado, doctora. */
+const clients: ClientsLookup = {
+  findById: () => Promise.resolve(null),
+  findByName: (name, type) =>
+    Promise.resolve(
+      name === 'Dra. Registrada' && type !== 'DENTAL_TECHNICIAN'
+        ? { id: 'c1', name, active: true }
+        : null,
+    ),
+};
+
 const setup = (
   table: string[][] | Error,
   cutoff: string | null = '2026-11-01',
@@ -49,13 +61,36 @@ const setup = (
 ) => {
   const reader = new FakeReader(table);
   return {
-    service: new OrderSyncService(reader, repo, 'America/Bogota', cutoff),
+    service: new OrderSyncService(
+      reader,
+      repo,
+      clients,
+      'America/Bogota',
+      cutoff,
+    ),
     reader,
     repo,
   };
 };
 
 describe('OrderSyncService', () => {
+  it('joins each new order with its registered client; without a clear one it keeps only the name', async () => {
+    const { service, repo } = setup([
+      HEADER,
+      row('D001', undefined, { 4: 'Dra. Registrada' }),
+      row('T001', undefined, { 4: 'Dra. Registrada' }),
+      row('D002', undefined, { 4: 'Otra Persona' }),
+    ]);
+    await service.sync();
+    const of = async (number: string) => {
+      const o = await repo.findByNumber(number);
+      return [o?.client, o?.clientId];
+    };
+    expect(await of('D001')).toEqual(['Dra. Registrada', 'c1']);
+    expect(await of('T001')).toEqual(['Dra. Registrada', null]);
+    expect(await of('D002')).toEqual(['Otra Persona', null]);
+  });
+
   it('creates the new orders, as laboratory, whatever their payment status', async () => {
     const { service, repo } = setup([
       HEADER,

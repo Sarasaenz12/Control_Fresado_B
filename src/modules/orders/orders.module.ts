@@ -91,15 +91,17 @@ import { OrdersController } from './orders.controller.js';
     },
     {
       provide: OrderSyncService,
-      inject: [OrderSheetReader, OrderRepository, ConfigService],
+      inject: [OrderSheetReader, OrderRepository, ClientsLookup, ConfigService],
       useFactory: (
         reader: OrderSheetReader,
         orders: OrderRepository,
+        clients: ClientsLookup,
         config: ConfigService<Env, true>,
       ) =>
         new OrderSyncService(
           reader,
           orders,
+          clients,
           config.get('LAB_TIMEZONE', { infer: true }),
           config.get('ORDERS_SYNC_FROM', { infer: true }) ?? null,
         ),

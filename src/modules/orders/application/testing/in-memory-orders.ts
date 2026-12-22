@@ -4,6 +4,7 @@ import {
   OrderRepository,
   type AreaChangeInput,
   type AuthorizationChangeInput,
+  type ClientChangeInput,
   type NewOrder,
   type OrderFilter,
   type StatusChangeInput,
@@ -35,6 +36,9 @@ export class InMemoryOrders extends OrderRepository {
             )) &&
           (!filter.number ||
             o.number.toUpperCase().includes(filter.number.toUpperCase())) &&
+          (!filter.clientId || o.clientId === filter.clientId) &&
+          (!filter.receivedFrom || o.receivedAt >= filter.receivedFrom) &&
+          (!filter.receivedBefore || o.receivedAt < filter.receivedBefore) &&
           (!client || o.client.toLowerCase().includes(client)),
       )
       .sort((a, b) =>
@@ -124,6 +128,17 @@ export class InMemoryOrders extends OrderRepository {
       ...order,
       procedures: order.procedures.map((p) => ({ ...p })),
     });
+  }
+
+  changeClient({ orderId, from, to }: ClientChangeInput) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    if (order.clientId !== from.clientId) {
+      return Promise.reject(
+        new Conflict('El cliente cambió.', 'ORDER_CLIENT_CHANGED'),
+      );
+    }
+    Object.assign(order, to);
+    return Promise.resolve({ ...order });
   }
 
   changeStatus(input: StatusChangeInput) {

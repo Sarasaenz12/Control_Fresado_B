@@ -8,6 +8,7 @@ import {
   OrderRepository,
   type AreaChangeInput,
   type AuthorizationChangeInput,
+  type ClientChangeInput,
   type NewOrder,
   type OrderFilter,
   type StatusChangeInput,
@@ -88,6 +89,8 @@ export class PrismaOrderRepository extends OrderRepository {
       client: filter.client
         ? { contains: filter.client, mode: 'insensitive' }
         : undefined,
+      clientId: filter.clientId,
+      receivedAt: { gte: filter.receivedFrom, lt: filter.receivedBefore },
       procedures: filter.authorization
         ? { some: { authorization: filter.authorization } }
         : undefined,
@@ -237,6 +240,35 @@ export class PrismaOrderRepository extends OrderRepository {
         entityId: orderId,
         before: { area: from },
         after: { area: to },
+      });
+      return toRecord(
+        await tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          include: withProcedures,
+        }),
+      );
+    });
+  }
+
+  async changeClient({ orderId, from, to }: ClientChangeInput) {
+    return this.prisma.$transaction(async (tx) => {
+      // El filtro por la ficha anterior es el candado: si otra petición la cambió antes, no cuenta ninguna fila.
+      const { count } = await tx.order.updateMany({
+        where: { id: orderId, clientId: from.clientId },
+        data: to,
+      });
+      if (count === 0) {
+        throw new Conflict(
+          'El cliente de la orden cambió; intenta de nuevo.',
+          'ORDER_CLIENT_CHANGED',
+        );
+      }
+      await writeAudit(tx, {
+        action: 'ORDER_CLIENT_CHANGED',
+        entity: 'Order',
+        entityId: orderId,
+        before: { ...from },
+        after: { ...to },
       });
       return toRecord(
         await tx.order.findUniqueOrThrow({
