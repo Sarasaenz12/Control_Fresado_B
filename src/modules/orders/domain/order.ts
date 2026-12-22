@@ -36,7 +36,7 @@ export interface ProcedureRecord {
 
 export interface OrderRecord {
   id: string;
-  /** Único, 5 dígitos con ceros (`00026`). */
+  /** Único, ya normalizado: `00026` o, con letra del tipo de cliente, `D001` / `T001`. */
   number: string;
   client: string;
   area: OrderArea;

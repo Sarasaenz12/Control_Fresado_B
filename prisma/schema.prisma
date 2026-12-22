@@ -263,7 +263,8 @@ enum Authorization {
 /// Orden de trabajo del laboratorio (sin datos de pacientes: solo el cliente que la envía).
 model Order {
   id            String         @id @default(uuid())
-  /// Número de la orden, único (5 dígitos con ceros: `00026`).
+  /// Número de la orden, único: antiguas y manuales con 5 dígitos (`00026`); las del sistema de pedidos con la letra
+  /// del tipo de cliente y al menos 3 dígitos (`D001` doctor, `T001` técnico-cliente).
   number        String         @unique
   client        String
   area          OrderArea

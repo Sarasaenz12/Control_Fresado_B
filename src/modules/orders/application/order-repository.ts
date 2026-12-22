@@ -8,7 +8,7 @@ import type {
 } from '../domain/order.js';
 
 export interface NewOrder {
-  /** Ya normalizado (5 dígitos). */
+  /** Ya normalizado (`00026`, `D001`). */
   number: string;
   client: string;
   area: OrderArea;

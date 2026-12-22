@@ -244,6 +244,20 @@ describe('OrderDocumentsService.assign', () => {
     expect(await service.pending()).toEqual([]);
   });
 
+  it('links to a lettered order however Camila writes its number', async () => {
+    const { service } = setup(order('D001'));
+    const pending = await upload(
+      service,
+      'escaneo.pdf',
+      'WORK_ORDER',
+      unreadable,
+    );
+    expect(await service.assign(pending.id, 'd-1')).toMatchObject({
+      status: 'LINKED',
+      orderId: 'id-D001',
+    });
+  });
+
   it('refuses an unknown document, an invalid or unknown number, a linked document and a taken slot', async () => {
     const { service } = setup(order('00026'), order('00027'));
     const pending = await upload(

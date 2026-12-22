@@ -109,6 +109,12 @@ describe('OrdersService', () => {
     await expect(service().get('nope')).rejects.toBeInstanceOf(NotFound);
   });
 
+  it('finds a lettered order by number whatever the case Camila types', async () => {
+    const s = service(order('D001'), order('T001'), order('00001'));
+    const found = await s.list({ limit: 50, offset: 0, number: 'd00' });
+    expect(found.items.map((o) => o.number)).toEqual(['D001']);
+  });
+
   it('filters by area, priority, authorization, number and client', async () => {
     const s = service(
       order('00001', { area: 'CLINIC', client: 'Dental Sur' }),
@@ -243,6 +249,14 @@ describe('OrdersService.create', () => {
       await expect(
         setup().service.create(input({ number })),
       ).rejects.toMatchObject({ code: 'ORDER_NUMBER_INVALID' });
+    }
+  });
+
+  it('leaves the client letters to the order script while its form is alive, so its counter never collides', async () => {
+    for (const number of ['D001', 't45']) {
+      await expect(
+        setup().service.create(input({ number })),
+      ).rejects.toMatchObject({ code: 'ORDER_NUMBER_RESERVED' });
     }
   });
 

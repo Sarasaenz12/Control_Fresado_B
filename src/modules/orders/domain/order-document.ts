@@ -21,16 +21,24 @@ export const REVIEW_REASONS = [
 export type ReviewReason = (typeof REVIEW_REASONS)[number];
 
 /**
- * Número de orden que trae el nombre del archivo: exactamente 5 dígitos con ceros (`00026`), solo, sin más dígitos
- * pegados. Sin número, con varios distintos o `00000` el nombre es ambiguo: no se adivina, queda para revisión.
+ * Números que se reconocen en un nombre de archivo: los antiguos, exactamente 5 dígitos con ceros (`00026`), y los
+ * del sistema de pedidos, letra del tipo de cliente más al menos 3 dígitos (`D001`, `t-045`). Ni letras ni dígitos
+ * pegados (ni letras antes de la letra), para no leer un pedazo de otra palabra o de una fecha.
+ */
+const FILE_NAME_NUMBER =
+  /(?<![a-z0-9])[dt]-?\d{3,6}(?!\d)|(?<!\d)\d{5}(?!\d)/gi;
+
+/**
+ * Número de orden que trae el nombre del archivo, ya normalizado. Sin número, con varios distintos o con `00000` el
+ * nombre es ambiguo: no se adivina, queda para revisión.
  */
 export function extractOrderNumber(
   fileName: string,
 ): { number: string } | { problem: 'NUMBER_NOT_FOUND' | 'NUMBER_AMBIGUOUS' } {
   const found = new Set(
-    (fileName.match(/(?<!\d)\d{5}(?!\d)/g) ?? []).filter(
-      (digits) => normalizeOrderNumber(digits) !== null,
-    ),
+    (fileName.match(FILE_NAME_NUMBER) ?? [])
+      .map((token) => normalizeOrderNumber(token))
+      .filter((number): number is string => number !== null),
   );
   if (found.size === 0) return { problem: 'NUMBER_NOT_FOUND' };
   if (found.size > 1) return { problem: 'NUMBER_AMBIGUOUS' };

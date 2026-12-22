@@ -17,7 +17,9 @@ export interface DocumentReading {
 }
 
 const SEPARATOR = /^(-\s*){5,}$/;
-const HEADER = /^(ORDEN DE TRABAJO|FACTURA)\s+N[°º]?\s*(\d{1,5})\s*$/i;
+// El número puede llevar la letra del tipo de cliente (`D001`, `T045`); lo valida normalizeOrderNumber.
+const HEADER =
+  /^(ORDEN DE TRABAJO|FACTURA)\s+N[°º]?\s*([DT]?[\s-]*\d{1,6})\s*$/i;
 const WORK_ORDER_QUANTITY = /^Cantidad:\s*(\d+)\b/i;
 const TICKET_LINE = /^(\d+)\s*x\s*(A\s+COTIZAR|\$.*)$/i;
 const SECTION_START = {

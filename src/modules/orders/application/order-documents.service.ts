@@ -123,7 +123,7 @@ export class OrderDocumentsService {
     const number = normalizeOrderNumber(rawNumber);
     if (number === null) {
       throw new BusinessRuleViolation(
-        'El número de orden debe tener de 1 a 5 dígitos.',
+        'El número de orden debe tener de 1 a 5 dígitos, o la letra D o T y su número (D001).',
         'ORDER_NUMBER_INVALID',
       );
     }
