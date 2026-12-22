@@ -89,6 +89,7 @@ export class PrismaOrderRepository extends OrderRepository {
       client: filter.client
         ? { contains: filter.client, mode: 'insensitive' }
         : undefined,
+      id: filter.ids ? { in: filter.ids } : undefined,
       clientId: filter.clientId,
       receivedAt: { gte: filter.receivedFrom, lt: filter.receivedBefore },
       procedures: filter.authorization

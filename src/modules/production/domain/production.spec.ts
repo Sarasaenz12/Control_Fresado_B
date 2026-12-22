@@ -1,8 +1,8 @@
 import {
+  boardProcedures,
   compareCards,
   findCancelProblem,
   findMoveProblem,
-  isVisibleOnBoard,
   normalizeMoveReason,
   type CardOrder,
 } from './production.js';
@@ -138,34 +138,26 @@ describe('normalizeMoveReason', () => {
   });
 });
 
-describe('isVisibleOnBoard', () => {
-  const now = new Date('2026-12-11T12:00:00Z');
-  it('a rejected procedure is not on the board', () => {
-    expect(
-      isVisibleOnBoard(
-        { authorization: 'REJECTED', state: 'RECEIVED', updatedAt: null },
-        now,
-      ),
-    ).toBe(false);
+describe('boardProcedures', () => {
+  const p = (
+    state: 'READY' | 'DELIVERED',
+    authorization: 'AUTHORIZED' | 'PENDING_QUOTE' | 'REJECTED' = 'AUTHORIZED',
+  ) => ({ state, authorization });
+
+  it('hides the rejected ones', () => {
+    expect(boardProcedures([p('READY'), p('READY', 'REJECTED')])).toEqual([
+      p('READY'),
+    ]);
   });
-  it('pending quote shows (blocked) so Camila sees what waits', () => {
+
+  it('keeps what was delivered while something is missing; with all delivered the order leaves', () => {
+    expect(boardProcedures([p('DELIVERED'), p('READY')])).toHaveLength(2);
     expect(
-      isVisibleOnBoard(
-        { authorization: 'PENDING_QUOTE', state: 'RECEIVED', updatedAt: null },
-        now,
-      ),
-    ).toBe(true);
-  });
-  it('delivered stays visible for 7 days, then leaves the board', () => {
-    const delivered = (iso: string) => ({
-      authorization: 'AUTHORIZED' as const,
-      state: 'DELIVERED' as const,
-      updatedAt: new Date(iso),
-    });
-    expect(isVisibleOnBoard(delivered('2026-12-05T12:00:01Z'), now)).toBe(true);
-    expect(isVisibleOnBoard(delivered('2026-12-04T11:59:59Z'), now)).toBe(
-      false,
-    );
+      boardProcedures([p('DELIVERED'), p('READY', 'PENDING_QUOTE')]),
+    ).toHaveLength(2);
+    expect(
+      boardProcedures([p('DELIVERED'), p('DELIVERED'), p('READY', 'REJECTED')]),
+    ).toEqual([]);
   });
 });
 

@@ -16,7 +16,7 @@
 - **Orden de cada columna:** Prime primero; dentro de cada prioridad, la orden más antigua primero (luego número y tipo).
 - Un procedimiento sin movimientos está en **Recibida** (no hay fila hasta que se mueve por primera vez).
 - **Pendiente de cotización** se ve (`blocked: true`) pero **no se mueve**. **Rechazado** no sale en el tablero ni se mueve.
-- Las tarjetas **Entregada** salen del tablero a los 7 días (siguen en el historial).
+- **Orden entregada:** cuando todos sus trabajos (sin los rechazados) están en Entregada, la orden sale del tablero y pasa a «Por revisar» (`docs/ordenes.md`). Mientras falte alguno, los entregados siguen a la vista. Si Camila devuelve un trabajo a Lista, la orden vuelve al tablero.
 - **Falta información:** cada tarjeta trae `missingInfo` (qué le falta a su orden, o `null`). Solo avisa: la tarjeta se mueve igual.
 - **Orden cancelada:** sus tarjetas salen del tablero y no se mueven (`ORDER_CANCELLED`, 422). Sus estados se conservan: si Camila la reabre (`POST /api/orders/:id/reopen`), vuelven donde estaban.
 - Este tablero es lo **único que ve Edgar** (`TECHNICIAN`); el resto de la API le responde 403.

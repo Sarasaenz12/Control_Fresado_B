@@ -1,3 +1,4 @@
+import type { ProductionLookup } from './production-lookup.js';
 import type {
   Authorization,
   Priority,
@@ -70,7 +71,13 @@ export abstract class UserDirectory {
 }
 
 /** Puerto de persistencia del estado de producción (Prisma en producción, memoria en las pruebas). */
-export abstract class ProductionRepository {
+export abstract class ProductionRepository implements ProductionLookup {
+  async deliveredProcedures() {
+    const rows = await this.listStates();
+    return new Set(
+      rows.filter((r) => r.state === 'DELIVERED').map((r) => r.procedureId),
+    );
+  }
   /** Las filas que existen; un procedimiento sin fila está en Recibida. */
   abstract listStates(): Promise<StateRow[]>;
   abstract findState(procedureId: string): Promise<StateRow | null>;

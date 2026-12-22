@@ -4,10 +4,10 @@ import {
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import {
+  boardProcedures,
   compareCards,
   findCancelProblem,
   findMoveProblem,
-  isVisibleOnBoard,
   normalizeMoveReason,
   PRODUCTION_STATES,
   type Authorization,
@@ -93,55 +93,42 @@ export class ProductionService {
       this.orders.listAll(),
       this.production.listStates(),
     ]);
-    const stored = new Map(rows.map((r) => [r.procedureId, r]));
-    const now = this.now();
+    const stored = new Map(rows.map((r) => [r.procedureId, r.state]));
 
     // Una orden cancelada sale del tablero completa; sus estados se conservan por si se reabre.
     const cards = orders
       .filter((order) => !order.cancelled)
       .flatMap((order) =>
-        order.procedures.flatMap((procedure) => {
-          const row = stored.get(procedure.id);
-          const state = row?.state ?? 'RECEIVED';
-          const visible = isVisibleOnBoard(
-            {
+        boardProcedures(
+          order.procedures.map((p) => ({
+            ...p,
+            state: stored.get(p.id) ?? ('RECEIVED' as const),
+          })),
+        ).map(({ state, ...procedure }) => {
+          return {
+            state,
+            sort: {
+              priority: order.priority,
+              receivedAt: order.receivedAt,
+              orderNumber: order.number,
+              workType: procedure.workType,
+            },
+            card: {
+              orderId: order.id,
+              orderNumber: order.number,
+              client: order.client,
+              area: order.area,
+              priority: order.priority,
+              receivedAt: order.receivedAt.toISOString(),
+              dueDate: dueDay(order.priority, order.receivedAt, this.timeZone),
+              procedureId: procedure.id,
+              workType: procedure.workType,
+              pieces: procedure.pieces,
               authorization: procedure.authorization,
-              state,
-              updatedAt: row?.updatedAt ?? null,
-            },
-            now,
-          );
-          if (!visible) return [];
-          return [
-            {
-              state,
-              sort: {
-                priority: order.priority,
-                receivedAt: order.receivedAt,
-                orderNumber: order.number,
-                workType: procedure.workType,
-              },
-              card: {
-                orderId: order.id,
-                orderNumber: order.number,
-                client: order.client,
-                area: order.area,
-                priority: order.priority,
-                receivedAt: order.receivedAt.toISOString(),
-                dueDate: dueDay(
-                  order.priority,
-                  order.receivedAt,
-                  this.timeZone,
-                ),
-                procedureId: procedure.id,
-                workType: procedure.workType,
-                pieces: procedure.pieces,
-                authorization: procedure.authorization,
-                blocked: procedure.authorization !== 'AUTHORIZED',
-                missingInfo: order.missingInfo,
-              } satisfies BoardCard,
-            },
-          ];
+              blocked: procedure.authorization !== 'AUTHORIZED',
+              missingInfo: order.missingInfo,
+            } satisfies BoardCard,
+          };
         }),
       );
     cards.sort((a, b) => compareCards(a.sort, b.sort));

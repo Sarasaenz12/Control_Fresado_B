@@ -5,3 +5,8 @@ export { OrderCancellation } from './application/order-cancellation.js';
 export type { OrderRecord } from './domain/order.js';
 // La fecha comprometida se calcula igual en la orden y en el tablero de producción.
 export { dueDay } from './domain/due-date.js';
+export { OrderListing } from './application/order-listing.js';
+export {
+  listOrdersQuerySchema,
+  type ListOrdersQueryDto,
+} from './dto/orders.dto.js';

@@ -27,6 +27,7 @@ src/
     ├── clients/            quién pide: fichas de doctores y técnicos-clientes
     ├── client-accounts/    cuenta de los clientes en el catálogo (aparte de auth)
     ├── products/           catálogo de productos y precios
+    ├── order-tracking/     etapa de cada orden: pendiente, por revisar o cerrada
     ├── audit/              bitácora transversal                     (M8)
     ├── reports/            consolidado, reportes, exportación       (M9)
     └── health/             /api/health
@@ -69,6 +70,7 @@ import → orders
 verification → orders, discs, audit
 production → orders, discs, audit
 reports → inventory, discs, orders, verification, production
+order-tracking → orders, production, verification
 ```
 
 Los casos de uso que cruzan módulos (p. ej. entregar un disco) viven en el módulo que los inicia y llaman a los demás por su API pública.

@@ -36,6 +36,7 @@ export class InMemoryOrders extends OrderRepository {
             )) &&
           (!filter.number ||
             o.number.toUpperCase().includes(filter.number.toUpperCase())) &&
+          (!filter.ids || filter.ids.includes(o.id)) &&
           (!filter.clientId || o.clientId === filter.clientId) &&
           (!filter.receivedFrom || o.receivedAt >= filter.receivedFrom) &&
           (!filter.receivedBefore || o.receivedAt < filter.receivedBefore) &&

@@ -9,10 +9,6 @@ export type ProductionState = (typeof PRODUCTION_STATES)[number];
 export type Priority = 'NORMAL' | 'PRIME';
 export type Authorization = 'AUTHORIZED' | 'PENDING_QUOTE' | 'REJECTED';
 
-/** Días que una tarjeta Entregada sigue en el tablero antes de salir (sigue en el historial). */
-export const DELIVERED_VISIBLE_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export interface CardOrder {
   priority: Priority;
   receivedAt: Date;
@@ -147,21 +143,13 @@ export function findCancelProblem(
     : null;
 }
 
-/** El rechazado no sale en el tablero; el Entregado sale pasados `DELIVERED_VISIBLE_DAYS` días. */
-export function isVisibleOnBoard(
-  card: {
-    authorization: Authorization;
-    state: ProductionState;
-    updatedAt: Date | null;
-  },
-  now: Date,
-): boolean {
-  if (card.authorization === 'REJECTED') return false;
-  if (card.state === 'DELIVERED' && card.updatedAt) {
-    return (
-      now.getTime() - card.updatedAt.getTime() <=
-      DELIVERED_VISIBLE_DAYS * DAY_MS
-    );
-  }
-  return true;
+/**
+ * Tarjetas de una orden que se ven en el tablero: sin las rechazadas y, cuando ya se entregó todo, ninguna — la orden
+ * pasa a «Por revisar» (Sara, 22-dic-2026). Si falta algo, lo entregado sigue a la vista.
+ */
+export function boardProcedures<
+  T extends { authorization: Authorization; state: ProductionState },
+>(procedures: T[]): T[] {
+  const visible = procedures.filter((p) => p.authorization !== 'REJECTED');
+  return visible.every((p) => p.state === 'DELIVERED') ? [] : visible;
 }
