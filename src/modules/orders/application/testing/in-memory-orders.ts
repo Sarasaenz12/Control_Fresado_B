@@ -73,6 +73,7 @@ export class InMemoryOrders extends OrderRepository {
       id: `order-${this.rows.length + 1}`,
       number: order.number,
       client: order.client,
+      clientId: order.clientId ?? null,
       area: order.area,
       priority: order.priority,
       paymentStatus: order.paymentStatus ?? null,

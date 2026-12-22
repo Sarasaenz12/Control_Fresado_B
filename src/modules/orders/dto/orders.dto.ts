@@ -19,27 +19,35 @@ export const listOrdersQuerySchema = z.object({
 });
 export type ListOrdersQueryDto = z.infer<typeof listOrdersQuerySchema>;
 
-export const createOrderSchema = z.object({
-  /** Se escribe como llega en la orden; se normaliza a 5 dígitos (`26` → `00026`). */
-  number: z.string().trim().min(1).max(10),
-  client: z.string().trim().min(1).max(100),
-  /** Obligatoria y sin valor por defecto: Camila elige laboratorio o clínica. */
-  area: z.enum(ORDER_AREAS),
-  priority: z.enum(ORDER_PRIORITIES).optional(),
-  procedures: z
-    .array(
-      z.object({
-        workType: z.string().trim().min(1).max(60),
-        /** Unidad = pieza fresada, no diente. */
-        pieces: z.number().int().min(1).max(999),
-        /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
-        teeth: z.string().trim().min(1).max(40).optional(),
-        color: z.string().trim().min(1).max(40).optional(),
-      }),
-    )
-    .min(1)
-    .max(50),
-});
+export const createOrderSchema = z
+  .object({
+    /** Se escribe como llega en la orden; se normaliza a 5 dígitos (`26` → `00026`). */
+    number: z.string().trim().min(1).max(10),
+    /** Cliente elegido de la lista. Va este o `client`, exactamente uno. */
+    clientId: z.string().uuid().optional(),
+    /** Nombre escrito, sin ficha de cliente. */
+    client: z.string().trim().min(1).max(100).optional(),
+    /** Obligatoria y sin valor por defecto: Camila elige laboratorio o clínica. */
+    area: z.enum(ORDER_AREAS),
+    priority: z.enum(ORDER_PRIORITIES).optional(),
+    procedures: z
+      .array(
+        z.object({
+          workType: z.string().trim().min(1).max(60),
+          /** Unidad = pieza fresada, no diente. */
+          pieces: z.number().int().min(1).max(999),
+          /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
+          teeth: z.string().trim().min(1).max(40).optional(),
+          color: z.string().trim().min(1).max(40).optional(),
+        }),
+      )
+      .min(1)
+      .max(50),
+  })
+  .refine((o) => (o.clientId === undefined) !== (o.client === undefined), {
+    message: 'Elige un cliente de la lista o escribe su nombre (solo uno).',
+    path: ['clientId'],
+  });
 export type CreateOrderDto = z.infer<typeof createOrderSchema>;
 
 export const setAuthorizationSchema = z.object({

@@ -12,6 +12,8 @@ export interface NewOrder {
   /** Ya normalizado (`00026`, `D001`). */
   number: string;
   client: string;
+  /** Ficha elegida; sin ella, la orden solo trae el nombre escrito. */
+  clientId?: string | null;
   area: OrderArea;
   priority: OrderPriority;
   /** Informativo; nulo = no informado. */

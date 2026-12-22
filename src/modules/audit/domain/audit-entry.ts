@@ -28,6 +28,9 @@ export const AUDIT_ACTIONS = [
   'ORDER_MISSING_INFO_CLEARED',
   'ORDER_CANCELLED',
   'ORDER_REOPENED',
+  // Clientes
+  'CLIENT_CREATED',
+  'CLIENT_UPDATED',
   // Catálogo de productos: el precio tiene su propia acción, y sus entradas son el historial de precios.
   'PRODUCT_CREATED',
   'PRODUCT_UPDATED',

@@ -34,6 +34,7 @@ const toRecord = (row: OrderRow): OrderRecord => ({
   id: row.id,
   number: row.number,
   client: row.client,
+  clientId: row.clientId,
   area: row.area,
   priority: row.priority,
   paymentStatus: row.paymentStatus,
@@ -129,6 +130,7 @@ export class PrismaOrderRepository extends OrderRepository {
           data: {
             number: order.number,
             client: order.client,
+            clientId: order.clientId ?? null,
             area: order.area,
             priority: order.priority,
             paymentStatus: order.paymentStatus ?? null,

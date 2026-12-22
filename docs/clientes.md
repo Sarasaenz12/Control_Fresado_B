@@ -1,0 +1,37 @@
+# Clientes
+
+Módulo `clients` (paso 3 del portal de pedidos, primera parte). Quién pide a VANTIA. Solo `ADMIN`: el técnico del laboratorio trabaja con el número de orden.
+
+## La ficha
+
+| Campo | Qué es |
+|---|---|
+| `name` | Nombre de la persona. Hay una ficha por persona, no por clínica |
+| `type` | `DOCTOR` o `DENTAL_TECHNICIAN` (técnico-cliente, que compra; no es el técnico del laboratorio) |
+| `rethus` | Solo doctores, al menos 7 dígitos. Se guardan solo los dígitos. No se comprueba contra el registro nacional |
+| `clinic`, `phone` | Datos de contacto opcionales |
+| `email` | Opcional y **único**, en minúsculas |
+| `active` | Apagado: no se puede elegir en órdenes nuevas; las que tiene se conservan |
+
+Lo que no se sabe queda en `null`. Un cliente **no necesita cuenta en el portal**.
+
+## Endpoints
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/clients` | Todos, por nombre, con los apagados incluidos |
+| `GET /api/clients/:id` | Un cliente (`404 CLIENT_NOT_FOUND`) |
+| `POST /api/clients` | `{ name, type, rethus?, clinic?, phone?, email? }` |
+| `PATCH /api/clients/:id` | Cambia los campos enviados, incluido `active` |
+
+## Reglas
+
+- **Quien tiene ReTHUS es doctor** (Sara, 22-dic-2026): un técnico-cliente no puede llevarlo (`422 CLIENT_RETHUS_NOT_ALLOWED`). A un doctor no se le exige, porque Camila puede no saberlo. Menos de 7 dígitos: `422 CLIENT_RETHUS_INVALID`.
+- **Correo repetido:** `409 CLIENT_EMAIL_EXISTS`. Sin correo pueden ir varios.
+- **No se borra, se apaga.** Cada cambio queda en la bitácora (`CLIENT_CREATED`, `CLIENT_UPDATED`).
+- **Uso en las órdenes:** ver `ordenes.md`. El módulo `orders` lo consulta con `ClientsLookup`.
+
+## Pendiente
+
+- Unir la ficha con la cuenta cuando el cliente se registre en el portal con ese correo, **solo si ya lo confirmó**: sin confirmar, cualquiera podría ver los pedidos de otro.
+- El tipo no decide todavía la letra del número de las órdenes a mano: mientras viva el Google Form siguen sin letra (`ordenes.md`).
