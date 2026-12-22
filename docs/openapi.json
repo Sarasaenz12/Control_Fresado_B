@@ -1605,7 +1605,7 @@
                         "workType": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 60
+                          "maxLength": 120
                         },
                         "pieces": {
                           "type": "integer",

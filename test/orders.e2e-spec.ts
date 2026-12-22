@@ -186,6 +186,21 @@ describe('Orders (e2e)', () => {
       expect(stored.body.number).toBe('00041');
     });
 
+    it('takes a procedure named as any catalog product (up to 120 characters)', async () => {
+      const named = (length: number) => [
+        { workType: 'P'.repeat(length), pieces: 1 },
+      ];
+      const res = await create({
+        ...valid,
+        number: '143',
+        procedures: named(120),
+      }).expect(201);
+      expect(res.body.procedures[0].workType).toHaveLength(120);
+      await create({ ...valid, number: '144', procedures: named(121) }).expect(
+        400,
+      );
+    });
+
     it('requires the area (no default) and at least one procedure', async () => {
       const { area: _area, ...withoutArea } = valid;
       await create({ ...withoutArea, number: '42' }).expect(400);
