@@ -125,10 +125,12 @@ describe('Orders (e2e)', () => {
     });
     expect(keysOf(res.body)).toEqual([
       'area',
+      'cancellation',
       'client',
       'countablePieces',
       'dueDate',
       'id',
+      'missingInfo',
       'number',
       'paymentStatus',
       'pendingQuote',
@@ -448,6 +450,121 @@ describe('Orders (e2e)', () => {
       expect(
         await e2e.prisma.areaChange.count({ where: { orderId: order.id } }),
       ).toBe(1);
+    });
+  });
+
+  describe('order status: missing information and reopening', () => {
+    const fresh = (number: string) =>
+      e2e.prisma.order.create({
+        data: {
+          number,
+          client: 'Cliente Estado',
+          area: 'LAB',
+          procedures: { create: [{ workType: 'Corona', pieces: 1 }] },
+        },
+      });
+    const trail = (orderId: string) =>
+      e2e.prisma.auditEntry.findMany({
+        where: { entityId: orderId, action: { startsWith: 'ORDER_' } },
+        orderBy: { occurredAt: 'asc' },
+      });
+
+    it('marks, updates and clears what is missing, each change in the audit trail', async () => {
+      const order = await fresh('D071');
+      const url = `${ORDERS}/${order.id}/missing-info`;
+      const marked = await e2e
+        .asAdmin(api().put(url))
+        .send({ note: '  falta el STL   del 22 ' })
+        .expect(200);
+      expect(marked.body).toMatchObject({
+        number: 'D071',
+        missingInfo: 'falta el STL del 22',
+        cancellation: null,
+      });
+      await e2e
+        .asAdmin(api().put(url))
+        .send({ note: 'falta el color' })
+        .expect(200);
+      expect(
+        (await e2e.asAdmin(api().delete(url)).expect(200)).body.missingInfo,
+      ).toBeNull();
+      expect((await trail(order.id)).map((e) => [e.action, e.reason])).toEqual([
+        ['ORDER_MISSING_INFO_MARKED', 'falta el STL del 22'],
+        ['ORDER_MISSING_INFO_MARKED', 'falta el color'],
+        ['ORDER_MISSING_INFO_CLEARED', null],
+      ]);
+    });
+
+    it('refuses a short note and clearing nothing (422), technicians (403) and an unknown order (404)', async () => {
+      const order = await fresh('D072');
+      const url = `${ORDERS}/${order.id}/missing-info`;
+      expect(
+        (await e2e.asAdmin(api().put(url)).send({ note: 'x' }).expect(422)).body
+          .code,
+      ).toBe('STATUS_NOTE_INVALID');
+      expect((await e2e.asAdmin(api().delete(url)).expect(422)).body.code).toBe(
+        'MISSING_INFO_NOT_SET',
+      );
+      await e2e.asTech(api().put(url)).send({ note: 'falta algo' }).expect(403);
+      await e2e
+        .asAdmin(
+          api().put(
+            `${ORDERS}/123e4567-e89b-12d3-a456-426614174000/missing-info`,
+          ),
+        )
+        .send({ note: 'falta algo' })
+        .expect(404);
+    });
+
+    it('reopens a cancelled order with a reason; it keeps its number', async () => {
+      const admin = await e2e.prisma.user.findFirstOrThrow({
+        where: { email: 'admin@test.lab' },
+      });
+      const order = await e2e.prisma.order.create({
+        data: {
+          number: 'D073',
+          client: 'Cliente Estado',
+          area: 'LAB',
+          cancelledAt: new Date('2026-12-22T15:00:00Z'),
+          cancelReason: 'El doctor desistió',
+          cancelledById: admin.id,
+          procedures: { create: [{ workType: 'Corona', pieces: 1 }] },
+        },
+      });
+      const shown = await e2e
+        .asAdmin(api().get(`${ORDERS}/${order.id}`))
+        .expect(200);
+      expect(shown.body.cancellation).toEqual({
+        at: '2026-12-22T15:00:00.000Z',
+        reason: 'El doctor desistió',
+      });
+      expect(
+        (
+          await e2e
+            .asAdmin(api().put(`${ORDERS}/${order.id}/missing-info`))
+            .send({ note: 'falta el STL' })
+            .expect(422)
+        ).body.code,
+      ).toBe('ORDER_CANCELLED');
+      const reopened = await e2e
+        .asAdmin(api().post(`${ORDERS}/${order.id}/reopen`))
+        .send({ note: 'Fue un error' })
+        .expect(200);
+      expect(reopened.body).toMatchObject({
+        number: 'D073',
+        cancellation: null,
+      });
+      expect(
+        (
+          await e2e
+            .asAdmin(api().post(`${ORDERS}/${order.id}/reopen`))
+            .send({ note: 'Otra vez' })
+            .expect(422)
+        ).body.code,
+      ).toBe('ORDER_NOT_CANCELLED');
+      expect((await trail(order.id)).map((e) => e.action)).toEqual([
+        'ORDER_REOPENED',
+      ]);
     });
   });
 

@@ -12,6 +12,8 @@ Una **orden** es el trabajo que llega al laboratorio: cliente, área, prioridad,
 | `priority` | `NORMAL` (3 días) o `PRIME` (1 día hábil). Solo se refleja; precios fuera de V1 |
 | `paymentStatus` | `PENDING`, `PARTIAL`, `PAID` o `null` (no informado). **Informativo: nunca autoriza ni bloquea** |
 | `procedures[]` | `workType`, `pieces` (unidad = pieza, no diente), `teeth`, `color` y `authorization` |
+| `missingInfo` | Qué le falta a la orden («Falta información»); `null` = nada. Solo avisa |
+| `cancellation` | `{ at, reason }` si está cancelada; `null` si no |
 
 `teeth` (dientes, como los dice la orden: `22,23`, `11-22`) y `color` (`VITA B3`) son **opcionales**: vienen del resto técnico del Sheet (`(T1 · … · dientes 11-22 · color VITA B3)`, en cualquier orden) o los escribe Camila al crear la orden a mano. Si la orden no los dice quedan en `null`: **nunca se completan ni se adivinan**. Salen en la hoja de salida (#31).
 
@@ -27,6 +29,9 @@ La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rech
 | `POST /api/orders` | Crea una orden a mano (ver abajo) |
 | `PUT /api/orders/:id/procedures/:procedureId/authorization` | `{ authorization }` decide la autorización de un procedimiento |
 | `PUT /api/orders/:id/area` | `{ area }` cambia el área de la orden |
+| `PUT /api/orders/:id/missing-info` | `{ note }` marca o actualiza qué le falta a la orden («Falta información») |
+| `DELETE /api/orders/:id/missing-info` | Quita «Falta información» |
+| `POST /api/orders/:id/reopen` | `{ note }` reabre una orden cancelada, con motivo |
 | `POST /api/orders/sync` | Sincroniza las órdenes nuevas desde el Sheet (ver abajo) |
 | `GET /api/orders/:id` | Una orden con sus procedimientos (`404 ORDER_NOT_FOUND`) |
 
@@ -64,6 +69,15 @@ El cambio de área y la autorización están abajo.
 - **Rastro** (`AreaChange`): valor anterior, nuevo, quién (el usuario autenticado, no un dato del cuerpo) y cuándo. 100 % de los cambios quedan registrados; se puede volver atrás y cada paso queda.
 - **Los reportes cuentan por el área vigente** de la orden, no por el área del disco.
 - Misma área → `422 AREA_UNCHANGED`. Atómico: el cambio y su rastro van juntos; con dos cambios simultáneos gana uno.
+
+## Estados de la orden: «Falta información» y «Cancelada»
+
+Decididos por Sara (grill del 22-dic-2026). Son de la **orden completa**, aparte del estado de producción de cada procedimiento. Solo administración (Camila) los marca; recepción (Leidy) se sumará cuando exista ese rol.
+
+- **Falta información** (`missingInfo`): Camila escribe qué falta (3 a 200 caracteres, espacios colapsados; `422 STATUS_NOTE_INVALID` si no). Se puede actualizar y quitar (`422 MISSING_INFO_NOT_SET` si no había). **Solo avisa: no bloquea ningún movimiento.** No se marca en una orden cancelada (`422 ORDER_CANCELLED`).
+- **Cancelada** (`cancellation`: instante y motivo; en la base `cancelledAt`, `cancelReason`, `cancelledById`): motivo obligatorio; conserva su número, que no se reutiliza. Se reabre con motivo (`422 ORDER_NOT_CANCELLED` si no estaba cancelada). **La cancelación la inicia producción**, que es dueño del estado de cada procedimiento y verifica antes que no haya nada entregado (una orden con algo entregado no se cancela: se rechazan los pendientes); por eso este módulo no expone `cancel` como endpoint propio.
+- Cada cambio deja su rastro en la auditoría (`ORDER_MISSING_INFO_MARKED`, `ORDER_MISSING_INFO_CLEARED`, `ORDER_CANCELLED`, `ORDER_REOPENED`) con quién, cuándo y el texto. Dos cambios simultáneos: uno gana, el otro recibe `409 ORDER_STATUS_CHANGED`.
+- **La sincronización del Sheet nunca toca estos estados**: solo actualiza el estado de pago.
 
 ## Prioridad y fecha comprometida
 

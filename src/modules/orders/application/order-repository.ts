@@ -6,6 +6,7 @@ import type {
   OrderRecord,
   OrderSort,
 } from '../domain/order.js';
+import type { OrderStatus, StatusEvent } from '../domain/order-status.js';
 
 export interface NewOrder {
   /** Ya normalizado (`00026`, `D001`). */
@@ -41,6 +42,18 @@ export interface AreaChangeInput {
   from: OrderArea;
   to: OrderArea;
   /** Quien cambia (Camila). */
+  changedById: string;
+  at: Date;
+}
+
+export interface StatusChangeInput {
+  orderId: string;
+  event: StatusEvent;
+  /** Qué falta o motivo; null al quitar lo que falta. */
+  note: string | null;
+  /** Estado que el servicio leyó: el cambio solo se aplica si la orden sigue así. */
+  from: OrderStatus;
+  to: OrderStatus;
   changedById: string;
   at: Date;
 }
@@ -91,6 +104,11 @@ export abstract class OrderRepository {
    * Solo si sigue en `from`: si otra petición la cambió antes lanza `Conflict` (`AREA_CHANGED`) y no queda nada a medias.
    */
   abstract changeArea(input: AreaChangeInput): Promise<OrderRecord>;
+  /**
+   * Cambia «falta información» o la cancelación y deja el rastro (qué, texto, quién, cuándo) en una transacción.
+   * Solo si la orden sigue en `from`: si otra petición la cambió antes lanza `Conflict` (`ORDER_STATUS_CHANGED`).
+   */
+  abstract changeStatus(input: StatusChangeInput): Promise<OrderRecord>;
   abstract findByNumber(number: string): Promise<OrderRecord | null>;
   /** Cambia solo el estado de pago (informativo); no toca autorización, área ni procedimientos. */
   abstract setPaymentStatus(

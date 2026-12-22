@@ -10,7 +10,9 @@ import {
   type AuthorizationChangeInput,
   type NewOrder,
   type OrderFilter,
+  type StatusChangeInput,
 } from '../application/order-repository.js';
+import type { OrderStatus } from '../domain/order-status.js';
 
 const withProcedures = {
   procedures: {
@@ -36,7 +38,25 @@ const toRecord = (row: OrderRow): OrderRecord => ({
   priority: row.priority,
   paymentStatus: row.paymentStatus,
   receivedAt: row.receivedAt,
+  missingInfo: row.missingInfo,
+  // Las tres columnas de la cancelación se escriben juntas: basta mirar la fecha.
+  cancellation:
+    row.cancelledAt && row.cancelReason && row.cancelledById
+      ? {
+          at: row.cancelledAt,
+          reason: row.cancelReason,
+          byId: row.cancelledById,
+        }
+      : null,
   procedures: row.procedures,
+});
+
+/** El estado de la orden en sus columnas. */
+const statusColumns = (status: OrderStatus) => ({
+  missingInfo: status.missingInfo,
+  cancelledAt: status.cancellation?.at ?? null,
+  cancelReason: status.cancellation?.reason ?? null,
+  cancelledById: status.cancellation?.byId ?? null,
 });
 
 /**
@@ -215,6 +235,44 @@ export class PrismaOrderRepository extends OrderRepository {
         entityId: orderId,
         before: { area: from },
         after: { area: to },
+      });
+      return toRecord(
+        await tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          include: withProcedures,
+        }),
+      );
+    });
+  }
+
+  async changeStatus(input: StatusChangeInput) {
+    const { orderId, from, to } = input;
+    return this.prisma.$transaction(async (tx) => {
+      // El filtro por el estado leído es el candado: si otra petición lo cambió antes, no cuenta ninguna fila.
+      const { count } = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          missingInfo: from.missingInfo,
+          cancelledAt: from.cancellation ? { not: null } : null,
+        },
+        data: statusColumns(to),
+      });
+      if (count === 0) {
+        throw new Conflict(
+          'El estado de la orden cambió; intenta de nuevo.',
+          'ORDER_STATUS_CHANGED',
+        );
+      }
+      await writeAudit(tx, {
+        action: `ORDER_${input.event}`,
+        entity: 'Order',
+        entityId: orderId,
+        before: {
+          missingInfo: from.missingInfo,
+          cancelled: !!from.cancellation,
+        },
+        after: { missingInfo: to.missingInfo, cancelled: !!to.cancellation },
+        reason: input.note,
       });
       return toRecord(
         await tx.order.findUniqueOrThrow({

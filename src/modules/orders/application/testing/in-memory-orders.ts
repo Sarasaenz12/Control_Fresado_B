@@ -6,6 +6,7 @@ import {
   type AuthorizationChangeInput,
   type NewOrder,
   type OrderFilter,
+  type StatusChangeInput,
 } from '../order-repository.js';
 
 /** Repositorio en memoria para las pruebas del servicio. */
@@ -14,6 +15,8 @@ export class InMemoryOrders extends OrderRepository {
   readonly changes: AuthorizationChangeInput[] = [];
   /** Rastro de los cambios de área. */
   readonly areaChanges: AreaChangeInput[] = [];
+  /** Rastro de «falta información» y cancelación. */
+  readonly statusChanges: StatusChangeInput[] = [];
 
   constructor(private readonly rows: OrderRecord[] = []) {
     super();
@@ -74,6 +77,8 @@ export class InMemoryOrders extends OrderRepository {
       priority: order.priority,
       paymentStatus: order.paymentStatus ?? null,
       receivedAt: order.receivedAt,
+      missingInfo: null,
+      cancellation: null,
       procedures: order.procedures.map((p, i) => ({
         id: `proc-${this.rows.length + 1}-${i + 1}`,
         teeth: null,
@@ -114,6 +119,28 @@ export class InMemoryOrders extends OrderRepository {
     }
     order.area = input.to;
     this.areaChanges.push(input);
+    return Promise.resolve({
+      ...order,
+      procedures: order.procedures.map((p) => ({ ...p })),
+    });
+  }
+
+  changeStatus(input: StatusChangeInput) {
+    const order = this.rows.find((o) => o.id === input.orderId)!;
+    const same =
+      order.missingInfo === input.from.missingInfo &&
+      (order.cancellation === null) === (input.from.cancellation === null);
+    if (!same) {
+      return Promise.reject(
+        new Conflict(
+          'El estado de la orden cambió; intenta de nuevo.',
+          'ORDER_STATUS_CHANGED',
+        ),
+      );
+    }
+    order.missingInfo = input.to.missingInfo;
+    order.cancellation = input.to.cancellation;
+    this.statusChanges.push(input);
     return Promise.resolve({
       ...order,
       procedures: order.procedures.map((p) => ({ ...p })),

@@ -16,6 +16,14 @@ import {
   type OrderRecord,
   type ProcedureRecord,
 } from '../domain/order.js';
+import {
+  applyStatusAction,
+  findStatusProblem,
+  needsNote,
+  normalizeStatusNote,
+  STATUS_EVENTS,
+  type StatusAction,
+} from '../domain/order-status.js';
 import { OrderRepository, type OrderFilter } from './order-repository.js';
 
 /** Lo único que sale por la API de una orden. */
@@ -36,6 +44,10 @@ export interface OrderView {
   countablePieces: number;
   /** Algún procedimiento espera cotización; los demás pueden avanzar. */
   pendingQuote: boolean;
+  /** Qué le falta a la orden; null = nada. Solo avisa, no bloquea. */
+  missingInfo: string | null;
+  /** Cancelación (instante ISO 8601 y motivo); null = no está cancelada. */
+  cancellation: { at: string; reason: string } | null;
 }
 
 /** Lo que Camila escribe al crear una orden a mano. El área es obligatoria y no tiene valor por defecto. */
@@ -71,6 +83,11 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   procedures: o.procedures.map((p) => ({ ...p })),
   countablePieces: countablePieces(o.procedures),
   pendingQuote: hasPendingQuote(o.procedures),
+  missingInfo: o.missingInfo,
+  cancellation: o.cancellation && {
+    at: o.cancellation.at.toISOString(),
+    reason: o.cancellation.reason,
+  },
 });
 
 export class OrdersService {
@@ -195,6 +212,64 @@ export class OrdersService {
         to,
         changedById,
         at: this.now(),
+      }),
+    );
+  }
+
+  /** Camila marca (o actualiza) qué le falta a la orden. Solo avisa: no bloquea ningún movimiento. */
+  markMissingInfo(orderId: string, note: string, changedById: string) {
+    return this.changeStatus(orderId, 'MARK_MISSING_INFO', note, changedById);
+  }
+
+  /** Camila quita la marca cuando llega lo que faltaba. */
+  clearMissingInfo(orderId: string, changedById: string) {
+    return this.changeStatus(orderId, 'CLEAR_MISSING_INFO', null, changedById);
+  }
+
+  /**
+   * Cancela la orden completa con motivo; conserva su número. **Quien la invoca verifica antes que no haya nada
+   * entregado** (producción, que es dueño de ese estado); aquí solo se valida el estado de la orden.
+   */
+  cancel(orderId: string, reason: string, changedById: string) {
+    return this.changeStatus(orderId, 'CANCEL', reason, changedById);
+  }
+
+  /** Reabre una orden cancelada, con motivo. */
+  reopen(orderId: string, reason: string, changedById: string) {
+    return this.changeStatus(orderId, 'REOPEN', reason, changedById);
+  }
+
+  private async changeStatus(
+    orderId: string,
+    action: StatusAction,
+    rawNote: string | null,
+    changedById: string,
+  ): Promise<OrderView> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    const note = needsNote(action) ? normalizeStatusNote(rawNote ?? '') : null;
+    if (needsNote(action) && note === null) {
+      throw new BusinessRuleViolation(
+        'Escribe de 3 a 200 caracteres.',
+        'STATUS_NOTE_INVALID',
+      );
+    }
+    const from = {
+      missingInfo: order.missingInfo,
+      cancellation: order.cancellation,
+    };
+    const problem = findStatusProblem(from, action);
+    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
+    const at = this.now();
+    return this.view(
+      await this.orders.changeStatus({
+        orderId,
+        event: STATUS_EVENTS[action],
+        note,
+        from,
+        to: applyStatusAction(from, action, { note, byId: changedById, at }),
+        changedById,
+        at,
       }),
     );
   }

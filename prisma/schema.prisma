@@ -273,6 +273,12 @@ model Order {
   paymentStatus PaymentStatus?
   receivedAt    DateTime       @default(now())
   createdAt     DateTime       @default(now())
+  /// «Falta información»: qué le falta a la orden completa. Nulo = nada. Solo avisa, no bloquea.
+  missingInfo   String?
+  /// «Cancelada»: cuándo, por qué y quién. Nulos = no está cancelada. Conserva su número; se puede reabrir.
+  cancelledAt   DateTime?
+  cancelReason  String?
+  cancelledById String?
 
   procedures        OrderProcedure[]
   areaChanges       AreaChange[]
@@ -284,6 +290,7 @@ model Order {
 
   @@index([area])
   @@index([receivedAt])
+  @@index([cancelledAt])
 }
 
 /// Un trabajo de la orden (corona, puente…) con su cantidad de piezas (unidad de conteo = pieza, no diente).
