@@ -59,7 +59,9 @@ export class ProductsController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Cambia la categoría o el material' })
+  @ApiOperation({
+    summary: 'Cambia la categoría, el material o el nivel estético (estrellas)',
+  })
   update(
     @Param('id', { schema: idSchema }) id: string,
     @Body({ schema: updateProductSchema }) body: UpdateProductDto,

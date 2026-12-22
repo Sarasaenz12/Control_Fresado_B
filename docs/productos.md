@@ -4,7 +4,7 @@ Módulo `products` (paso 2 del portal de pedidos). Lo que VANTIA ofrece a sus cl
 
 ## Una ficha, una versión por público
 
-Un **producto** tiene una sola ficha (categoría, material y foto) y una **versión por público**:
+Un **producto** tiene una sola ficha (categoría, material, nivel estético y foto) y una **versión por público**:
 
 | Público (`versions.*`) | Segmento en la URL | Quién es | Precio |
 |---|---|---|---|
@@ -22,14 +22,15 @@ Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `
 |---|---|
 | `GET /api/products` | Catálogo completo, por categoría y nombre, con lo apagado incluido |
 | `GET /api/products/:id` | Un producto |
-| `POST /api/products` | `{ category, material?, versions: { DOCTOR?, DENTAL_TECHNICIAN?, PUBLIC? } }`, con al menos una versión |
-| `PATCH /api/products/:id` | `{ category?, material? }` |
+| `POST /api/products` | `{ category, material?, aestheticLevel?, versions: { DOCTOR?, DENTAL_TECHNICIAN?, PUBLIC? } }`, con al menos una versión |
+| `PATCH /api/products/:id` | `{ category?, material?, aestheticLevel? }` |
 | `PUT /api/products/:id/versions/:audience` | Guarda la versión completa de un público (la crea si no existía) |
 | `PUT /api/products/:id/photo` | Sube o reemplaza la foto (campo `file`, PNG o JPEG, máximo `MAX_UPLOAD_BYTES`) |
 | `GET /api/products/:id/photo` · `DELETE …/photo` | Devuelve o quita la foto |
 
 ## Reglas
 
+- **Nivel estético (`aestheticLevel`):** las estrellas del catálogo, entero de 1 a 5, o `null` si no aplica. Es uno por producto. En los zirconios: NT 1, LT 2, HT 3, XT 4, Extra Estética 5.
 - **Precio:** pesos colombianos, entero mayor que cero. `price: null` = **«A cotizar»** (`quoteOnly: true`). No enviar el precio es un olvido y se rechaza (`422 PRODUCT_PRICE_REQUIRED`). La versión pública no lo acepta (`422 PRODUCT_PRICE_NOT_ALLOWED`; la base también lo impide).
 - **Los precios son independientes:** cambiar el del doctor no toca el del técnico-cliente. Hay solo dos listas; no hay precios por cliente.
 - **Nombre único por público**, sin distinguir mayúsculas, tildes ni espacios (`409 PRODUCT_NAME_EXISTS`).

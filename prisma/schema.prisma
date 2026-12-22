@@ -610,13 +610,15 @@ enum ProductAudience {
 
 /// Lo que VANTIA ofrece: una sola ficha, con una versión (nombre, textos y precio) por público. No se borra: se apaga.
 model Product {
-  id            String          @id @default(uuid())
-  category      ProductCategory
-  material      String?
+  id             String          @id @default(uuid())
+  category       ProductCategory
+  material       String?
+  /// Estrellas del catálogo, de 1 a 5. Nulo = no aplica.
+  aestheticLevel Int?
   /// Foto: clave en el almacenamiento (la genera el servidor) y tipo real del archivo.
-  photoKey      String?         @unique
-  photoMimeType String?
-  createdAt     DateTime        @default(now())
+  photoKey       String?         @unique
+  photoMimeType  String?
+  createdAt      DateTime        @default(now())
 
   versions ProductVersion[]
 }

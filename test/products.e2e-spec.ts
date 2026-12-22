@@ -8,6 +8,7 @@ const png = Buffer.from([
 const crown = {
   category: 'CROWN',
   material: 'Zirconio',
+  aestheticLevel: 4,
   versions: {
     DOCTOR: { name: 'Corona de prueba', price: 255000 },
     DENTAL_TECHNICIAN: { name: 'Corona base* de prueba', price: 165000 },
@@ -35,7 +36,9 @@ describe('Products (e2e)', () => {
   it('creates a product with one version per audience; the public one carries no price', async () => {
     const res = await asAdmin(api().post(PRODUCTS)).send(crown).expect(201);
     id = res.body.id as string;
+    expect(res.body.aestheticLevel).toBe(4);
     expect(keysOf(res.body)).toEqual([
+      'aestheticLevel',
       'category',
       'hasPhoto',
       'id',
@@ -129,7 +132,7 @@ describe('Products (e2e)', () => {
     ]);
   });
 
-  it('changes the category and material, and answers 404 for an unknown product', async () => {
+  it('changes the category, material and stars, and answers 404 for an unknown product', async () => {
     const res = await asAdmin(api().patch(`${PRODUCTS}/${id}`))
       .send({ material: 'Disilicato' })
       .expect(200);
@@ -137,6 +140,12 @@ describe('Products (e2e)', () => {
       category: 'CROWN',
       material: 'Disilicato',
     });
+    const level = (aestheticLevel: number | null) =>
+      asAdmin(api().patch(`${PRODUCTS}/${id}`)).send({ aestheticLevel });
+    expect((await level(5).expect(200)).body.aestheticLevel).toBe(5);
+    expect((await level(null).expect(200)).body.aestheticLevel).toBeNull();
+    await level(0).expect(400);
+    await level(6).expect(400);
     const missing = '00000000-0000-4000-8000-000000000000';
     await asAdmin(api().get(`${PRODUCTS}/${missing}`)).expect(404);
   });

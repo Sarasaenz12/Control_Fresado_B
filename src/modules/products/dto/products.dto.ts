@@ -31,11 +31,14 @@ export type VersionDto = z.infer<typeof versionSchema>;
 const productFields = {
   category: z.enum(PRODUCT_CATEGORIES),
   material: z.string().trim().min(1).max(60).nullable(),
+  /** Estrellas de nivel estético, de 1 a 5; `null` = no aplica. */
+  aestheticLevel: z.number().int().min(1).max(5).nullable(),
 };
 
 export const createProductSchema = z.object({
   category: productFields.category,
   material: productFields.material.default(null),
+  aestheticLevel: productFields.aestheticLevel.default(null),
   versions: z.object({
     DOCTOR: versionSchema.optional(),
     DENTAL_TECHNICIAN: versionSchema.optional(),
