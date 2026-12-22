@@ -11,6 +11,9 @@ export interface OrderSnapshot {
   area: 'LAB' | 'CLINIC';
   priority: Priority;
   receivedAt: Date;
+  /** Qué le falta a la orden; null = nada. Solo avisa. */
+  missingInfo: string | null;
+  cancelled: boolean;
   procedures: {
     id: string;
     workType: string;
@@ -23,6 +26,12 @@ export interface OrderSnapshot {
 export abstract class OrderDirectory {
   abstract listAll(): Promise<OrderSnapshot[]>;
   abstract get(orderId: string): Promise<OrderSnapshot | null>;
+  /** Cancela la orden por la API pública de orders (valida motivo y estado de la orden, y deja el rastro). */
+  abstract cancel(
+    orderId: string,
+    reason: string,
+    changedById: string,
+  ): Promise<void>;
 }
 
 export interface StateRow {

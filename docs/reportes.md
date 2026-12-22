@@ -19,7 +19,9 @@ Devuelve **un solo conteo** con varias agrupaciones, así que todas suman el mis
 ```
 
 **Qué cuenta.** La unidad es la pieza fresada **válida**: la suma de las verificaciones vigentes. No cuentan los
-reprocesos (la misma pieza no se cuenta dos veces) ni lo revertido (`docs/reversion.md`).
+reprocesos (la misma pieza no se cuenta dos veces) ni lo revertido (`docs/reversion.md`), ni las piezas de una **orden cancelada**
+(Sara, 22-dic-2026: no cuentan en la producción del cliente; el gasto de disco sigue en los reportes de discos). Si la
+orden se reabre, vuelven a contar.
 
 **Cómo se agrupa.**
 

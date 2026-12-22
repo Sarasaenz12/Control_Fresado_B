@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { OrdersLookup, type OrderRecord } from '../../orders/index.js';
+import {
+  OrderCancellation,
+  OrdersLookup,
+  type OrderRecord,
+} from '../../orders/index.js';
 import { OrderDirectory, type OrderSnapshot } from '../application/ports.js';
 
 const toSnapshot = (o: OrderRecord): OrderSnapshot => ({
@@ -9,6 +13,8 @@ const toSnapshot = (o: OrderRecord): OrderSnapshot => ({
   area: o.area,
   priority: o.priority,
   receivedAt: o.receivedAt,
+  missingInfo: o.missingInfo,
+  cancelled: o.cancellation !== null,
   procedures: o.procedures.map((p) => ({
     id: p.id,
     workType: p.workType,
@@ -20,7 +26,10 @@ const toSnapshot = (o: OrderRecord): OrderSnapshot => ({
 /** Adaptador: consulta órdenes por la API pública del módulo orders (no toca sus tablas). */
 @Injectable()
 export class OrdersDirectory extends OrderDirectory {
-  constructor(private readonly orders: OrdersLookup) {
+  constructor(
+    private readonly orders: OrdersLookup,
+    private readonly cancellation: OrderCancellation,
+  ) {
     super();
   }
 
@@ -31,5 +40,9 @@ export class OrdersDirectory extends OrderDirectory {
   async get(orderId: string) {
     const order = await this.orders.findById(orderId);
     return order ? toSnapshot(order) : null;
+  }
+
+  async cancel(orderId: string, reason: string, changedById: string) {
+    await this.cancellation.cancel(orderId, reason, changedById);
   }
 }

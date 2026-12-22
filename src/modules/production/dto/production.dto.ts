@@ -15,3 +15,9 @@ export const historyQuerySchema = z.object({
   userId: z.string().uuid().optional(),
 });
 export type HistoryQueryDto = z.infer<typeof historyQuerySchema>;
+
+export const cancelOrderSchema = z.object({
+  /** Motivo de la cancelación; se limpia y debe tener de 3 a 200 caracteres (lo valida el módulo de órdenes). */
+  reason: z.string().max(400),
+});
+export type CancelOrderDto = z.infer<typeof cancelOrderSchema>;

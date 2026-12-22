@@ -25,6 +25,7 @@ import {
   type StatusAction,
 } from '../domain/order-status.js';
 import { OrderRepository, type OrderFilter } from './order-repository.js';
+import type { OrderCancellation } from './order-cancellation.js';
 
 /** Lo único que sale por la API de una orden. */
 export interface OrderView {
@@ -90,7 +91,7 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   },
 });
 
-export class OrdersService {
+export class OrdersService implements OrderCancellation {
   constructor(
     private readonly orders: OrderRepository,
     /** Reloj inyectable: las pruebas fijan la hora. */

@@ -85,4 +85,14 @@ export class InMemoryOrderDirectory extends OrderDirectory {
   get(orderId: string) {
     return Promise.resolve(this.orders.find((o) => o.id === orderId) ?? null);
   }
+  /** Cancelaciones pedidas al módulo de órdenes. */
+  readonly cancelled: {
+    orderId: string;
+    reason: string;
+    changedById: string;
+  }[] = [];
+  cancel(orderId: string, reason: string, changedById: string) {
+    this.cancelled.push({ orderId, reason, changedById });
+    return Promise.resolve();
+  }
 }

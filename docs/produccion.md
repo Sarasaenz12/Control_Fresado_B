@@ -6,6 +6,7 @@
 |---|---|---|
 | `GET /api/production/board` | Camila y Edgar | Tablero agrupado por estado |
 | `PUT /api/production/orders/:orderId/procedures/:procedureId/state` | Camila y Edgar | `{ state }` mueve un procedimiento |
+| `POST /api/production/orders/:orderId/cancel` | Camila | `{ reason }` cancela la orden completa (204) |
 
 > Las rutas van en inglés como el resto de la API (el issue decía `/api/produccion/tablero`).
 
@@ -16,6 +17,8 @@
 - Un procedimiento sin movimientos está en **Recibida** (no hay fila hasta que se mueve por primera vez).
 - **Pendiente de cotización** se ve (`blocked: true`) pero **no se mueve**. **Rechazado** no sale en el tablero ni se mueve.
 - Las tarjetas **Entregada** salen del tablero a los 7 días (siguen en el historial).
+- **Falta información:** cada tarjeta trae `missingInfo` (qué le falta a su orden, o `null`). Solo avisa: la tarjeta se mueve igual.
+- **Orden cancelada:** sus tarjetas salen del tablero y no se mueven (`ORDER_CANCELLED`, 422). Sus estados se conservan: si Camila la reabre (`POST /api/orders/:id/reopen`), vuelven donde estaban.
 - Este tablero es lo **único que ve Edgar** (`TECHNICIAN`); el resto de la API le responde 403.
 
 ## Mover
@@ -23,6 +26,14 @@
 - Pendiente de cotización o rechazado: `PROCEDURE_NOT_AUTHORIZED` (422). Mismo estado: `STATE_UNCHANGED` (422).
 - La base es el candado: con dos movimientos simultáneos desde el mismo estado solo uno se aplica (`PRODUCTION_STATE_CHANGED`, 409).
 - Moverse **no toca el pago ni borra fresados**.
+
+## Cancelar una orden
+
+Decidido por Sara (grill del 22-dic-2026). La cancelación es de la **orden completa** y la inicia producción porque es dueño del estado de cada procedimiento:
+
+- Solo Camila, con motivo (3 a 200 caracteres; `STATUS_NOTE_INVALID`, 422).
+- **Con algún trabajo ya entregado no se cancela** (`ORDER_HAS_DELIVERIES`, 422): se rechazan los pendientes. Lo fresado sin entregar no lo impide; ese gasto de disco sigue en los reportes de discos, pero la orden no cuenta en la producción (ver `docs/reportes.md`).
+- El motivo, el estado de la orden y el rastro en la auditoría los maneja el módulo de órdenes por su API pública (`OrderCancellation`); ver `docs/ordenes.md`.
 
 ## Quién puede mover qué (RF-041)
 

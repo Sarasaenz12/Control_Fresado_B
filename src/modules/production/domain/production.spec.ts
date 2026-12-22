@@ -1,5 +1,6 @@
 import {
   compareCards,
+  findCancelProblem,
   findMoveProblem,
   isVisibleOnBoard,
   normalizeMoveReason,
@@ -40,7 +41,16 @@ describe('findMoveProblem', () => {
     to: 'IN_PRODUCTION',
     role: 'TECHNICIAN',
     reason: null,
+    orderCancelled: false,
   } as const;
+
+  it('a procedure of a cancelled order does not move, for anyone', () => {
+    for (const role of ['ADMIN', 'TECHNICIAN'] as const) {
+      expect(
+        findMoveProblem({ ...base, role, orderCancelled: true })?.code,
+      ).toBe('ORDER_CANCELLED');
+    }
+  });
 
   it('lets an authorized procedure move', () => {
     expect(findMoveProblem(base)).toBeNull();
@@ -155,6 +165,21 @@ describe('isVisibleOnBoard', () => {
     expect(isVisibleOnBoard(delivered('2026-12-05T12:00:01Z'), now)).toBe(true);
     expect(isVisibleOnBoard(delivered('2026-12-04T11:59:59Z'), now)).toBe(
       false,
+    );
+  });
+});
+
+describe('findCancelProblem', () => {
+  it('cancels an order whose procedures are not delivered, milled or not', () => {
+    expect(findCancelProblem([])).toBeNull();
+    expect(
+      findCancelProblem(['RECEIVED', 'IN_PRODUCTION', 'READY']),
+    ).toBeNull();
+  });
+
+  it('does not cancel an order with something delivered: the pending ones are rejected instead', () => {
+    expect(findCancelProblem(['READY', 'DELIVERED'])?.code).toBe(
+      'ORDER_HAS_DELIVERIES',
     );
   });
 });
