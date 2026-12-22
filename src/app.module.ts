@@ -17,6 +17,7 @@ import { FormLogModule } from './modules/form-log/form-log.module.js';
 import { OrdersModule } from './modules/orders/index.js';
 import { ProductionModule } from './modules/production/index.js';
 import { ClientsModule } from './modules/clients/index.js';
+import { ClientAccountsModule } from './modules/client-accounts/index.js';
 import { ProductsModule } from './modules/products/index.js';
 import { ReportsModule } from './modules/reports/index.js';
 import { UsersModule } from './modules/users/index.js';
@@ -47,6 +48,7 @@ import { VerificationModule } from './modules/verification/index.js';
     ProductionModule,
     FormLogModule,
     ClientsModule,
+    ClientAccountsModule,
     ProductsModule,
     AuditModule,
     ReportsModule,

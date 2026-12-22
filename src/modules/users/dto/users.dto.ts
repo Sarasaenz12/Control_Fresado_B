@@ -1,8 +1,6 @@
 import { z } from 'zod';
+import { passwordSchema } from '../../../common/security/password-schema.js';
 import { ROLES } from '../../../common/security/role.js';
-
-/** Contraseña nueva: 10 a 72 caracteres (72 es el máximo que bcrypt distingue). */
-export const passwordSchema = z.string().min(10).max(72);
 
 const roleSchema = z.enum(ROLES);
 

@@ -1,11 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Conflict } from '../../../../common/errors/domain-error.js';
-import type { ClientData } from '../../domain/client.js';
-import {
-  ClientRepository,
-  type ClientPatch,
-  type ClientRecord,
-} from '../client-repository.js';
+import type { ClientData, ClientRecord } from '../../domain/client.js';
+import { ClientRepository, type ClientPatch } from '../client-repository.js';
 
 /** Clientes en memoria para las pruebas, con la misma regla de correo único que la base. */
 export class InMemoryClients extends ClientRepository {

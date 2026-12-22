@@ -1,26 +1,9 @@
-import {
-  BusinessRuleViolation,
-  NotFound,
-} from '../../../common/errors/domain-error.js';
-import {
-  findClientProblem,
-  normalizeClient,
-  type ClientData,
-} from '../domain/client.js';
-import {
-  ClientRepository,
-  type ClientPatch,
-  type ClientRecord,
-} from './client-repository.js';
+import { NotFound } from '../../../common/errors/domain-error.js';
+import type { ClientData, ClientRecord } from '../domain/client.js';
+import { ClientRepository, type ClientPatch } from './client-repository.js';
+import { validClient } from './valid-client.js';
 
 export type ClientInput = ClientData;
-
-function toValid(data: ClientData): ClientData {
-  const client = normalizeClient(data);
-  const problem = findClientProblem(client);
-  if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
-  return client;
-}
 
 /** Lista de clientes que administra Camila. Un cliente puede no tener cuenta en el portal. */
 export class ClientsService {
@@ -42,12 +25,15 @@ export class ClientsService {
 
   // oxlint-disable-next-line require-await -- async para que un dato inválido llegue como promesa rechazada
   async create(input: ClientInput): Promise<ClientRecord> {
-    return this.clients.create(toValid(input));
+    return this.clients.create(validClient(input));
   }
 
   /** Se valida la ficha como queda, no solo lo que llega: el tipo y el ReTHUS dependen uno del otro. */
   async update(id: string, patch: ClientPatch): Promise<ClientRecord> {
     const next = { ...(await this.get(id)), ...patch };
-    return this.clients.update(id, { ...toValid(next), active: next.active });
+    return this.clients.update(id, {
+      ...validClient(next),
+      active: next.active,
+    });
   }
 }

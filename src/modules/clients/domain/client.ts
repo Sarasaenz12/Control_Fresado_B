@@ -12,6 +12,13 @@ export interface ClientData {
   email: string | null;
 }
 
+/** Ficha guardada. */
+export interface ClientRecord extends ClientData {
+  id: string;
+  /** Apagado: no se puede elegir en órdenes nuevas; las que ya tiene se conservan. */
+  active: boolean;
+}
+
 /** Mínimo de dígitos del ReTHUS: el mismo que pide la página de acceso actual. No se comprueba contra el registro. */
 const MIN_RETHUS_DIGITS = 7;
 

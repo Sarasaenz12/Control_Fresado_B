@@ -8,7 +8,7 @@ import {
   UserSessions,
   type UserRecord,
 } from '../../users/index.js';
-import { LoginThrottle } from '../domain/login-throttle.js';
+import { LoginThrottle } from '../../../common/security/login-throttle.js';
 import { JoseTokenService } from '../infrastructure/jose-token.service.js';
 import { AuthService } from './auth.service.js';
 

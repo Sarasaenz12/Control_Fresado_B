@@ -281,7 +281,40 @@ model Client {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  orders Order[]
+  orders  Order[]
+  account ClientAccount?
+}
+
+/// Cuenta con la que un cliente entra al catálogo. No es un `User`: nunca entra al aplicativo de los trabajadores.
+model ClientAccount {
+  id               String    @id @default(uuid())
+  /// En minúsculas. Con él se entra; no cambia si Camila corrige el correo de la ficha.
+  email            String    @unique
+  /// Nulo mientras el correo no esté confirmado.
+  emailVerifiedAt  DateTime?
+  passwordHash     String
+  /// Cuándo aceptó la política de tratamiento de datos (Ley 1581).
+  policyAcceptedAt DateTime
+  /// Ficha del cliente. Nula si ya había una con ese correo: se une solo al confirmarlo.
+  clientId         String?   @unique
+  client           Client?   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  /// Lo que escribió al registrarse, mientras no tenga ficha.
+  profile          Json?
+  createdAt        DateTime  @default(now())
+
+  sessions ClientSession[]
+}
+
+/// Sesión de refresco de un cliente (ver `RefreshSession`, la de los trabajadores).
+model ClientSession {
+  id        String        @id @default(uuid())
+  accountId String
+  account   ClientAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
+
+  @@index([accountId])
+  @@index([expiresAt])
 }
 
 /// Orden de trabajo del laboratorio (sin datos de pacientes: solo el cliente que la envía).
