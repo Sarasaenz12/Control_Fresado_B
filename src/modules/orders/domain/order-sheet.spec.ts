@@ -158,6 +158,18 @@ describe('parseOrderRow', () => {
   });
 
   it.each([
+    ['D001', 'D001'],
+    ['t 45', 'T045'],
+    ['N° D-12', 'D012'],
+  ])(
+    'reads the lettered number %j the order script assigns as %j',
+    (raw, expected) => {
+      const parsed = parseOrderRow(record({ 'n° orden': raw }), TZ);
+      expect(parsed.ok && parsed.draft.number).toBe(expected);
+    },
+  );
+
+  it.each([
     ['Pendiente', 'PENDING'],
     ['Pago parcial', 'PARTIAL'],
     ['Pagada', 'PAID'],
@@ -170,6 +182,7 @@ describe('parseOrderRow', () => {
   it.each([
     [{ 'n° orden': '' }, 'ORDER_NUMBER_MISSING'],
     [{ 'n° orden': 'JG' }, 'ORDER_NUMBER_INVALID'],
+    [{ 'n° orden': 'X001' }, 'ORDER_NUMBER_INVALID'],
     [{ fecha: 'pronto' }, 'DATE_UNREADABLE'],
     [{ prioridad: 'Urgente' }, 'PRIORITY_UNKNOWN'],
     [{ 'estado de pago': 'Debe' }, 'PAYMENT_UNKNOWN'],

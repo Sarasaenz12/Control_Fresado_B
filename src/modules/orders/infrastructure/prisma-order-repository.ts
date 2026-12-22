@@ -60,7 +60,10 @@ export class PrismaOrderRepository extends OrderRepository {
     const where: Prisma.OrderWhereInput = {
       area: filter.area,
       priority: filter.priority,
-      number: filter.number ? { contains: filter.number } : undefined,
+      // Sin distinguir mayúsculas: «d00» encuentra la `D001`.
+      number: filter.number
+        ? { contains: filter.number, mode: 'insensitive' }
+        : undefined,
       client: filter.client
         ? { contains: filter.client, mode: 'insensitive' }
         : undefined,

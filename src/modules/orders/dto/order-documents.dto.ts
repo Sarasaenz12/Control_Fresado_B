@@ -9,7 +9,7 @@ export const uploadDocumentSchema = z.object({
 export type UploadDocumentDto = z.infer<typeof uploadDocumentSchema>;
 
 export const assignDocumentSchema = z.object({
-  /** Número de la orden a la que pertenece; se normaliza a 5 dígitos. */
+  /** Número de la orden a la que pertenece; se normaliza (`26` → `00026`, `d-1` → `D001`). */
   number: z.string().trim().min(1).max(10),
 });
 export type AssignDocumentDto = z.infer<typeof assignDocumentSchema>;

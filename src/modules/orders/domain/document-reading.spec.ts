@@ -60,6 +60,15 @@ describe('readDocumentText', () => {
     expect(reading.items[0].detail).toBe('T2 · Resina Impresa 3D · dientes 22');
   });
 
+  it('reads the lettered number the order script prints, in a work order and in a ticket', () => {
+    expect(
+      readDocumentText(workOrder.replace('N° 00026', 'N° D001'))?.number,
+    ).toBe('D001');
+    expect(readDocumentText(ticket.replace('N° 00026', 'Nº t45'))?.number).toBe(
+      'T045',
+    );
+  });
+
   it('an item without a dash has no detail', () => {
     const text = `ORDEN DE TRABAJO N° 00001\nTRABAJOS\nCorona\nCantidad: 1 [ ] Listo`;
     expect(readDocumentText(text)!.items[0]).toMatchObject({

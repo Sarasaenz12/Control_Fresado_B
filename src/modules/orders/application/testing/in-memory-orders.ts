@@ -30,7 +30,8 @@ export class InMemoryOrders extends OrderRepository {
             o.procedures.some(
               (p) => p.authorization === filter.authorization,
             )) &&
-          (!filter.number || o.number.includes(filter.number)) &&
+          (!filter.number ||
+            o.number.toUpperCase().includes(filter.number.toUpperCase())) &&
           (!client || o.client.toLowerCase().includes(client)),
       )
       .sort((a, b) =>

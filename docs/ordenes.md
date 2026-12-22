@@ -6,7 +6,7 @@ Una **orden** es el trabajo que llega al laboratorio: cliente, área, prioridad,
 
 | Campo | Qué es |
 |---|---|
-| `number` | Número de la orden, único (5 dígitos con ceros: `00026`) |
+| `number` | Número de la orden, único: `00026` (antiguas y manuales) o con letra del tipo de cliente, `D001` / `T001` |
 | `client` | El cliente que la envía. **Sin datos de pacientes** |
 | `area` | `LAB` (laboratorio) o `CLINIC` (clínica). Las importadas son laboratorio |
 | `priority` | `NORMAL` (3 días) o `PRIME` (1 día hábil). Solo se refleja; precios fuera de V1 |
@@ -38,6 +38,7 @@ El cambio de área y la autorización están abajo.
 
 - **Área obligatoria y sin valor por defecto** (`LAB` o `CLINIC`): sin ella `400`. Las de clínica las crea Camila a mano.
 - **Número de orden:** de 1 a 5 dígitos, se guarda con 5 y ceros (`26` → `00026`). Es **único**: `26` y `00026` son la misma orden (`409 ORDER_NUMBER_TAKEN`); si no es un número válido, `422 ORDER_NUMBER_INVALID`. Camila lo escribe como viene en la orden física o digital; el sistema no lo inventa.
+- **Números con letra (`D001`, `T001`):** los asigna el Apps Script de pedidos según el tipo de cliente (`D` doctor, `T` técnico-cliente; decidido por Sara el 21-dic-2026, grill del 22-dic). Se guardan en mayúscula con al menos 3 dígitos, como los imprime el script (`D1000` pasado el 999). Las formas escritas a mano son la misma orden: `d1`, `D-001`, `D 0001`, `N° D1` → `D001`. `D001` y `00001` son órdenes distintas. **Mientras siga vivo el Google Form, una orden manual no puede llevar letra** (`422 ORDER_NUMBER_RESERVED`): el contador del script no conoce las órdenes de Vantia y podría repetir el número. La búsqueda por número no distingue mayúsculas.
 - **Procedimientos:** al menos uno; cada uno con tipo de trabajo y piezas (≥ 1). Todos nacen **autorizados**.
 - **Prioridad:** `NORMAL` si no se indica.
 - **Atómica:** la orden y sus procedimientos se crean juntos o no se crea nada. Con dos peticiones simultáneas del mismo número gana una.
@@ -104,7 +105,7 @@ Cada orden puede tener **un PDF de orden de trabajo** (`WORK_ORDER`) y **un tick
 | `GET /api/order-documents/:id/file` | Descarga el PDF |
 | `GET /api/orders/:id/documents` | PDF asociados a una orden |
 
-- **Asociación por número con ceros:** el nombre del archivo debe traer el número de la orden con **5 dígitos** (`Orden 00026.pdf`, `ticket 00026 (1).pdf`). `26.pdf` no sirve (podría ser cualquier cosa).
+- **Asociación por número:** el nombre del archivo debe traer el número de la orden con **5 dígitos** (`Orden 00026.pdf`, `ticket 00026 (1).pdf`) o con letra y al menos 3 dígitos (`Orden D001.pdf`, `factura_t045.pdf`). `26.pdf` y `D1.pdf` no sirven (podrían ser cualquier cosa). El encabezado del PDF (`ORDEN DE TRABAJO N° D001`, `FACTURA N° D001`) también se lee con letra.
 - **Nunca se adivina.** Si no se puede decidir, el PDF **se guarda igual y queda pendiente de revisión** con su motivo (`reviewReason`): `NUMBER_NOT_FOUND` (el nombre no trae número), `NUMBER_AMBIGUOUS` (trae varios), `ORDER_NOT_FOUND` (esa orden no existe todavía), `ALREADY_LINKED` (la orden ya tiene un PDF de esa clase; nunca se sobrescribe) y `PDF_INCOMPLETE` (el archivo está cortado: no cierra con `%%EOF`). Subir nunca falla por eso. Camila lo resuelve con `PUT …/order`.
 - **Solo PDF**, validado por su contenido (no por la extensión), no vacío y hasta `MAX_UPLOAD_BYTES`.
 - **Los archivos viven fuera del repo** y de la base: en `UPLOADS_DIR/order-documents/`, con nombres UUID que genera el servidor. La base solo guarda su descripción. Si falla el registro, el archivo se borra (no quedan huérfanos).

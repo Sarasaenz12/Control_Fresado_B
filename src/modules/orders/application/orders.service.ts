@@ -3,7 +3,10 @@ import {
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import { dueDay } from '../domain/due-date.js';
-import { normalizeOrderNumber } from '../domain/order-number.js';
+import {
+  hasClientLetter,
+  normalizeOrderNumber,
+} from '../domain/order-number.js';
 import {
   countablePieces,
   hasPendingQuote,
@@ -84,7 +87,7 @@ export class OrdersService {
   }
 
   /**
-   * Camila crea una orden a mano (p. ej. las de clínica). Número de 5 dígitos único; todos los procedimientos
+   * Camila crea una orden a mano (p. ej. las de clínica). Número sin letra de 5 dígitos, único; todos los procedimientos
    * nacen autorizados (la marca de cotización la decide Camila después). La unicidad la decide la base de datos.
    */
   async create(input: CreateOrderInput): Promise<OrderView> {
@@ -93,6 +96,14 @@ export class OrdersService {
       throw new BusinessRuleViolation(
         'El número de orden debe tener de 1 a 5 dígitos.',
         'ORDER_NUMBER_INVALID',
+      );
+    }
+    // Mientras siga vivo el Google Form, las letras D/T las asigna solo su Apps Script: si Camila usara una, el
+    // contador del script podría repetirla y la sincronización del Sheet pisaría su orden.
+    if (hasClientLetter(number)) {
+      throw new BusinessRuleViolation(
+        'Las órdenes con letra (D, T) las numera el formulario de pedidos. Usa un número sin letra.',
+        'ORDER_NUMBER_RESERVED',
       );
     }
     const created = await this.orders.create({
