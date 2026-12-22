@@ -1,5 +1,5 @@
 import type request from 'supertest';
-import { startE2eApp } from './helpers/e2e-app.js';
+import { PASSWORD, startE2eApp } from './helpers/e2e-app.js';
 
 const AUTH = '/api/portal/auth';
 const ME = '/api/portal/me';
@@ -7,7 +7,7 @@ const COOKIE = 'client_refresh_token';
 // Datos ficticios: sin clientes reales.
 const doctor = {
   email: 'Doctora@Prueba.test',
-  password: 'una-clave-larga',
+  password: PASSWORD,
   name: 'Dra. Prueba',
   rethus: '1234567',
   acceptsDataPolicy: true,
@@ -45,7 +45,7 @@ describe('Client accounts (e2e)', () => {
       clinic: null,
       phone: null,
     });
-    expect(JSON.stringify(res.body)).not.toMatch(/hash|clave|refresh/i);
+    expect(JSON.stringify(res.body)).not.toMatch(/hash|password|refresh/i);
     accessToken = res.body.accessToken as string;
     cookie = cookieOf(res);
     expect(cookie).toMatch(new RegExp(`^${COOKIE}=`));
@@ -87,7 +87,7 @@ describe('Client accounts (e2e)', () => {
   it('never lets a worker into the catalog', async () => {
     await api()
       .post(`${AUTH}/login`)
-      .send({ email: 'admin@test.lab', password: 'e2e-Password-1' })
+      .send({ email: 'admin@test.lab', password: PASSWORD })
       .expect(401);
     const worker = cookieOf(await e2e.login('admin@test.lab'));
     const asClient = worker.split(';')[0]!.replace('refresh_token', COOKIE);

@@ -17,13 +17,16 @@ const invalidCredentials = () =>
  */
 export class CredentialCheck {
   /** Hash de relleno: comparar contra él cuando el correo no existe iguala el tiempo de respuesta. */
-  private readonly decoyHash: Promise<string>;
+  private decoyHash?: Promise<string>;
 
   constructor(
     private readonly hasher: PasswordHasher,
     private readonly throttle: LoginThrottle,
-  ) {
-    this.decoyHash = hasher.hash('decoy-password-never-matches');
+  ) {}
+
+  private decoy(): Promise<string> {
+    this.decoyHash ??= this.hasher.hash('decoy-password-never-matches');
+    return this.decoyHash;
   }
 
   /** Devuelve la cuenta o lanza `INVALID_CREDENTIALS` / `TOO_MANY_ATTEMPTS`. */
@@ -39,7 +42,7 @@ export class CredentialCheck {
     const account = await find(normalized);
     const matches = await this.hasher.verify(
       password,
-      account?.passwordHash ?? (await this.decoyHash),
+      account?.passwordHash ?? (await this.decoy()),
     );
     if (!account?.passwordHash || !matches || !account.active) {
       this.throttle.recordFailure(normalized);
