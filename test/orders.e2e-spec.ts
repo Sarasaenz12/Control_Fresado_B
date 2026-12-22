@@ -125,10 +125,12 @@ describe('Orders (e2e)', () => {
     });
     expect(keysOf(res.body)).toEqual([
       'area',
+      'cancellation',
       'client',
       'countablePieces',
       'dueDate',
       'id',
+      'missingInfo',
       'number',
       'paymentStatus',
       'pendingQuote',
