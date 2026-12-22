@@ -14,6 +14,8 @@ const order = (
   priority: 'NORMAL',
   paymentStatus: null,
   receivedAt: new Date('2026-12-10T10:00:00Z'),
+  missingInfo: null,
+  cancellation: null,
   procedures: [
     {
       id: `p-${number}`,
@@ -74,6 +76,8 @@ describe('OrdersService', () => {
       paymentStatus: 'PARTIAL',
       receivedAt: '2026-12-10T10:00:00.000Z',
       dueDate: '2026-12-15', // jueves + 3 días hábiles
+      missingInfo: null,
+      cancellation: null,
       procedures: [
         {
           id: 'a',
@@ -483,5 +487,107 @@ describe('OrdersService due date', () => {
     expect((await view('PRIME', '2026-12-11T03:00:00Z', 'UTC')).dueDate).toBe(
       '2026-12-14',
     );
+  });
+});
+
+describe('OrdersService order status (missing information and cancellation)', () => {
+  const NOW = new Date('2026-12-22T15:00:00Z');
+  const setup = (...rows: OrderRecord[]) => {
+    const repo = new InMemoryOrders(rows.length ? rows : [order('D045')]);
+    return { service: new OrdersService(repo, () => NOW), repo };
+  };
+
+  it('a new order has nothing missing and is not cancelled', async () => {
+    expect(await setup().service.get('id-D045')).toMatchObject({
+      missingInfo: null,
+      cancellation: null,
+    });
+  });
+
+  it('Camila marks what is missing, cleaned, and can update it and clear it', async () => {
+    const { service, repo } = setup();
+    expect(
+      (
+        await service.markMissingInfo(
+          'id-D045',
+          '  falta el STL  del 22 ',
+          'camila',
+        )
+      ).missingInfo,
+    ).toBe('falta el STL del 22');
+    expect(
+      (await service.markMissingInfo('id-D045', 'falta el color', 'camila'))
+        .missingInfo,
+    ).toBe('falta el color');
+    expect(
+      (await service.clearMissingInfo('id-D045', 'camila')).missingInfo,
+    ).toBeNull();
+    expect(repo.statusChanges.map((c) => [c.event, c.note])).toEqual([
+      ['MISSING_INFO_MARKED', 'falta el STL del 22'],
+      ['MISSING_INFO_MARKED', 'falta el color'],
+      ['MISSING_INFO_CLEARED', null],
+    ]);
+  });
+
+  it('refuses an empty note, clearing what is not marked and an unknown order', async () => {
+    const { service } = setup();
+    await expect(
+      service.markMissingInfo('id-D045', ' x ', 'camila'),
+    ).rejects.toMatchObject({ code: 'STATUS_NOTE_INVALID' });
+    await expect(
+      service.clearMissingInfo('id-D045', 'camila'),
+    ).rejects.toMatchObject({ code: 'MISSING_INFO_NOT_SET' });
+    await expect(
+      service.markMissingInfo('nope', 'falta el STL', 'camila'),
+    ).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it('cancels with a reason, who and when, keeps the number and leaves everything else as it was', async () => {
+    const { service, repo } = setup();
+    const view = await service.cancel(
+      'id-D045',
+      'El doctor desistió',
+      'camila',
+    );
+    expect(view).toMatchObject({
+      number: 'D045',
+      cancellation: { at: NOW.toISOString(), reason: 'El doctor desistió' },
+    });
+    expect(view.procedures[0].authorization).toBe('AUTHORIZED');
+    expect(repo.statusChanges.at(-1)).toMatchObject({
+      event: 'CANCELLED',
+      note: 'El doctor desistió',
+      changedById: 'camila',
+      at: NOW,
+    });
+  });
+
+  it('cancels only once, needs a reason and reopens with a reason', async () => {
+    const { service, repo } = setup();
+    await expect(service.cancel('id-D045', '', 'camila')).rejects.toMatchObject(
+      { code: 'STATUS_NOTE_INVALID' },
+    );
+    await expect(
+      service.reopen('id-D045', 'Fue un error', 'camila'),
+    ).rejects.toMatchObject({ code: 'ORDER_NOT_CANCELLED' });
+    await service.cancel('id-D045', 'El doctor desistió', 'camila');
+    await expect(
+      service.cancel('id-D045', 'Otra vez', 'camila'),
+    ).rejects.toMatchObject({ code: 'ORDER_ALREADY_CANCELLED' });
+    expect(
+      (await service.reopen('id-D045', 'Fue un error', 'camila')).cancellation,
+    ).toBeNull();
+    expect(repo.statusChanges.at(-1)).toMatchObject({
+      event: 'REOPENED',
+      note: 'Fue un error',
+    });
+  });
+
+  it('does not mark missing information on a cancelled order', async () => {
+    const { service } = setup();
+    await service.cancel('id-D045', 'El doctor desistió', 'camila');
+    await expect(
+      service.markMissingInfo('id-D045', 'falta el STL', 'camila'),
+    ).rejects.toMatchObject({ code: 'ORDER_CANCELLED' });
   });
 });

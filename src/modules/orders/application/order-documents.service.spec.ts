@@ -25,6 +25,8 @@ const order = (number: string): OrderRecord => ({
   priority: 'NORMAL',
   paymentStatus: null,
   receivedAt: NOW,
+  missingInfo: null,
+  cancellation: null,
   procedures: [],
 });
 

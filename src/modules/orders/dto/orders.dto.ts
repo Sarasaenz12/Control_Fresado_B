@@ -53,3 +53,9 @@ export const changeAreaSchema = z.object({
   area: z.enum(ORDER_AREAS),
 });
 export type ChangeAreaDto = z.infer<typeof changeAreaSchema>;
+
+export const statusNoteSchema = z.object({
+  /** Qué falta, o el motivo de reabrir; se limpia y debe tener de 3 a 200 caracteres (lo valida el dominio). */
+  note: z.string().max(400),
+});
+export type StatusNoteDto = z.infer<typeof statusNoteSchema>;

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -20,10 +21,12 @@ import {
   createOrderSchema,
   listOrdersQuerySchema,
   setAuthorizationSchema,
+  statusNoteSchema,
   type ChangeAreaDto,
   type CreateOrderDto,
   type ListOrdersQueryDto,
   type SetAuthorizationDto,
+  type StatusNoteDto,
 } from './dto/orders.dto.js';
 
 const idSchema = z.string().uuid();
@@ -102,5 +105,42 @@ export class OrdersController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.orders.changeArea(id, body.area, req.user!.userId);
+  }
+
+  @Put(':id/missing-info')
+  @ApiOperation({
+    summary:
+      'Marca o actualiza qué le falta a la orden completa («Falta información»); solo avisa, no bloquea nada',
+  })
+  markMissingInfo(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: statusNoteSchema }) body: StatusNoteDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.markMissingInfo(id, body.note, req.user!.userId);
+  }
+
+  @Delete(':id/missing-info')
+  @ApiOperation({
+    summary: 'Quita «Falta información» cuando llegó lo que faltaba',
+  })
+  clearMissingInfo(
+    @Param('id', { schema: idSchema }) id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.clearMissingInfo(id, req.user!.userId);
+  }
+
+  // Cancelar no está aquí: la cancelación la inicia producción, que verifica antes que no haya nada entregado.
+
+  @Post(':id/reopen')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Reabre una orden cancelada, con motivo' })
+  reopen(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: statusNoteSchema }) body: StatusNoteDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.reopen(id, body.note, req.user!.userId);
   }
 }

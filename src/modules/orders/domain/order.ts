@@ -1,3 +1,5 @@
+import type { Cancellation } from './order-status.js';
+
 export const ORDER_AREAS = ['LAB', 'CLINIC'] as const;
 export type OrderArea = (typeof ORDER_AREAS)[number];
 
@@ -43,6 +45,10 @@ export interface OrderRecord {
   priority: OrderPriority;
   paymentStatus: PaymentStatus | null;
   receivedAt: Date;
+  /** Qué le falta a la orden; null = nada. Solo avisa. */
+  missingInfo: string | null;
+  /** null = no está cancelada. */
+  cancellation: Cancellation | null;
   procedures: ProcedureRecord[];
 }
 
