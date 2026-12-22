@@ -31,7 +31,9 @@ type Segment = keyof typeof KIND_BY_SEGMENT;
 export class CatalogsController {
   constructor(private readonly catalogs: CatalogsService) {}
 
+  // Leidy elige el color de una orden de esta lista.
   @Get(':kind')
+  @Roles('ADMIN', 'RECEPTION')
   @ApiOperation({
     summary:
       'Lista un catálogo (materials, brands, disc-types, colors, suppliers)',

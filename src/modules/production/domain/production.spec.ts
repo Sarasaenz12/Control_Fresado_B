@@ -52,6 +52,22 @@ describe('findMoveProblem', () => {
     }
   });
 
+  it('reception moves like the lab: delivers only what is ready and does not reopen', () => {
+    const reception = { ...base, role: 'RECEPTION' } as const;
+    expect(findMoveProblem(reception)).toBeNull();
+    expect(findMoveProblem({ ...reception, to: 'DELIVERED' })?.code).toBe(
+      'DELIVERY_REQUIRES_READY',
+    );
+    expect(
+      findMoveProblem({
+        ...reception,
+        from: 'DELIVERED',
+        to: 'READY',
+        reason: 'Se entregó por error',
+      })?.code,
+    ).toBe('DELIVERED_REOPEN_ADMIN_ONLY');
+  });
+
   it('lets an authorized procedure move', () => {
     expect(findMoveProblem(base)).toBeNull();
   });

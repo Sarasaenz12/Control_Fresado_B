@@ -14,6 +14,11 @@ const demoUsers = [
     role: 'ADMIN' as const,
   },
   {
+    email: 'leidy@vantia.lab',
+    name: 'Leidy (demo)',
+    role: 'RECEPTION' as const,
+  },
+  {
     email: 'edgar@vantia.lab',
     name: 'Edgar (demo)',
     role: 'TECHNICIAN' as const,
