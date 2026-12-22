@@ -24,6 +24,7 @@ src/
     ├── import/             Sheets, PDF, lectura documental          (M5)
     ├── verification/       fresados, discrepancias, reprocesos      (M6)
     ├── production/         tablero, estados, historial              (M7)
+    ├── products/           catálogo de productos y precios
     ├── audit/              bitácora transversal                     (M8)
     ├── reports/            consolidado, reportes, exportación       (M9)
     └── health/             /api/health
@@ -59,6 +60,7 @@ Los números de los hitos (M1…M9) son los de los issues del repositorio.
 auth → users
 discs → inventory, audit
 orders → audit
+products → audit
 import → orders
 verification → orders, discs, audit
 production → orders, discs, audit

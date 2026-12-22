@@ -63,6 +63,7 @@ Imagen Docker de producción y guía en [`docs/despliegue.md`](docs/despliegue.m
 - `docs/usuarios.md` — administración de usuarios y sus reglas
 - `docs/inventario.md` — catálogos, referencias, proveedores, ingresos, existencias, adjuntos e importación
 - `docs/discos.md` — discos y numeración por series (`#`, `PM##`, `J##`)
+- `docs/productos.md` — catálogo de productos: versiones por público, precios, historial y foto
 - `docs/ordenes.md` — órdenes y procedimientos: modelo, autorización, consulta con filtros
 - `docs/verificacion.md` — verificación de fresados por disco y procedimiento, advertencia de área
 - `docs/produccion.md` — tablero de producción, estados y movimientos

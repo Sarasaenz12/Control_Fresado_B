@@ -28,6 +28,12 @@ export const AUDIT_ACTIONS = [
   'ORDER_MISSING_INFO_CLEARED',
   'ORDER_CANCELLED',
   'ORDER_REOPENED',
+  // Catálogo de productos: el precio tiene su propia acción, y sus entradas son el historial de precios.
+  'PRODUCT_CREATED',
+  'PRODUCT_UPDATED',
+  'PRODUCT_VERSION_SAVED',
+  'PRODUCT_PRICE_CHANGED',
+  'PRODUCT_PHOTO_CHANGED',
   // Verificación y producción
   'VERIFICATION_CREATED',
   'VERIFICATION_REVERTED',

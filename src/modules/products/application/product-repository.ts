@@ -1,0 +1,42 @@
+import type {
+  Audience,
+  NormalizedVersion,
+  PhotoMeta,
+  ProductCategory,
+  VersionContent,
+} from '../domain/product.js';
+
+export interface ProductRecord {
+  id: string;
+  category: ProductCategory;
+  material: string | null;
+  photo: PhotoMeta | null;
+  /** Solo los públicos que tienen versión. */
+  versions: Partial<Record<Audience, VersionContent>>;
+}
+
+export type ProductData = Pick<ProductRecord, 'category' | 'material'>;
+
+/**
+ * Puerto de persistencia del catálogo de productos. Guardar una versión con un nombre que otro producto ya usa en ese
+ * público lanza `Conflict` (`PRODUCT_NAME_EXISTS`): la unicidad la garantiza la base.
+ */
+export abstract class ProductRepository {
+  abstract list(): Promise<ProductRecord[]>;
+  abstract findById(id: string): Promise<ProductRecord | null>;
+  abstract create(
+    data: ProductData,
+    versions: Partial<Record<Audience, NormalizedVersion>>,
+  ): Promise<ProductRecord>;
+  abstract update(
+    id: string,
+    patch: Partial<ProductData>,
+  ): Promise<ProductRecord>;
+  /** Crea o reemplaza la versión de un público; los cambios (y el precio, aparte) quedan en la bitácora. */
+  abstract saveVersion(
+    id: string,
+    audience: Audience,
+    version: NormalizedVersion,
+  ): Promise<ProductRecord>;
+  abstract setPhoto(id: string, photo: PhotoMeta | null): Promise<void>;
+}

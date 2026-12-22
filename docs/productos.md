@@ -1,0 +1,41 @@
+# Catálogo de productos y precios
+
+Módulo `products` (paso 2 del portal de pedidos). Lo que VANTIA ofrece a sus clientes. Solo `ADMIN`: el técnico del laboratorio no ve precios.
+
+## Una ficha, una versión por público
+
+Un **producto** tiene una sola ficha (categoría, material y foto) y una **versión por público**:
+
+| Público (`versions.*`) | Segmento en la URL | Quién es | Precio |
+|---|---|---|---|
+| `DOCTOR` | `doctor` | Doctor | Sí, o «A cotizar» |
+| `DENTAL_TECHNICIAN` | `dental-technician` | Técnico-cliente, que compra con su lista. No es el técnico del laboratorio (`TECHNICIAN`) | Sí, o «A cotizar» |
+| `PUBLIC` | `public` | Pacientes | Nunca |
+
+Cada versión tiene `name`, `description`, `note`, `facts` (detalles cortos) y `active`. Un producto puede tener solo algunas versiones; la que falta sale como `null`.
+
+Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `PROVISIONAL` (provisionales), `SERVICE` (servicios).
+
+## Endpoints
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/products` | Catálogo completo, por categoría y nombre, con lo apagado incluido |
+| `GET /api/products/:id` | Un producto |
+| `POST /api/products` | `{ category, material?, versions: { DOCTOR?, DENTAL_TECHNICIAN?, PUBLIC? } }`, con al menos una versión |
+| `PATCH /api/products/:id` | `{ category?, material? }` |
+| `PUT /api/products/:id/versions/:audience` | Guarda la versión completa de un público (la crea si no existía) |
+| `PUT /api/products/:id/photo` | Sube o reemplaza la foto (campo `file`, PNG o JPEG, máximo `MAX_UPLOAD_BYTES`) |
+| `GET /api/products/:id/photo` · `DELETE …/photo` | Devuelve o quita la foto |
+
+## Reglas
+
+- **Precio:** pesos colombianos, entero mayor que cero. `price: null` = **«A cotizar»** (`quoteOnly: true`). No enviar el precio es un olvido y se rechaza (`422 PRODUCT_PRICE_REQUIRED`). La versión pública no lo acepta (`422 PRODUCT_PRICE_NOT_ALLOWED`; la base también lo impide).
+- **Los precios son independientes:** cambiar el del doctor no toca el del técnico-cliente. Hay solo dos listas; no hay precios por cliente.
+- **Nombre único por público**, sin distinguir mayúsculas, tildes ni espacios (`409 PRODUCT_NAME_EXISTS`).
+- **No se borra, se apaga** (`active: false`): las órdenes viejas siguen mostrando el producto.
+- **Historial de precios:** cada cambio queda en la bitácora con quién, cuándo, antes y después. Se lee con `GET /api/audit?entity=Product&entityId=<id>&action=PRODUCT_PRICE_CHANGED`. La primera entrada de cada público es su precio inicial (`before: null`).
+
+## Transición
+
+Hasta el día del cambio, **el precio que se cobra es el del Sheet** que usa el Apps Script. Los de este catálogo son preparación: hoy ningún otro módulo los usa.
