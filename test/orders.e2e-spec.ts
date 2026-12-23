@@ -138,6 +138,7 @@ describe('Orders (e2e)', () => {
       'priority',
       'procedures',
       'receivedAt',
+      'technicianId',
     ]);
     expect(
       res.body.procedures

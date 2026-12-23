@@ -116,6 +116,7 @@ describe('Production board (e2e)', () => {
       'priority',
       'procedureId',
       'receivedAt',
+      'technician',
       'workType',
     ]);
     expect(JSON.stringify(b)).not.toContain('Carilla');
