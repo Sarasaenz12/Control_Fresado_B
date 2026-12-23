@@ -64,6 +64,20 @@ export type SetAuthorizationDto = z.infer<typeof setAuthorizationSchema>;
 export const setClientSchema = z.object({ clientId: z.string().uuid() });
 export type SetClientDto = z.infer<typeof setClientSchema>;
 
+export const setUnitsSchema = z.object({
+  /** Cantidad a cobrar; `null` = la que calcula Vantia (dientes o piezas). */
+  units: z.number().int().min(1).max(999).nullable(),
+});
+export type SetUnitsDto = z.infer<typeof setUnitsSchema>;
+
+export const setDiscountSchema = z.object({
+  /** Pesos, sobre el total de la orden. */
+  amount: z.number().int().min(1).max(1_000_000_000),
+  /** Obligatorio, de 3 a 200 caracteres (lo valida el dominio). */
+  reason: z.string().max(400),
+});
+export type SetDiscountDto = z.infer<typeof setDiscountSchema>;
+
 export const changeAreaSchema = z.object({
   /** `LAB` o `CLINIC`. */
   area: z.enum(ORDER_AREAS),

@@ -1,15 +1,17 @@
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { Work } from '../../domain/work-edit.js';
-import type { OrderRecord, PaymentStatus } from '../../domain/order.js';
+import type { Charge, OrderRecord, PaymentStatus } from '../../domain/order.js';
 import {
   OrderRepository,
   type AreaChangeInput,
   type AuthorizationChangeInput,
   type ClientChangeInput,
+  type DiscountChangeInput,
   type NewOrder,
   type OrderFilter,
   type StatusChangeInput,
   type TechnicianChangeInput,
+  type UnitsChangeInput,
   type WorkEditInput,
 } from '../order-repository.js';
 
@@ -157,26 +159,40 @@ export class InMemoryOrders extends OrderRepository {
     return Promise.resolve({ ...order });
   }
 
-  addWork(orderId: string, work: Work) {
+  addWork(orderId: string, work: Work, charge: Charge) {
     const order = this.rows.find((o) => o.id === orderId)!;
     order.procedures.push({
       id: `${orderId}-w${order.procedures.length + 1}`,
       authorization: 'AUTHORIZED',
       ...work,
+      charge,
     });
     return Promise.resolve({ ...order });
   }
 
-  editWork({ orderId, procedureId, after, notice }: WorkEditInput) {
+  editWork({ orderId, procedureId, after, charge, notice }: WorkEditInput) {
     const order = this.rows.find((o) => o.id === orderId)!;
     const work = order.procedures.find((p) => p.id === procedureId)!;
-    Object.assign(work, after, notice && { edit: notice });
+    Object.assign(work, after, { charge }, notice && { edit: notice });
     return Promise.resolve({ ...order });
   }
 
   removeWork(orderId: string, { id }: { id: string }) {
     const order = this.rows.find((o) => o.id === orderId)!;
     order.procedures = order.procedures.filter((p) => p.id !== id);
+    return Promise.resolve({ ...order });
+  }
+
+  changeUnits({ orderId, procedureId, to }: UnitsChangeInput) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    const work = order.procedures.find((p) => p.id === procedureId)!;
+    work.charge = { ...work.charge!, units: to };
+    return Promise.resolve({ ...order });
+  }
+
+  changeDiscount({ orderId, to }: DiscountChangeInput) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    order.discount = to;
     return Promise.resolve({ ...order });
   }
 

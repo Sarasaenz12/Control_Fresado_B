@@ -39,4 +39,4 @@ Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `
 
 ## Transición
 
-Hasta el día del cambio, **el precio que se cobra es el del Sheet** que usa el Apps Script. Los de este catálogo son preparación: hoy ningún otro módulo los usa.
+Hasta el día del cambio, **el precio que se cobra es el del Sheet** que usa el Apps Script. Los de este catálogo son preparación: las órdenes hechas a mano en Vantia ya toman su precio de aquí (`PriceList`); las de la hoja conservan el del script.

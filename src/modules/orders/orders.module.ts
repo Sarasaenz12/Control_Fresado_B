@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
 import { join } from 'node:path';
 import { ClientsLookup, ClientsModule } from '../clients/index.js';
+import { PriceList, ProductsModule } from '../products/index.js';
 import { TechniciansLookup, UsersModule } from '../users/index.js';
 import { FileStorage } from '../../common/storage/file-storage.js';
 import { LocalFileStorage } from '../../common/storage/local-file-storage.js';
@@ -28,7 +29,7 @@ import { OrdersController } from './orders.controller.js';
 
 /** Módulo Orders. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
-  imports: [ClientsModule, UsersModule],
+  imports: [ClientsModule, ProductsModule, UsersModule],
   controllers: [OrdersController, OrderDocumentsController],
   exports: [
     OrdersLookup,
@@ -133,18 +134,21 @@ import { OrdersController } from './orders.controller.js';
         OrderRepository,
         ClientsLookup,
         TechniciansLookup,
+        PriceList,
         ConfigService,
       ],
       useFactory: (
         orders: OrderRepository,
         clients: ClientsLookup,
         technicians: TechniciansLookup,
+        prices: PriceList,
         config: ConfigService<Env, true>,
       ) =>
         new OrdersService(
           orders,
           clients,
           technicians,
+          prices,
           () => new Date(),
           config.get('LAB_TIMEZONE'),
         ),

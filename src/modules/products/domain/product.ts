@@ -69,15 +69,21 @@ export function findPriceProblem(
 export const isQuoteOnly = (audience: Audience, price: number | null) =>
   hasPrices(audience) && price === null;
 
+/** El mismo nombre sin mayúsculas, tildes ni espacios sobrantes: así se reconoce un producto. */
+export const productKey = (name: string) =>
+  name
+    .trim()
+    .replace(/\s+/g, ' ')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
 /** Limpia los textos y calcula la clave del nombre (sin mayúsculas, tildes ni espacios sobrantes). */
 export function normalizeVersion(raw: VersionContent): NormalizedVersion {
   const name = raw.name.trim().replace(/\s+/g, ' ');
   return {
     name,
-    key: name
-      .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
-      .toLowerCase(),
+    key: productKey(name),
     description: raw.description.trim(),
     note: raw.note?.trim() || null,
     facts: raw.facts.map((fact) => fact.trim()).filter(Boolean),

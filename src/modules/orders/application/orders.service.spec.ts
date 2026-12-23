@@ -8,7 +8,12 @@ const clients = {
   findById: (id: string) =>
     Promise.resolve(
       id === 'active' || id === 'off'
-        ? { id, name: 'Dra. Prueba', active: id === 'active' }
+        ? {
+            id,
+            name: 'Dra. Prueba',
+            type: 'DOCTOR' as const,
+            active: id === 'active',
+          }
         : null,
     ),
   findByName: () => Promise.resolve(null),
@@ -18,6 +23,16 @@ const clients = {
 const technicians = {
   activeTechnicians: () => Promise.resolve([{ id: 'edgar', name: 'Edgar' }]),
   nameOf: () => Promise.resolve(null),
+};
+
+/** Lista de precios ficticia: solo la corona de doctor, a $100.000, hasta que una prueba la cambie. */
+const list: Record<string, number> = {};
+beforeEach(() => {
+  list.Corona = 100_000;
+});
+const prices = {
+  priceOf: (audience: string, name: string) =>
+    Promise.resolve(audience === 'DOCTOR' ? (list[name] ?? null) : null),
 };
 
 const order = (
@@ -52,7 +67,7 @@ const page = { limit: 50, offset: 0 };
 
 describe('OrdersService', () => {
   const service = (...rows: OrderRecord[]) =>
-    new OrdersService(new InMemoryOrders(rows), clients, technicians);
+    new OrdersService(new InMemoryOrders(rows), clients, technicians, prices);
 
   it('shows an order with its procedures, its countable pieces and whether a quote is pending', async () => {
     const view = await service(
@@ -107,6 +122,12 @@ describe('OrdersService', () => {
           teeth: null,
           color: null,
           authorization: 'AUTHORIZED',
+          price: {
+            status: 'NO_PRICE',
+            units: 2,
+            unitPrice: null,
+            amount: null,
+          },
         },
         {
           id: 'b',
@@ -115,6 +136,12 @@ describe('OrdersService', () => {
           teeth: null,
           color: null,
           authorization: 'PENDING_QUOTE',
+          price: {
+            status: 'TO_QUOTE',
+            units: 3,
+            unitPrice: null,
+            amount: null,
+          },
         },
         {
           id: 'c',
@@ -123,8 +150,22 @@ describe('OrdersService', () => {
           teeth: null,
           color: null,
           authorization: 'REJECTED',
+          price: {
+            status: 'NO_PRICE',
+            units: 4,
+            unitPrice: null,
+            amount: null,
+          },
         },
       ],
+      pricing: {
+        subtotal: 0,
+        prime: 0,
+        discount: null,
+        total: 0,
+        toQuote: 1,
+        unpriced: 1, // el rechazado no se cobra
+      },
       countablePieces: 5, // el rechazado sale del conteo
       pendingQuote: true,
     });
@@ -211,7 +252,7 @@ describe('OrdersService.create', () => {
   const setup = (...rows: OrderRecord[]) => {
     const repo = new InMemoryOrders(rows);
     return {
-      service: new OrdersService(repo, clients, technicians, () => NOW),
+      service: new OrdersService(repo, clients, technicians, prices, () => NOW),
       repo,
     };
   };
@@ -349,7 +390,7 @@ describe('OrdersService.setAuthorization', () => {
   const setup = () => {
     const repo = new InMemoryOrders([twoProcedures()]);
     return {
-      service: new OrdersService(repo, clients, technicians, () => NOW),
+      service: new OrdersService(repo, clients, technicians, prices, () => NOW),
       repo,
     };
   };
@@ -455,7 +496,7 @@ describe('OrdersService.changeArea', () => {
   const setup = () => {
     const repo = new InMemoryOrders([order('00026')]);
     return {
-      service: new OrdersService(repo, clients, technicians, () => NOW),
+      service: new OrdersService(repo, clients, technicians, prices, () => NOW),
       repo,
     };
   };
@@ -510,6 +551,7 @@ describe('OrdersService.setClient', () => {
       new InMemoryOrders([order('00026', over)]),
       clients,
       technicians,
+      prices,
     );
 
   it('joins the order with the client record and keeps the written name', async () => {
@@ -554,6 +596,7 @@ describe('OrdersService.list by client and dates', () => {
       ]),
       clients,
       technicians,
+      prices,
     );
     const { items } = await service.list({
       ...page,
@@ -577,6 +620,7 @@ describe('OrdersService due date', () => {
       ]),
       clients,
       technicians,
+      prices,
       () => new Date(),
       timeZone,
     ).get('id-00026');
@@ -605,7 +649,7 @@ describe('OrdersService order status (missing information and cancellation)', ()
   const setup = (...rows: OrderRecord[]) => {
     const repo = new InMemoryOrders(rows.length ? rows : [order('D045')]);
     return {
-      service: new OrdersService(repo, clients, technicians, () => NOW),
+      service: new OrdersService(repo, clients, technicians, prices, () => NOW),
       repo,
     };
   };
@@ -702,5 +746,140 @@ describe('OrdersService order status (missing information and cancellation)', ()
     await expect(
       service.markMissingInfo('id-D045', 'falta el STL', 'camila'),
     ).rejects.toMatchObject({ code: 'ORDER_CANCELLED' });
+  });
+});
+
+describe('OrdersService prices', () => {
+  const setup = async (over: Partial<CreateOrderInput> = {}) => {
+    const service = new OrdersService(
+      new InMemoryOrders(),
+      clients,
+      technicians,
+      prices,
+    );
+    const view = await service.create({
+      number: '26',
+      clientId: 'active',
+      area: 'LAB',
+      procedures: [{ workType: 'Corona', pieces: 1, teeth: '11,12,13' }],
+      ...over,
+    });
+    return { service, view, work: view.procedures[0]!.id };
+  };
+  const first = (view: { procedures: { price: unknown }[] }) =>
+    view.procedures[0]!.price;
+
+  it('takes the price of the client list that day and keeps it when the catalog changes', async () => {
+    const { service, view } = await setup();
+    expect(first(view)).toEqual({
+      status: 'PRICED',
+      units: 3,
+      unitPrice: 100_000,
+      amount: 300_000,
+    });
+    list.Corona = 150_000;
+    expect((await service.get(view.id)).pricing.total).toBe(300_000);
+  });
+
+  it('leaves to quote what is not in the catalog, without stopping the work', async () => {
+    const { view } = await setup({
+      procedures: [{ workType: 'Algo especial', pieces: 1 }],
+    });
+    expect(first(view)).toMatchObject({ status: 'TO_QUOTE' });
+    expect(view.procedures[0]!.authorization).toBe('AUTHORIZED');
+  });
+
+  it('puts no price when the client list is unknown', async () => {
+    const { view } = await setup({ clientId: undefined, client: 'Alguien' });
+    expect(first(view)).toMatchObject({ status: 'NO_PRICE' });
+  });
+
+  it('uses the letter of the number when the order has no client record', async () => {
+    const service = new OrdersService(
+      new InMemoryOrders([order('D001')]),
+      clients,
+      technicians,
+      prices,
+    );
+    const view = await service.addWork('id-D001', {
+      workType: 'Corona',
+      pieces: 1,
+    });
+    expect(view.procedures[1]!.price).toMatchObject({ unitPrice: 100_000 });
+  });
+
+  it('changing teeth, pieces or color keeps the price; changing the product takes the one of today', async () => {
+    const { service, view, work } = await setup();
+    list.Corona = 150_000;
+    list.Carilla = 80_000;
+    const edited = await service.editWork(
+      view.id,
+      work,
+      { workType: 'Corona', pieces: 1, teeth: '11,12' },
+      null,
+    );
+    expect(first(edited)).toMatchObject({ unitPrice: 100_000, units: 2 });
+    const swapped = await service.editWork(
+      view.id,
+      work,
+      { workType: 'Carilla', pieces: 1, teeth: '11,12' },
+      null,
+    );
+    expect(first(swapped)).toMatchObject({ unitPrice: 80_000, units: 2 });
+  });
+
+  it('a corrected quantity stays when only the color changes and goes away with new teeth', async () => {
+    const { service, view, work } = await setup();
+    const corrected = await service.setUnits(view.id, work, 5);
+    expect(first(corrected)).toMatchObject({ units: 5, amount: 500_000 });
+    const teeth = { workType: 'Corona', pieces: 1, teeth: '11,12,13' };
+    const color = await service.editWork(
+      view.id,
+      work,
+      { ...teeth, color: 'A1' },
+      null,
+    );
+    expect(first(color)).toMatchObject({ units: 5 });
+    const newTeeth = await service.editWork(
+      view.id,
+      work,
+      { ...teeth, teeth: '11', color: 'A1' },
+      null,
+    );
+    expect(first(newTeeth)).toMatchObject({ units: 1 });
+  });
+
+  it('goes back to the calculated quantity and rejects one that changes nothing', async () => {
+    const { service, view, work } = await setup();
+    await expect(service.setUnits(view.id, work, 3)).rejects.toMatchObject({
+      code: 'UNITS_UNCHANGED',
+    });
+    await service.setUnits(view.id, work, 5);
+    expect(first(await service.setUnits(view.id, work, null))).toMatchObject({
+      units: 3,
+    });
+  });
+
+  it('takes a discount with its reason, and removes it', async () => {
+    const { service, view } = await setup({ priority: 'PRIME' });
+    const off = await service.setDiscount(view.id, 30_000, '  Hubo  demora ');
+    expect(off.pricing).toMatchObject({
+      total: 360_000,
+      discount: { amount: 30_000, reason: 'Hubo demora' },
+    });
+    expect((await service.removeDiscount(view.id)).pricing.total).toBe(390_000);
+    await expect(service.removeDiscount(view.id)).rejects.toMatchObject({
+      code: 'NO_DISCOUNT',
+    });
+  });
+
+  it('rejects a discount without a reason or higher than the order', async () => {
+    const { service, view } = await setup();
+    await expect(service.setDiscount(view.id, 1000, ' ')).rejects.toMatchObject(
+      { code: 'DISCOUNT_REASON_INVALID' },
+    );
+    await expect(
+      service.setDiscount(view.id, 300_001, 'Demora'),
+    ).rejects.toMatchObject({ code: 'DISCOUNT_TOO_HIGH' });
   });
 });

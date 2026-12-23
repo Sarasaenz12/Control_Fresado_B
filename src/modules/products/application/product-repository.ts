@@ -1,3 +1,5 @@
+import { productKey } from '../domain/product.js';
+import type { PriceList } from './price-list.js';
 import type {
   Audience,
   NormalizedVersion,
@@ -26,7 +28,19 @@ export type ProductData = Pick<
  * Puerto de persistencia del catálogo de productos. Guardar una versión con un nombre que otro producto ya usa en ese
  * público lanza `Conflict` (`PRODUCT_NAME_EXISTS`): la unicidad la garantiza la base.
  */
-export abstract class ProductRepository {
+export abstract class ProductRepository implements PriceList {
+  /** Recorre la lista completa: son decenas de productos. */
+  async priceOf(
+    audience: Exclude<Audience, 'PUBLIC'>,
+    productName: string,
+  ): Promise<number | null> {
+    const key = productKey(productName);
+    const version = (await this.list())
+      .map((product) => product.versions[audience])
+      .find((v) => v?.active && productKey(v.name) === key);
+    return version?.price ?? null;
+  }
+
   abstract list(): Promise<ProductRecord[]>;
   abstract findById(id: string): Promise<ProductRecord | null>;
   abstract create(
