@@ -33,9 +33,11 @@ import {
 
 const idSchema = z.string().uuid();
 
-/** Órdenes de trabajo. Solo Camila: Edgar ve únicamente el tablero de producción. */
+/**
+ * Órdenes de trabajo: Camila y Leidy. La autorización y el área las decide solo Camila. Edgar ve únicamente el tablero.
+ */
 @ApiTags('orders')
-@Roles('ADMIN')
+@Roles('ADMIN', 'RECEPTION')
 @Controller('orders')
 export class OrdersController {
   constructor(
@@ -78,6 +80,7 @@ export class OrdersController {
   }
 
   @Put(':id/procedures/:procedureId/authorization')
+  @Roles('ADMIN')
   @ApiOperation({
     summary:
       'Autoriza, deja pendiente de cotización o rechaza un procedimiento (solo Camila, con rastro de quién y cuándo)',
@@ -109,6 +112,7 @@ export class OrdersController {
   }
 
   @Put(':id/area')
+  @Roles('ADMIN')
   @ApiOperation({
     summary:
       'Cambia el área de la orden (laboratorio ↔ clínica); solo Camila, con rastro de anterior, nueva, quién y cuándo',

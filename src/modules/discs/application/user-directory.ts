@@ -1,8 +1,10 @@
+import type { Role } from '../../../common/security/role.js';
+
 /** Lo mínimo que discos necesita saber de una persona para entregarle un disco. */
 export interface DirectoryUser {
   id: string;
   name: string;
-  role: 'ADMIN' | 'TECHNICIAN';
+  role: Role;
   active: boolean;
 }
 

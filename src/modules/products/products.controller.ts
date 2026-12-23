@@ -40,7 +40,9 @@ import {
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
+  // Leidy ve los precios al crear una orden, pero no los cambia.
   @Get()
+  @Roles('ADMIN', 'RECEPTION')
   @ApiOperation({ summary: 'Lista el catálogo completo, por categoría' })
   list() {
     return this.products.list();

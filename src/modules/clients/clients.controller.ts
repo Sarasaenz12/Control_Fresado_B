@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import { Forbidden } from '../../common/errors/domain-error.js';
 import { Roles } from '../../common/security/access-control.js';
+import type { AuthenticatedRequest } from '../auth/index.js';
 import { ClientsService } from './application/clients.service.js';
 import {
   createClientSchema,
@@ -12,9 +14,12 @@ import {
 
 const idSchema = z.string().uuid();
 
-/** Lista de clientes. Solo Camila: Edgar trabaja con el número de orden. No hay DELETE: un cliente se apaga. */
+/**
+ * Lista de clientes: Camila y Leidy (Edgar trabaja con el número de orden). No hay DELETE: un cliente se apaga, y eso
+ * lo hace solo Camila.
+ */
 @ApiTags('clients')
-@Roles('ADMIN')
+@Roles('ADMIN', 'RECEPTION')
 @Controller('clients')
 export class ClientsController {
   constructor(private readonly clients: ClientsService) {}
@@ -42,7 +47,11 @@ export class ClientsController {
   update(
     @Param('id', { schema: idSchema }) id: string,
     @Body({ schema: updateClientSchema }) body: UpdateClientDto,
+    @Req() req: AuthenticatedRequest,
   ) {
+    if (body.active !== undefined && req.user!.role !== 'ADMIN') {
+      throw new Forbidden('Solo Camila apaga o prende un cliente.');
+    }
     return this.clients.update(id, body);
   }
 }

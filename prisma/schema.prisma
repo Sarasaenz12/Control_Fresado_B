@@ -13,6 +13,7 @@ datasource db {
 
 enum Role {
   ADMIN // Camila
+  RECEPTION // Leidy
   TECHNICIAN // Edgar
 }
 

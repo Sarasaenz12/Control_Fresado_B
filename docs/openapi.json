@@ -112,6 +112,7 @@
                     "type": "string",
                     "enum": [
                       "ADMIN",
+                      "RECEPTION",
                       "TECHNICIAN"
                     ]
                   },
@@ -197,6 +198,7 @@
                     "type": "string",
                     "enum": [
                       "ADMIN",
+                      "RECEPTION",
                       "TECHNICIAN"
                     ]
                   },
@@ -2817,7 +2819,7 @@
             "description": ""
           }
         },
-        "summary": "Cancela la orden completa con motivo (solo Camila). No se permite si algún trabajo ya se entregó: se rechazan los pendientes. Sus tarjetas salen del tablero; se reabre con POST /api/orders/:id/reopen",
+        "summary": "Cancela la orden completa con motivo (Camila o Leidy). No se permite si algún trabajo ya se entregó: se rechazan los pendientes. Sus tarjetas salen del tablero; se reabre con POST /api/orders/:id/reopen",
         "tags": [
           "production"
         ]

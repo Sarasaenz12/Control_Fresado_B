@@ -12,9 +12,9 @@ import { OPEN_STAGES, type OpenStage } from './domain/stage.js';
 const idSchema = z.string().uuid();
 const stageSchema = z.enum(OPEN_STAGES);
 
-/** En qué etapa va cada orden. Solo Camila: Edgar ve únicamente el tablero. */
+/** En qué etapa va cada orden. Camila y Leidy: Edgar ve únicamente el tablero. */
 @ApiTags('orders')
-@Roles('ADMIN')
+@Roles('ADMIN', 'RECEPTION')
 @Controller('order-stages')
 export class OrderTrackingController {
   constructor(private readonly tracking: OrderTrackingService) {}

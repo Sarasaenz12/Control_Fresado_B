@@ -25,9 +25,9 @@ import {
 
 const idSchema = z.string().uuid();
 
-/** Tablero de producción: Camila y Edgar (Edgar solo ve esto). */
+/** Tablero de producción: Camila, Leidy y Edgar (Edgar solo ve esto). */
 @ApiTags('production')
-@Roles('ADMIN', 'TECHNICIAN')
+@Roles('ADMIN', 'RECEPTION', 'TECHNICIAN')
 @Controller('production')
 export class ProductionController {
   constructor(private readonly production: ProductionService) {}
@@ -63,10 +63,10 @@ export class ProductionController {
 
   @Post('orders/:orderId/cancel')
   @HttpCode(204)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'RECEPTION')
   @ApiOperation({
     summary:
-      'Cancela la orden completa con motivo (solo Camila). No se permite si algún trabajo ya se entregó: se rechazan los pendientes. Sus tarjetas salen del tablero; se reabre con POST /api/orders/:id/reopen',
+      'Cancela la orden completa con motivo (Camila o Leidy). No se permite si algún trabajo ya se entregó: se rechazan los pendientes. Sus tarjetas salen del tablero; se reabre con POST /api/orders/:id/reopen',
   })
   async cancelOrder(
     @Param('orderId', { schema: idSchema }) orderId: string,

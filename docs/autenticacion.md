@@ -33,8 +33,15 @@ Decisiones del módulo `auth` (issue #8). No hay registro público: los usuarios
 Dos guards globales, en este orden: `JwtAuthGuard` (sesión → 401) y `RolesGuard` (rol → 403).
 
 - **Todo exige sesión** salvo lo marcado `@Public()`: `login`, `refresh`, `logout` y `/health`.
-- **Sin `@Roles(...)` la ruta es solo para ADMIN.** Un endpoint nuevo nace cerrado y se abre a propósito. Edgar solo entra donde se escriba `@Roles('ADMIN', 'TECHNICIAN')`.
+- **Sin `@Roles(...)` la ruta es solo para ADMIN.** Un endpoint nuevo nace cerrado y se abre a propósito. Edgar y Leidy solo entran donde se escriba su rol.
 - Los decorators son transversales y viven en `common/security`: `import { Public, Roles } from '../../common/security/access-control.js'`. Los roles (`Role`, `ROLES`) también, para que `auth` y `users` no se importen entre sí.
+
+### Recepción (`RECEPTION`, Leidy)
+
+Decidido por Sara el 22-dic-2026; comprobado en `test/reception.e2e-spec.ts`.
+
+- **Puede:** ver y crear órdenes, sincronizar la hoja, unir una orden con su cliente, «Falta información», cancelar y reabrir una orden, ver el tablero y mover tarjetas (con las mismas reglas del laboratorio), y ver, agregar y editar clientes. Lee el catálogo con sus precios y la lista de colores, que necesita para crear una orden.
+- **No puede:** cambiar precios, el área ni la autorización de un trabajo; apagar un cliente; devolver a producción lo entregado; ni entrar a discos, inventario, verificación, documentos, reportes, bitácora o usuarios.
 
 | Ruta | Anónimo | Camila (ADMIN) | Edgar (TECHNICIAN) |
 |---|---|---|---|

@@ -27,7 +27,7 @@ export function compareCards(a: CardOrder, b: CardOrder): number {
   );
 }
 
-export type Role = 'ADMIN' | 'TECHNICIAN';
+export type Role = 'ADMIN' | 'RECEPTION' | 'TECHNICIAN';
 
 export interface MoveProblem {
   code:
@@ -63,8 +63,8 @@ const rule = (code: MoveProblem['code'], message: string): MoveProblem => ({
  * ¿Puede este rol hacer este movimiento? (RF-041)
  * - Lo de una orden cancelada no se mueve (sale del tablero; si se reabre, vuelve donde estaba).
  * - Pendiente de cotización o rechazado no se mueve (los demás de la orden sí).
- * - Edgar (`TECHNICIAN`) va y viene entre Recibida, En producción y Lista; solo puede entregar desde Lista, y
- *   **Entregada es final para él**: no la reabre.
+ * - Edgar (`TECHNICIAN`) y Leidy (`RECEPTION`) van y vienen entre Recibida, En producción y Lista; solo pueden entregar desde Lista, y
+ *   **Entregada es final para ellos**: no la reabren.
  * - Camila (`ADMIN`) reabre una Entregada, con motivo obligatorio.
  * El dominio no lanza errores HTTP.
  */
@@ -110,7 +110,7 @@ export function findMoveProblem(input: {
     }
   }
   if (
-    input.role === 'TECHNICIAN' &&
+    input.role !== 'ADMIN' &&
     input.to === 'DELIVERED' &&
     input.from !== 'READY'
   ) {
