@@ -5,6 +5,7 @@ import {
 } from '../../../common/errors/domain-error.js';
 import {
   boardProcedures,
+  changedWhileProducing,
   compareCards,
   findCancelProblem,
   findMoveProblem,
@@ -37,6 +38,10 @@ export interface BoardCard {
   procedureId: string;
   workType: string;
   pieces: number;
+  teeth: string | null;
+  color: string | null;
+  /** Qué cambió desde que se está haciendo («color: A1 → A2»); null = nada. */
+  changed: string | null;
   authorization: Authorization;
   /** Pendiente de cotización: se ve en el tablero pero no se mueve. */
   blocked: boolean;
@@ -109,7 +114,7 @@ export class ProductionService {
       this.users.technicians(),
     ]);
     const technicianById = new Map(technicians.map((t) => [t.id, t]));
-    const stored = new Map(rows.map((r) => [r.procedureId, r.state]));
+    const stored = new Map(rows.map((r) => [r.procedureId, r]));
 
     // Una orden cancelada sale del tablero completa; sus estados se conservan por si se reabre.
     const cards = orders
@@ -118,7 +123,7 @@ export class ProductionService {
         boardProcedures(
           order.procedures.map((p) => ({
             ...p,
-            state: stored.get(p.id) ?? ('RECEIVED' as const),
+            state: stored.get(p.id)?.state ?? ('RECEIVED' as const),
           })),
         ).map(({ state, ...procedure }) => {
           return {
@@ -140,6 +145,13 @@ export class ProductionService {
               procedureId: procedure.id,
               workType: procedure.workType,
               pieces: procedure.pieces,
+              teeth: procedure.teeth,
+              color: procedure.color,
+              changed: changedWhileProducing(
+                state,
+                stored.get(procedure.id)?.updatedAt,
+                procedure.edit,
+              ),
               authorization: procedure.authorization,
               blocked: procedure.authorization !== 'AUTHORIZED',
               missingInfo: order.missingInfo,
@@ -229,9 +241,11 @@ export class ProductionService {
   async assignTechnician(orderId: string, technicianId: string) {
     const order = await this.orders.get(orderId);
     if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
-    const delivered = await this.production.deliveredProcedures();
+    const progress = await this.production.progress();
     const pending = order.procedures.some(
-      (p) => p.authorization !== 'REJECTED' && !delivered.has(p.id),
+      (p) =>
+        p.authorization !== 'REJECTED' &&
+        progress.get(p.id)?.state !== 'DELIVERED',
     );
     if (!pending) {
       throw new BusinessRuleViolation(

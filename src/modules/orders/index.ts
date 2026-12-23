@@ -2,6 +2,7 @@
 export { OrdersModule } from './orders.module.js';
 export { OrdersLookup } from './application/orders-lookup.js';
 export { OrderAssignment } from './application/order-assignment.js';
+export { OrderEditing } from './application/order-editing.js';
 export { OrderCancellation } from './application/order-cancellation.js';
 export type { OrderRecord } from './domain/order.js';
 // La fecha comprometida se calcula igual en la orden y en el tablero de producción.
@@ -9,5 +10,7 @@ export { dueDay } from './domain/due-date.js';
 export { OrderListing } from './application/order-listing.js';
 export {
   listOrdersQuerySchema,
+  workSchema,
   type ListOrdersQueryDto,
+  type WorkDto,
 } from './dto/orders.dto.js';

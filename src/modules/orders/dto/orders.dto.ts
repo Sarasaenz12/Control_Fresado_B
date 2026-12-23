@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_WORKS } from '../application/orders.service.js';
 import {
   AUTHORIZATIONS,
   ORDER_AREAS,
@@ -24,6 +25,17 @@ export const listOrdersQuerySchema = z.object({
 });
 export type ListOrdersQueryDto = z.infer<typeof listOrdersQuerySchema>;
 
+export const workSchema = z.object({
+  /** Largo del nombre de un producto: los procedimientos salen del catálogo. */
+  workType: z.string().trim().min(1).max(120),
+  /** Unidad = pieza fresada, no diente. */
+  pieces: z.number().int().min(1).max(999),
+  /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
+  teeth: z.string().trim().min(1).max(40).optional(),
+  color: z.string().trim().min(1).max(40).optional(),
+});
+export type WorkDto = z.infer<typeof workSchema>;
+
 export const createOrderSchema = z
   .object({
     /** Se escribe como llega en la orden; se normaliza a 5 dígitos (`26` → `00026`). */
@@ -35,20 +47,7 @@ export const createOrderSchema = z
     /** Obligatoria y sin valor por defecto: Camila elige laboratorio o clínica. */
     area: z.enum(ORDER_AREAS),
     priority: z.enum(ORDER_PRIORITIES).optional(),
-    procedures: z
-      .array(
-        z.object({
-          /** Largo del nombre de un producto: los procedimientos salen del catálogo. */
-          workType: z.string().trim().min(1).max(120),
-          /** Unidad = pieza fresada, no diente. */
-          pieces: z.number().int().min(1).max(999),
-          /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
-          teeth: z.string().trim().min(1).max(40).optional(),
-          color: z.string().trim().min(1).max(40).optional(),
-        }),
-      )
-      .min(1)
-      .max(50),
+    procedures: z.array(workSchema).min(1).max(MAX_WORKS),
   })
   .refine((o) => (o.clientId === undefined) !== (o.client === undefined), {
     message: 'Elige un cliente de la lista o escribe su nombre (solo uno).',

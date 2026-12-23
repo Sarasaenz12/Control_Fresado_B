@@ -1,5 +1,13 @@
+import type { ProductionState } from '../domain/production.js';
+
+export interface WorkProgress {
+  state: ProductionState;
+  /** Desde cuándo está en ese estado. */
+  since: Date;
+}
+
 /** API pública de lectura de producción para otros módulos. */
 export abstract class ProductionLookup {
-  /** Ids de los procedimientos que están en Entregada. */
-  abstract deliveredProcedures(): Promise<Set<string>>;
+  /** Estado de cada procedimiento que se ha movido; el que no aparece sigue en Recibida. */
+  abstract progress(): Promise<Map<string, WorkProgress>>;
 }

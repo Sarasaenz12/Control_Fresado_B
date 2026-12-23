@@ -34,6 +34,8 @@ export interface ProcedureRecord {
   /** Color tal como lo dice la orden (`VITA B3`); nulo si no lo dice. */
   color: string | null;
   authorization: Authorization;
+  /** Último cambio hecho mientras se producía; sin él, no lo hubo. */
+  edit?: { at: Date; summary: string } | null;
 }
 
 export interface OrderRecord {

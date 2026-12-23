@@ -1,4 +1,5 @@
 import { Conflict } from '../../../../common/errors/domain-error.js';
+import type { Work } from '../../domain/work-edit.js';
 import type { OrderRecord, PaymentStatus } from '../../domain/order.js';
 import {
   OrderRepository,
@@ -9,6 +10,7 @@ import {
   type OrderFilter,
   type StatusChangeInput,
   type TechnicianChangeInput,
+  type WorkEditInput,
 } from '../order-repository.js';
 
 /** Repositorio en memoria para las pruebas del servicio. */
@@ -152,6 +154,29 @@ export class InMemoryOrders extends OrderRepository {
       );
     }
     order.technicianId = to;
+    return Promise.resolve({ ...order });
+  }
+
+  addWork(orderId: string, work: Work) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    order.procedures.push({
+      id: `${orderId}-w${order.procedures.length + 1}`,
+      authorization: 'AUTHORIZED',
+      ...work,
+    });
+    return Promise.resolve({ ...order });
+  }
+
+  editWork({ orderId, procedureId, after, notice }: WorkEditInput) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    const work = order.procedures.find((p) => p.id === procedureId)!;
+    Object.assign(work, after, notice && { edit: notice });
+    return Promise.resolve({ ...order });
+  }
+
+  removeWork(orderId: string, { id }: { id: string }) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    order.procedures = order.procedures.filter((p) => p.id !== id);
     return Promise.resolve({ ...order });
   }
 

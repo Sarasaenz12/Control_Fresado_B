@@ -154,3 +154,26 @@ Al subir, el servidor **lee el texto del PDF** (`unpdf`, sin OCR) y devuelve en 
 - **El número** sale del nombre del archivo y, si el nombre no trae ninguno, del contenido. Si el nombre y el contenido discrepan, el PDF queda en revisión.
 - **Motivos nuevos de revisión:** `CONTENT_UNREADABLE` (sin texto legible o con otra forma: escaneado, foto, formato distinto; `reading` es null), `NUMBER_MISMATCH` (el número de dentro no es el del nombre) y `KIND_MISMATCH` (una orden subida como ticket o al revés).
 - **Sigue pendiente (P8):** órdenes manuscritas o fotografiadas. Solo se aceptan PDF con texto; lo demás se rechaza o queda en la cola, nunca se completa a mano ni por OCR.
+
+## Editar los trabajos de una orden
+
+Decidido por Sara el 23-dic-2026. Camila y Leidy cambian una orden ya creada: agregan un trabajo, lo quitan o le cambian
+producto, piezas, dientes y color.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /api/orders/:orderId/procedures` | Agrega un trabajo (nace en Recibida y autorizado). Máximo 50 por orden |
+| `PUT /api/orders/:orderId/procedures/:procedureId` | Cambia el trabajo completo: lo opcional que no venga queda vacío |
+| `DELETE /api/orders/:orderId/procedures/:procedureId` | Lo quita de la orden. No se borra: queda con `removedAt` |
+
+- **Hasta cuándo:** en Recibida y En producción sí. Lista o Entregada no (`WORK_ALREADY_DONE`): Camila lo devuelve a
+  producción, o se agrega un trabajo nuevo.
+- **En producción** el cambio se guarda en `editSummary` («color: A1 → A2») y sale en la tarjeta del tablero como `changed`,
+  hasta que el trabajo cambia de estado. Si hay varios cambios seguidos salen todos.
+- **No se quita** el único trabajo de una orden (`ORDER_NEEDS_A_WORK`) ni uno con disco asociado (`WORK_HAS_DISC`): se
+  perdería ese consumo.
+- Una orden cancelada no se edita (`ORDER_CANCELLED`). Dos personas a la vez: la segunda recibe `WORK_CHANGED` (409).
+- Bitácora: `ORDER_WORK_ADDED`, `ORDER_WORK_EDITED` y `ORDER_WORK_REMOVED`, con el trabajo antes y después.
+
+Las reglas viven en `order-tracking` (`domain/work-rules.ts`), que conoce producción y discos; la escritura, en `orders`,
+por el puerto `OrderEditing`.

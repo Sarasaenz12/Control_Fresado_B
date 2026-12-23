@@ -6,6 +6,7 @@ import type {
   OrderRecord,
   OrderSort,
 } from '../domain/order.js';
+import type { Work } from '../domain/work-edit.js';
 import type { OrderStatus, StatusEvent } from '../domain/order-status.js';
 
 export interface NewOrder {
@@ -78,6 +79,15 @@ export interface TechnicianChangeInput {
   names: { from: string | null; to: string };
 }
 
+export interface WorkEditInput {
+  orderId: string;
+  procedureId: string;
+  before: Work;
+  after: Work;
+  /** Aviso para el técnico, si ya lo estaba haciendo; sin él, el que hubiera se queda como está. */
+  notice?: { at: Date; summary: string };
+}
+
 export interface OrderFilter {
   area?: OrderArea;
   priority?: OrderPriority;
@@ -146,6 +156,15 @@ export abstract class OrderRepository {
    * cambió antes lanza `Conflict` (`ORDER_TECHNICIAN_CHANGED`).
    */
   abstract changeTechnician(input: TechnicianChangeInput): Promise<OrderRecord>;
+  /** Agregar, cambiar y quitar un trabajo, cada uno con su rastro en la misma transacción. */
+  abstract addWork(orderId: string, work: Work): Promise<OrderRecord>;
+  abstract editWork(input: WorkEditInput): Promise<OrderRecord>;
+  /** Lo quitado no se borra: deja de aparecer en la orden. */
+  abstract removeWork(
+    orderId: string,
+    procedure: Work & { id: string },
+    at: Date,
+  ): Promise<OrderRecord>;
   abstract findByNumber(number: string): Promise<OrderRecord | null>;
   /** Cambia solo el estado de pago (informativo); no toca autorización, área ni procedimientos. */
   abstract setPaymentStatus(
