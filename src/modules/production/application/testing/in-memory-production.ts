@@ -63,8 +63,14 @@ export class InMemoryProduction extends ProductionRepository {
 }
 
 export class InMemoryUserDirectory extends UserDirectory {
-  constructor(private readonly users: Record<string, string>) {
+  constructor(
+    private readonly users: Record<string, string>,
+    private readonly activeTechnicians: { id: string; name: string }[] = [],
+  ) {
     super();
+  }
+  technicians() {
+    return Promise.resolve(this.activeTechnicians);
   }
   names(ids: string[]) {
     return Promise.resolve(
@@ -84,6 +90,12 @@ export class InMemoryOrderDirectory extends OrderDirectory {
   }
   get(orderId: string) {
     return Promise.resolve(this.orders.find((o) => o.id === orderId) ?? null);
+  }
+  /** Asignaciones pedidas al módulo de órdenes. */
+  readonly assigned: { orderId: string; technicianId: string }[] = [];
+  assignTechnician(orderId: string, technicianId: string) {
+    this.assigned.push({ orderId, technicianId });
+    return Promise.resolve();
   }
   /** Cancelaciones pedidas al módulo de órdenes. */
   readonly cancelled: {

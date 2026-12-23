@@ -58,6 +58,7 @@ const setup = (
   table: string[][] | Error,
   cutoff: string | null = '2026-11-01',
   repo = new InMemoryOrders(),
+  technicians = [{ id: 'edgar', name: 'Edgar' }],
 ) => {
   const reader = new FakeReader(table);
   return {
@@ -65,6 +66,10 @@ const setup = (
       reader,
       repo,
       clients,
+      {
+        activeTechnicians: () => Promise.resolve(technicians),
+        nameOf: () => Promise.resolve(null),
+      },
       'America/Bogota',
       cutoff,
     ),
@@ -74,6 +79,22 @@ const setup = (
 };
 
 describe('OrderSyncService', () => {
+  it('assigns new orders to the only technician; with two they wait for reception', async () => {
+    const edgar = { id: 'edgar', name: 'Edgar' };
+    const assigned = async (technicians: (typeof edgar)[]) => {
+      const { service, repo } = setup(
+        [HEADER, row('00005')],
+        undefined,
+        undefined,
+        technicians,
+      );
+      await service.sync();
+      return (await repo.findByNumber('00005'))?.technicianId;
+    };
+    expect(await assigned([edgar])).toBe('edgar');
+    expect(await assigned([edgar, { id: 'two', name: 'Dos' }])).toBeNull();
+  });
+
   it('joins each new order with its registered client; without a clear one it keeps only the name', async () => {
     const { service, repo } = setup([
       HEADER,

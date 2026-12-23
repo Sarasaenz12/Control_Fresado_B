@@ -1,12 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { UsersLookup } from '../../users/index.js';
+import { TechniciansLookup, UsersLookup } from '../../users/index.js';
 import { UserDirectory } from '../application/ports.js';
 
 /** Adaptador: consulta usuarios por la API pública del módulo users (no toca su tabla). */
 @Injectable()
 export class UsersDirectory extends UserDirectory {
-  constructor(private readonly users: UsersLookup) {
+  constructor(
+    private readonly users: UsersLookup,
+    private readonly technicianLookup: TechniciansLookup,
+  ) {
     super();
+  }
+
+  technicians() {
+    return this.technicianLookup.activeTechnicians();
   }
 
   async names(ids: string[]) {

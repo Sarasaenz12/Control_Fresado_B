@@ -15,9 +15,11 @@ import { Roles } from '../../common/security/access-control.js';
 import type { AuthenticatedRequest } from '../auth/index.js';
 import { ProductionService } from './application/production.service.js';
 import {
+  assignTechnicianSchema,
   cancelOrderSchema,
   historyQuerySchema,
   moveSchema,
+  type AssignTechnicianDto,
   type CancelOrderDto,
   type HistoryQueryDto,
   type MoveDto,
@@ -35,10 +37,31 @@ export class ProductionController {
   @Get('board')
   @ApiOperation({
     summary:
-      'Tablero: una tarjeta por procedimiento, agrupada por estado y ordenada por prioridad (Prime primero, luego la más antigua)',
+      'Tablero: una tarjeta por procedimiento, agrupada por estado y ordenada por prioridad (Prime primero, luego la más antigua). Un técnico recibe solo sus órdenes',
   })
-  board() {
-    return this.production.board();
+  board(@Req() req: AuthenticatedRequest) {
+    return this.production.board(req.user!);
+  }
+
+  @Get('technicians')
+  @Roles('ADMIN', 'RECEPTION')
+  @ApiOperation({ summary: 'Técnicos activos a los que se asigna una orden' })
+  technicians() {
+    return this.production.technicians();
+  }
+
+  @Put('orders/:orderId/technician')
+  @HttpCode(204)
+  @Roles('ADMIN', 'RECEPTION')
+  @ApiOperation({
+    summary:
+      'Asigna la orden completa a un técnico activo, o la pasa a otro mientras no se haya entregado completa',
+  })
+  async assignTechnician(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Body({ schema: assignTechnicianSchema }) body: AssignTechnicianDto,
+  ) {
+    await this.production.assignTechnician(orderId, body.technicianId);
   }
 
   @Put('orders/:orderId/procedures/:procedureId/state')

@@ -16,6 +16,7 @@ const order = (
   receivedAt: new Date('2026-12-10T10:00:00Z'),
   missingInfo: null,
   cancelled: false,
+  technicianId: 'edgar',
   procedures: [
     {
       id: `${over.id}-p1`,
@@ -49,7 +50,7 @@ const setup = (orders: OrderSnapshot[]) => {
 describe('ProductionService.board', () => {
   it('puts every procedure in Received until it moves, grouped by state', async () => {
     const { service } = setup([order({ id: 'a', number: '00026' })]);
-    const board = await service.board();
+    const board = await service.board(camila);
     expect(board.RECEIVED.map((c) => c.orderNumber)).toEqual(['00026']);
     expect(board.IN_PRODUCTION).toEqual([]);
     expect(board.READY).toEqual([]);
@@ -62,7 +63,10 @@ describe('ProductionService.board', () => {
       order({ id: 'b', number: '00027', priority: 'PRIME' }),
     ]);
     const due = Object.fromEntries(
-      (await service.board()).RECEIVED.map((c) => [c.orderNumber, c.dueDate]),
+      (await service.board(camila)).RECEIVED.map((c) => [
+        c.orderNumber,
+        c.dueDate,
+      ]),
     );
     // Recibidas el jueves 10-dic: Normal, tres días hábiles (martes 15); Prime, uno (viernes 11).
     expect(due).toEqual({ '00026': '2026-12-15', '00027': '2026-12-11' });
@@ -87,11 +91,9 @@ describe('ProductionService.board', () => {
         receivedAt: new Date('2026-12-10T10:00:00Z'),
       }),
     ]);
-    expect((await service.board()).RECEIVED.map((c) => c.orderNumber)).toEqual([
-      '00031',
-      '00030',
-      '00027',
-    ]);
+    expect(
+      (await service.board(camila)).RECEIVED.map((c) => c.orderNumber),
+    ).toEqual(['00031', '00030', '00027']);
   });
 
   it('shows a pending-quote procedure as blocked, hides a rejected one, and each procedure is its own card', async () => {
@@ -121,7 +123,7 @@ describe('ProductionService.board', () => {
         ],
       }),
     ]);
-    const cards = (await service.board()).RECEIVED;
+    const cards = (await service.board(camila)).RECEIVED;
     expect(cards.map((c) => [c.workType, c.blocked])).toEqual([
       ['Apoyo', true],
       ['Corona', false],
@@ -135,14 +137,14 @@ describe('ProductionService.board', () => {
     ]);
     await service.move('a', 'a-p1', 'IN_PRODUCTION', edgar);
     expect(
-      (await service.board()).IN_PRODUCTION.map((c) => c.orderNumber),
+      (await service.board(camila)).IN_PRODUCTION.map((c) => c.orderNumber),
     ).toEqual(['00026']);
     repo.rows.set('b-p1', {
       procedureId: 'b-p1',
       state: 'DELIVERED',
       updatedAt: new Date('2026-12-01T10:00:00Z'),
     });
-    const board = await service.board();
+    const board = await service.board(camila);
     expect(board.DELIVERED).toEqual([]);
     expect(board.RECEIVED).toEqual([]);
   });
@@ -390,13 +392,15 @@ describe('ProductionService — order status (missing information and cancellati
       order({ id: 'a', number: 'D045', missingInfo: 'falta el STL del 22' }),
       order({ id: 'b', number: 'D046' }),
     ]);
-    const cards = (await service.board()).RECEIVED;
+    const cards = (await service.board(camila)).RECEIVED;
     expect(cards.map((c) => [c.orderNumber, c.missingInfo])).toEqual([
       ['D045', 'falta el STL del 22'],
       ['D046', null],
     ]);
     await service.move('a', 'a-p1', 'IN_PRODUCTION', edgar);
-    expect((await service.board()).IN_PRODUCTION[0].orderNumber).toBe('D045');
+    expect((await service.board(camila)).IN_PRODUCTION[0].orderNumber).toBe(
+      'D045',
+    );
   });
 
   it('a cancelled order leaves the board and its cards do not move', async () => {
@@ -404,9 +408,9 @@ describe('ProductionService — order status (missing information and cancellati
       order({ id: 'a', number: 'D045', cancelled: true }),
       order({ id: 'b', number: 'D046' }),
     ]);
-    expect((await service.board()).RECEIVED.map((c) => c.orderNumber)).toEqual([
-      'D046',
-    ]);
+    expect(
+      (await service.board(camila)).RECEIVED.map((c) => c.orderNumber),
+    ).toEqual(['D046']);
     await expect(
       service.move('a', 'a-p1', 'IN_PRODUCTION', camila),
     ).rejects.toMatchObject({ code: 'ORDER_CANCELLED' });

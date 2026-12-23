@@ -43,6 +43,7 @@ model User {
   burnedNumbers         BurnedNumber[]
   refreshSessions       RefreshSession[]
   savedCharts           SavedChart[]
+  assignedOrders        Order[]               @relation("OrderTechnician")
 }
 
 /// Sesión de refresco: el token lleva su id; borrarla la revoca (cerrar sesión, cambio de clave, rol o baja).
@@ -326,6 +327,9 @@ model Order {
   number        String         @unique
   /// Nombre del cliente al crear la orden; se conserva aunque su ficha cambie.
   client        String
+  /// Técnico del laboratorio que hace la orden completa. Nulo = sin asignar.
+  technicianId  String?
+  technician    User?          @relation("OrderTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
   /// Ficha del cliente. Nulo en las órdenes viejas y en las del Sheet, que solo traen el nombre.
   clientId      String?
   clientRecord  Client?        @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -352,6 +356,7 @@ model Order {
 
   @@index([area])
   @@index([clientId])
+  @@index([technicianId])
   @@index([receivedAt])
   @@index([cancelledAt])
 }

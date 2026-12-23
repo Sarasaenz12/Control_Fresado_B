@@ -3,6 +3,7 @@ import {
   Conflict,
 } from '../../../common/errors/domain-error.js';
 import type { ClientsLookup } from '../../clients/index.js';
+import type { TechniciansLookup } from '../../users/index.js';
 import { localDay } from '../domain/due-date.js';
 import {
   indexSheet,
@@ -11,6 +12,7 @@ import {
   type SkipReason,
 } from '../domain/order-sheet.js';
 import { clientTypeOf } from '../domain/order-number.js';
+import { defaultTechnician } from './default-technician.js';
 import { OrderRepository } from './order-repository.js';
 import { OrderSheetReader } from './order-sheet-reader.js';
 
@@ -36,6 +38,7 @@ export class OrderSyncService {
     private readonly reader: OrderSheetReader,
     private readonly orders: OrderRepository,
     private readonly clients: ClientsLookup,
+    private readonly technicians: TechniciansLookup,
     private readonly timeZone: string,
     /** Primer día (`AAAA-MM-DD`, hora del laboratorio) desde el que se importan órdenes; null = sin configurar. */
     private readonly cutoffDay: string | null,
@@ -97,7 +100,11 @@ export class OrderSyncService {
           draft.client,
           clientTypeOf(draft.number),
         );
-        await this.orders.create({ ...draft, clientId: client?.id ?? null });
+        await this.orders.create({
+          ...draft,
+          clientId: client?.id ?? null,
+          technicianId: await defaultTechnician(this.technicians),
+        });
         summary.created += 1;
       } catch (error) {
         // Otra corrida la creó entre la lectura y la escritura: se trata como existente, no como duplicado.

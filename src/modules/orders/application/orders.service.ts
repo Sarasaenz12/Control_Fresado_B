@@ -4,6 +4,7 @@ import {
 } from '../../../common/errors/domain-error.js';
 import { dayRange } from '../../../common/time/day-range.js';
 import type { ClientsLookup } from '../../clients/index.js';
+import type { TechniciansLookup } from '../../users/index.js';
 import { dueDay } from '../domain/due-date.js';
 import {
   hasClientLetter,
@@ -27,6 +28,8 @@ import {
   type StatusAction,
 } from '../domain/order-status.js';
 import { OrderRepository, type OrderFilter } from './order-repository.js';
+import { defaultTechnician } from './default-technician.js';
+import type { OrderAssignment } from './order-assignment.js';
 import type { OrderCancellation } from './order-cancellation.js';
 
 /** Lo único que sale por la API de una orden. */
@@ -36,6 +39,8 @@ export interface OrderView {
   client: string;
   /** Ficha del cliente; null = solo se conoce el nombre. */
   clientId: string | null;
+  /** Técnico del laboratorio; null = sin asignar. Puede ser uno ya desactivado. */
+  technicianId: string | null;
   area: OrderRecord['area'];
   priority: OrderRecord['priority'];
   /** Informativo; null = no informado. */
@@ -89,6 +94,7 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   number: o.number,
   client: o.client,
   clientId: o.clientId,
+  technicianId: o.technicianId,
   area: o.area,
   priority: o.priority,
   paymentStatus: o.paymentStatus,
@@ -104,10 +110,11 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   },
 });
 
-export class OrdersService implements OrderCancellation {
+export class OrdersService implements OrderCancellation, OrderAssignment {
   constructor(
     private readonly orders: OrderRepository,
     private readonly clients: ClientsLookup,
+    private readonly technicians: TechniciansLookup,
     /** Reloj inyectable: las pruebas fijan la hora. */
     private readonly now: () => Date = () => new Date(),
     /** Zona horaria del laboratorio: de ella depende el día de recepción y, con él, la fecha comprometida. */
@@ -141,6 +148,7 @@ export class OrdersService implements OrderCancellation {
     const created = await this.orders.create({
       number,
       ...(await this.clientOf(input)),
+      technicianId: await defaultTechnician(this.technicians),
       area: input.area,
       priority: input.priority ?? 'NORMAL',
       receivedAt: this.now(),
@@ -175,6 +183,43 @@ export class OrdersService implements OrderCancellation {
         to: { clientId, client: order.clientId ? chosen.client : order.client },
       }),
     );
+  }
+
+  /** Recepción o Camila pasan la orden completa a un técnico activo. Sus trabajos siguen en el estado en que iban. */
+  async assignTechnician(orderId: string, technicianId: string) {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    if (order.cancellation) {
+      throw new BusinessRuleViolation(
+        'La orden está cancelada: reábrela para asignarla.',
+        'ORDER_CANCELLED',
+      );
+    }
+    const technician = (await this.technicians.activeTechnicians()).find(
+      (t) => t.id === technicianId,
+    );
+    if (!technician) {
+      throw new BusinessRuleViolation(
+        'Elige un técnico activo del laboratorio.',
+        'TECHNICIAN_NOT_ACTIVE',
+      );
+    }
+    if (order.technicianId === technicianId) {
+      throw new BusinessRuleViolation(
+        'La orden ya es de ese técnico.',
+        'TECHNICIAN_UNCHANGED',
+      );
+    }
+    const from = order.technicianId;
+    await this.orders.changeTechnician({
+      orderId,
+      from,
+      to: technicianId,
+      names: {
+        from: from && (await this.technicians.nameOf(from)),
+        to: technician.name,
+      },
+    });
   }
 
   /** El nombre se copia de la ficha: la orden muestra a quién se le hizo, aunque la ficha se corrija después. */

@@ -9,6 +9,7 @@ const order = (id: string, cancelled: boolean): OrderRecord => ({
   number: id,
   client: 'Cliente',
   clientId: null,
+  technicianId: null,
   area: 'LAB',
   priority: 'NORMAL',
   paymentStatus: null,

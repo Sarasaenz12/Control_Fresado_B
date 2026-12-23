@@ -21,6 +21,16 @@
 - **Orden cancelada:** sus tarjetas salen del tablero y no se mueven (`ORDER_CANCELLED`, 422). Sus estados se conservan: si Camila la reabre (`POST /api/orders/:id/reopen`), vuelven donde estaban.
 - Este tablero es lo **único que ve Edgar** (`TECHNICIAN`); el resto de la API le responde 403.
 
+## Técnico de cada orden
+
+Decidido por Sara el 23-dic-2026. La orden **completa** va para un solo técnico (`Order.technicianId`).
+
+- `GET /api/production/technicians` → técnicos activos. `PUT /api/production/orders/:orderId/technician` `{ technicianId }` → 204: asigna la orden o la pasa a otro. Los dos, Camila y Leidy.
+- **Cada técnico ve y mueve solo sus órdenes** (`ORDER_OF_ANOTHER_TECHNICIAN`, 403). Camila y Leidy ven todas; cada tarjeta trae `technician: { id, name }` o `null`.
+- **Con un solo técnico activo, la orden nace asignada a él**, a mano o desde la hoja. Con varios nace sin asignar y la reparte recepción. La migración dejó las órdenes que ya existían con el técnico activo.
+- Al cambiar de técnico los trabajos siguen en el estado en que iban, y queda en la bitácora (`ORDER_TECHNICIAN_ASSIGNED`). No se permite si la orden ya se entregó completa (`ORDER_ALREADY_DELIVERED`), está cancelada, o el elegido no es un técnico activo (`TECHNICIAN_NOT_ACTIVE`).
+- **Técnico desactivado:** sus órdenes salen sin asignar (`technician: null`). No se borra el dato: si se reactiva, vuelven a ser suyas.
+
 ## Mover
 
 - Pendiente de cotización o rechazado: `PROCEDURE_NOT_AUTHORIZED` (422). Mismo estado: `STATE_UNCHANGED` (422).

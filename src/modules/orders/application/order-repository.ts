@@ -14,6 +14,8 @@ export interface NewOrder {
   client: string;
   /** Ficha elegida; sin ella, la orden solo trae el nombre escrito. */
   clientId?: string | null;
+  /** Técnico del laboratorio; sin él, queda por asignar. */
+  technicianId?: string | null;
   area: OrderArea;
   priority: OrderPriority;
   /** Informativo; nulo = no informado. */
@@ -65,6 +67,15 @@ export interface ClientChangeInput {
   /** Ficha que el servicio leyó: el cambio solo se aplica si la orden sigue así. */
   from: { clientId: string | null; client: string };
   to: { clientId: string; client: string };
+}
+
+export interface TechnicianChangeInput {
+  orderId: string;
+  /** Técnico que el servicio leyó: el cambio solo se aplica si la orden sigue así. */
+  from: string | null;
+  to: string;
+  /** Nombres para la bitácora. */
+  names: { from: string | null; to: string };
 }
 
 export interface OrderFilter {
@@ -130,6 +141,11 @@ export abstract class OrderRepository {
    * petición la cambió antes lanza `Conflict` (`ORDER_CLIENT_CHANGED`).
    */
   abstract changeClient(input: ClientChangeInput): Promise<OrderRecord>;
+  /**
+   * Cambia el técnico de la orden y deja el rastro, en una transacción. Solo si sigue en `from`: si otra petición lo
+   * cambió antes lanza `Conflict` (`ORDER_TECHNICIAN_CHANGED`).
+   */
+  abstract changeTechnician(input: TechnicianChangeInput): Promise<OrderRecord>;
   abstract findByNumber(number: string): Promise<OrderRecord | null>;
   /** Cambia solo el estado de pago (informativo); no toca autorización, área ni procedimientos. */
   abstract setPaymentStatus(
