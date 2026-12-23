@@ -18,6 +18,7 @@ import { OrderSyncService } from './application/order-sync.service.js';
 import { UnconfiguredOrderSheetReader } from './application/unconfigured-order-sheet-reader.js';
 import { GoogleSheetsReader } from './infrastructure/google-sheets-reader.js';
 import { OrdersLookup } from './application/orders-lookup.js';
+import { OrderEditing } from './application/order-editing.js';
 import { OrderListing } from './application/order-listing.js';
 import { OrderAssignment } from './application/order-assignment.js';
 import { OrderCancellation } from './application/order-cancellation.js';
@@ -29,12 +30,19 @@ import { OrdersController } from './orders.controller.js';
 @Module({
   imports: [ClientsModule, UsersModule],
   controllers: [OrdersController, OrderDocumentsController],
-  exports: [OrdersLookup, OrderCancellation, OrderAssignment, OrderListing],
+  exports: [
+    OrdersLookup,
+    OrderCancellation,
+    OrderAssignment,
+    OrderEditing,
+    OrderListing,
+  ],
   providers: [
     { provide: OrderRepository, useClass: PrismaOrderRepository },
     { provide: OrdersLookup, useExisting: OrderRepository },
     { provide: OrderCancellation, useExisting: OrdersService },
     { provide: OrderAssignment, useExisting: OrdersService },
+    { provide: OrderEditing, useExisting: OrdersService },
     { provide: OrderListing, useExisting: OrdersService },
     {
       provide: OrderDocumentRepository,

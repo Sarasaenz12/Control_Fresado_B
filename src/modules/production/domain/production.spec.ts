@@ -1,5 +1,6 @@
 import {
   boardProcedures,
+  changedWhileProducing,
   compareCards,
   findCancelProblem,
   findMoveProblem,
@@ -189,5 +190,29 @@ describe('findCancelProblem', () => {
     expect(findCancelProblem(['READY', 'DELIVERED'])?.code).toBe(
       'ORDER_HAS_DELIVERIES',
     );
+  });
+});
+
+describe('changedWhileProducing', () => {
+  const since = new Date('2026-12-23T10:00:00Z');
+  const edit = (at: string) => ({
+    at: new Date(at),
+    summary: 'color: A1 → A2',
+  });
+
+  it('warns only about changes made after the work started', () => {
+    const later = edit('2026-12-23T11:00:00Z');
+    expect(changedWhileProducing('IN_PRODUCTION', since, later)).toBe(
+      'color: A1 → A2',
+    );
+    expect(
+      changedWhileProducing(
+        'IN_PRODUCTION',
+        since,
+        edit('2026-12-23T09:00:00Z'),
+      ),
+    ).toBeNull();
+    expect(changedWhileProducing('READY', since, later)).toBeNull();
+    expect(changedWhileProducing('IN_PRODUCTION', since, null)).toBeNull();
   });
 });

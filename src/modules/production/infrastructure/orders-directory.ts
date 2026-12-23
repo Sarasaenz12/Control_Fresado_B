@@ -21,6 +21,9 @@ const toSnapshot = (o: OrderRecord): OrderSnapshot => ({
     id: p.id,
     workType: p.workType,
     pieces: p.pieces,
+    teeth: p.teeth,
+    color: p.color,
+    edit: p.edit,
     authorization: p.authorization,
   })),
 });

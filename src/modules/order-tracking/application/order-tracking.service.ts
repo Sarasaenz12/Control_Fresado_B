@@ -5,14 +5,19 @@ import type {
   OrderRecord,
   OrdersLookup,
 } from '../../orders/index.js';
-import type { ProductionLookup } from '../../production/index.js';
+import type { ProductionLookup, WorkProgress } from '../../production/index.js';
 import type { VerificationLookup } from '../../verification/index.js';
 import { stageOf, type OpenStage, type OrderStage } from '../domain/stage.js';
 
 /** En qué va una orden: su etapa y, por trabajo, si se entregó y cuántas piezas ya tienen disco. */
 export interface OrderTracking {
   stage: OrderStage;
-  procedures: { procedureId: string; delivered: boolean; withDisc: number }[];
+  procedures: {
+    procedureId: string;
+    state: WorkProgress['state'];
+    delivered: boolean;
+    withDisc: number;
+  }[];
 }
 
 /**
@@ -60,8 +65,8 @@ export class OrderTrackingService {
   }
 
   private async tracker() {
-    const [delivered, withDisc] = await Promise.all([
-      this.production.deliveredProcedures(),
+    const [progress, withDisc] = await Promise.all([
+      this.production.progress(),
       this.verifications.validPieces(),
     ]);
     return (order: OrderRecord): OrderTracking => {
@@ -69,13 +74,15 @@ export class OrderTrackingService {
         procedureId: p.id,
         authorization: p.authorization,
         pieces: p.pieces,
-        delivered: delivered.has(p.id),
+        state: progress.get(p.id)?.state ?? ('RECEIVED' as const),
+        delivered: progress.get(p.id)?.state === 'DELIVERED',
         withDisc: withDisc.get(p.id) ?? 0,
       }));
       return {
         stage: stageOf({ cancelled: order.cancellation !== null, procedures }),
         procedures: procedures.map((p) => ({
           procedureId: p.procedureId,
+          state: p.state,
           delivered: p.delivered,
           withDisc: p.withDisc,
         })),

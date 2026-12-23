@@ -22,7 +22,11 @@ export interface OrderSnapshot {
     id: string;
     workType: string;
     pieces: number;
+    teeth: string | null;
+    color: string | null;
     authorization: Authorization;
+    /** Último cambio hecho mientras se producía. */
+    edit?: { at: Date; summary: string } | null;
   }[];
 }
 
@@ -82,10 +86,10 @@ export abstract class UserDirectory {
 
 /** Puerto de persistencia del estado de producción (Prisma en producción, memoria en las pruebas). */
 export abstract class ProductionRepository implements ProductionLookup {
-  async deliveredProcedures() {
+  async progress() {
     const rows = await this.listStates();
-    return new Set(
-      rows.filter((r) => r.state === 'DELIVERED').map((r) => r.procedureId),
+    return new Map(
+      rows.map((r) => [r.procedureId, { state: r.state, since: r.updatedAt }]),
     );
   }
   /** Las filas que existen; un procedimiento sin fila está en Recibida. */

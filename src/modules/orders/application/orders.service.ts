@@ -19,6 +19,7 @@ import {
   type OrderRecord,
   type ProcedureRecord,
 } from '../domain/order.js';
+import { editSummary, type Work, type WorkInput } from '../domain/work-edit.js';
 import {
   applyStatusAction,
   findStatusProblem,
@@ -30,6 +31,7 @@ import {
 import { OrderRepository, type OrderFilter } from './order-repository.js';
 import { defaultTechnician } from './default-technician.js';
 import type { OrderAssignment } from './order-assignment.js';
+import type { OrderEditing } from './order-editing.js';
 import type { OrderCancellation } from './order-cancellation.js';
 
 /** Lo único que sale por la API de una orden. */
@@ -69,15 +71,20 @@ export interface CreateOrderInput {
   client?: string;
   area: OrderArea;
   priority?: OrderPriority;
-  procedures: {
-    workType: string;
-    pieces: number;
-    teeth?: string;
-    color?: string;
-  }[];
+  procedures: WorkInput[];
 }
 
 const clean = (text: string) => text.trim().replace(/\s+/g, ' ');
+
+const toWork = (w: WorkInput): Work => ({
+  workType: clean(w.workType),
+  pieces: w.pieces,
+  teeth: w.teeth ? clean(w.teeth) : null,
+  color: w.color ? clean(w.color) : null,
+});
+
+/** Tope de trabajos de una orden, el mismo al crearla y al agregar. */
+export const MAX_WORKS = 50;
 
 export type OrderListQuery = Omit<
   OrderFilter,
@@ -100,7 +107,7 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   paymentStatus: o.paymentStatus,
   receivedAt: o.receivedAt.toISOString(),
   dueDate: dueDay(o.priority, o.receivedAt, timeZone),
-  procedures: o.procedures.map((p) => ({ ...p })),
+  procedures: o.procedures.map(({ edit: _, ...p }) => p),
   countablePieces: countablePieces(o.procedures),
   pendingQuote: hasPendingQuote(o.procedures),
   missingInfo: o.missingInfo,
@@ -110,7 +117,9 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   },
 });
 
-export class OrdersService implements OrderCancellation, OrderAssignment {
+export class OrdersService
+  implements OrderCancellation, OrderAssignment, OrderEditing
+{
   constructor(
     private readonly orders: OrderRepository,
     private readonly clients: ClientsLookup,
@@ -152,12 +161,7 @@ export class OrdersService implements OrderCancellation, OrderAssignment {
       area: input.area,
       priority: input.priority ?? 'NORMAL',
       receivedAt: this.now(),
-      procedures: input.procedures.map((p) => ({
-        workType: clean(p.workType),
-        pieces: p.pieces,
-        teeth: p.teeth ? clean(p.teeth) : null,
-        color: p.color ? clean(p.color) : null,
-      })),
+      procedures: input.procedures.map(toWork),
     });
     return this.view(created);
   }
@@ -220,6 +224,84 @@ export class OrdersService implements OrderCancellation, OrderAssignment {
         to: technician.name,
       },
     });
+  }
+
+  async addWork(orderId: string, input: WorkInput) {
+    const order = await this.editable(orderId);
+    if (order.procedures.length >= MAX_WORKS) {
+      throw new BusinessRuleViolation(
+        `Una orden tiene máximo ${MAX_WORKS} trabajos.`,
+        'TOO_MANY_WORKS',
+      );
+    }
+    return this.view(await this.orders.addWork(orderId, toWork(input)));
+  }
+
+  async editWork(
+    orderId: string,
+    procedureId: string,
+    input: WorkInput,
+    inProductionSince: Date | null,
+  ) {
+    const {
+      id: _id,
+      authorization: _authorization,
+      edit,
+      ...before
+    } = this.workOf(await this.editable(orderId), procedureId);
+    const after = toWork(input);
+    const summary = editSummary(before, after);
+    if (!summary) {
+      throw new BusinessRuleViolation('No cambiaste nada.', 'WORK_UNCHANGED');
+    }
+    // Varios cambios seguidos mientras se produce se avisan todos, no solo el último.
+    const previous =
+      edit && inProductionSince && edit.at > inProductionSince
+        ? `${edit.summary}; `
+        : '';
+    return this.view(
+      await this.orders.editWork({
+        orderId,
+        procedureId,
+        before,
+        after,
+        notice: inProductionSince
+          ? { at: this.now(), summary: previous + summary }
+          : undefined,
+      }),
+    );
+  }
+
+  async removeWork(orderId: string, procedureId: string) {
+    const {
+      authorization: _authorization,
+      edit: _edit,
+      ...work
+    } = this.workOf(await this.editable(orderId), procedureId);
+    return this.view(await this.orders.removeWork(orderId, work, this.now()));
+  }
+
+  private async editable(orderId: string): Promise<OrderRecord> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    if (order.cancellation) {
+      throw new BusinessRuleViolation(
+        'La orden está cancelada: reábrela para cambiarla.',
+        'ORDER_CANCELLED',
+      );
+    }
+    return order;
+  }
+
+  private workOf(order: OrderRecord, procedureId: string): ProcedureRecord {
+    const work = order.procedures.find((p) => p.id === procedureId);
+    if (!work) {
+      throw new NotFound(
+        'El procedimiento no existe en esa orden.',
+        'PROCEDURE_NOT_FOUND',
+      );
+    }
+    return work;
   }
 
   /** El nombre se copia de la ficha: la orden muestra a quién se le hizo, aunque la ficha se corrija después. */

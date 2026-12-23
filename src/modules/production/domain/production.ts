@@ -143,6 +143,16 @@ export function findCancelProblem(
     : null;
 }
 
+/** Aviso para el técnico: qué se cambió después de que empezó a hacerlo. Al moverlo de estado deja de salir. */
+export const changedWhileProducing = (
+  state: ProductionState,
+  since: Date | undefined,
+  edit: { at: Date; summary: string } | null | undefined,
+): string | null =>
+  state === 'IN_PRODUCTION' && since && edit && edit.at > since
+    ? edit.summary
+    : null;
+
 /**
  * Tarjetas de una orden que se ven en el tablero: sin las rechazadas y, cuando ya se entregó todo, ninguna — la orden
  * pasa a «Por revisar» (Sara, 22-dic-2026). Si falta algo, lo entregado sigue a la vista.

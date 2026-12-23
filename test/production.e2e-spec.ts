@@ -107,7 +107,9 @@ describe('Production board (e2e)', () => {
       'area',
       'authorization',
       'blocked',
+      'changed',
       'client',
+      'color',
       'dueDate',
       'missingInfo',
       'orderId',
@@ -117,6 +119,7 @@ describe('Production board (e2e)', () => {
       'procedureId',
       'receivedAt',
       'technician',
+      'teeth',
       'workType',
     ]);
     expect(JSON.stringify(b)).not.toContain('Carilla');

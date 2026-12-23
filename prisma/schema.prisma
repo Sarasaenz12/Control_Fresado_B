@@ -372,6 +372,11 @@ model OrderProcedure {
   /// Color tal como lo dice la orden (`VITA B3`). Nulo = no informado.
   color         String?
   authorization Authorization @default(AUTHORIZED)
+  /// Último cambio hecho mientras se producía: al técnico le sale marcado hasta que lo mueva de estado.
+  editedAt      DateTime?
+  editSummary   String?
+  /// Quitado de la orden. No se borra: la bitácora y el historial de producción lo mencionan.
+  removedAt     DateTime?
 
   order             Order                 @relation(fields: [orderId], references: [id])
   changes           AuthorizationChange[]
