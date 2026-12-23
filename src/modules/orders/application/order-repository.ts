@@ -88,7 +88,8 @@ export interface WorkEditInput {
   procedureId: string;
   before: Work;
   after: Work;
-  charge: Charge;
+  /** Lo que se cobraba (para la bitácora) y lo que se va a cobrar. */
+  charge: { from: Charge; to: Charge };
   /** Aviso para el técnico, si ya lo estaba haciendo; sin él, el que hubiera se queda como está. */
   notice?: { at: Date; summary: string };
 }

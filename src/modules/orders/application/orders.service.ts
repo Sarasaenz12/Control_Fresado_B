@@ -313,7 +313,10 @@ export class OrdersService
         procedureId,
         before,
         after,
-        charge: await this.chargeAfterEdit(order, current, after),
+        charge: {
+          from: current.charge ?? NO_CHARGE,
+          to: await this.chargeAfterEdit(order, current, after),
+        },
         notice: inProductionSince
           ? { at: this.now(), summary: previous + summary }
           : undefined,

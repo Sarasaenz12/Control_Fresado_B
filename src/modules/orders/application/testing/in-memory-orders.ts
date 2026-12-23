@@ -173,7 +173,12 @@ export class InMemoryOrders extends OrderRepository {
   editWork({ orderId, procedureId, after, charge, notice }: WorkEditInput) {
     const order = this.rows.find((o) => o.id === orderId)!;
     const work = order.procedures.find((p) => p.id === procedureId)!;
-    Object.assign(work, after, { charge }, notice && { edit: notice });
+    Object.assign(
+      work,
+      after,
+      { charge: charge.to },
+      notice && { edit: notice },
+    );
     return Promise.resolve({ ...order });
   }
 

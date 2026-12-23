@@ -386,15 +386,15 @@ export class PrismaOrderRepository extends OrderRepository {
         where: { id: procedureId, orderId, removedAt: null, ...before },
         data: {
           ...after,
-          ...charge,
+          ...charge.to,
           ...(notice && { editedAt: notice.at, editSummary: notice.summary }),
         },
       });
       if (count === 0) throw workChanged();
       return {
         action: 'ORDER_WORK_EDITED',
-        before: logWork(before),
-        after: logWork(after, charge),
+        before: logWork(before, charge.from),
+        after: logWork(after, charge.to),
       };
     });
   }
