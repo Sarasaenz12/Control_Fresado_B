@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
 import { join } from 'node:path';
 import { ClientsLookup, ClientsModule } from '../clients/index.js';
+import { TechniciansLookup, UsersModule } from '../users/index.js';
 import { FileStorage } from '../../common/storage/file-storage.js';
 import { LocalFileStorage } from '../../common/storage/local-file-storage.js';
 import { OrderDocumentRepository } from './application/order-document-repository.js';
@@ -18,6 +19,7 @@ import { UnconfiguredOrderSheetReader } from './application/unconfigured-order-s
 import { GoogleSheetsReader } from './infrastructure/google-sheets-reader.js';
 import { OrdersLookup } from './application/orders-lookup.js';
 import { OrderListing } from './application/order-listing.js';
+import { OrderAssignment } from './application/order-assignment.js';
 import { OrderCancellation } from './application/order-cancellation.js';
 import { OrdersService } from './application/orders.service.js';
 import { PrismaOrderRepository } from './infrastructure/prisma-order-repository.js';
@@ -25,13 +27,14 @@ import { OrdersController } from './orders.controller.js';
 
 /** Módulo Orders. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
-  imports: [ClientsModule],
+  imports: [ClientsModule, UsersModule],
   controllers: [OrdersController, OrderDocumentsController],
-  exports: [OrdersLookup, OrderCancellation, OrderListing],
+  exports: [OrdersLookup, OrderCancellation, OrderAssignment, OrderListing],
   providers: [
     { provide: OrderRepository, useClass: PrismaOrderRepository },
     { provide: OrdersLookup, useExisting: OrderRepository },
     { provide: OrderCancellation, useExisting: OrdersService },
+    { provide: OrderAssignment, useExisting: OrdersService },
     { provide: OrderListing, useExisting: OrdersService },
     {
       provide: OrderDocumentRepository,
@@ -93,32 +96,47 @@ import { OrdersController } from './orders.controller.js';
     },
     {
       provide: OrderSyncService,
-      inject: [OrderSheetReader, OrderRepository, ClientsLookup, ConfigService],
+      inject: [
+        OrderSheetReader,
+        OrderRepository,
+        ClientsLookup,
+        TechniciansLookup,
+        ConfigService,
+      ],
       useFactory: (
         reader: OrderSheetReader,
         orders: OrderRepository,
         clients: ClientsLookup,
+        technicians: TechniciansLookup,
         config: ConfigService<Env, true>,
       ) =>
         new OrderSyncService(
           reader,
           orders,
           clients,
+          technicians,
           config.get('LAB_TIMEZONE', { infer: true }),
           config.get('ORDERS_SYNC_FROM', { infer: true }) ?? null,
         ),
     },
     {
       provide: OrdersService,
-      inject: [OrderRepository, ClientsLookup, ConfigService],
+      inject: [
+        OrderRepository,
+        ClientsLookup,
+        TechniciansLookup,
+        ConfigService,
+      ],
       useFactory: (
         orders: OrderRepository,
         clients: ClientsLookup,
+        technicians: TechniciansLookup,
         config: ConfigService<Env, true>,
       ) =>
         new OrdersService(
           orders,
           clients,
+          technicians,
           () => new Date(),
           config.get('LAB_TIMEZONE'),
         ),

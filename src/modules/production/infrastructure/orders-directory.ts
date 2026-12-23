@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  OrderAssignment,
   OrderCancellation,
   OrdersLookup,
   type OrderRecord,
@@ -15,6 +16,7 @@ const toSnapshot = (o: OrderRecord): OrderSnapshot => ({
   receivedAt: o.receivedAt,
   missingInfo: o.missingInfo,
   cancelled: o.cancellation !== null,
+  technicianId: o.technicianId,
   procedures: o.procedures.map((p) => ({
     id: p.id,
     workType: p.workType,
@@ -29,6 +31,7 @@ export class OrdersDirectory extends OrderDirectory {
   constructor(
     private readonly orders: OrdersLookup,
     private readonly cancellation: OrderCancellation,
+    private readonly assignment: OrderAssignment,
   ) {
     super();
   }
@@ -40,6 +43,10 @@ export class OrdersDirectory extends OrderDirectory {
   async get(orderId: string) {
     const order = await this.orders.findById(orderId);
     return order ? toSnapshot(order) : null;
+  }
+
+  async assignTechnician(orderId: string, technicianId: string) {
+    await this.assignment.assignTechnician(orderId, technicianId);
   }
 
   async cancel(orderId: string, reason: string, changedById: string) {

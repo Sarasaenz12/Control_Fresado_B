@@ -17,10 +17,12 @@ import {
 } from '../domain/production.js';
 import { dayRange, isValidDay } from '../../../common/time/day-range.js';
 import { dueDay } from '../../orders/index.js';
+import type { Technician } from '../../users/index.js';
 import {
   OrderDirectory,
   ProductionRepository,
   UserDirectory,
+  type OrderSnapshot,
 } from './ports.js';
 
 export interface BoardCard {
@@ -40,6 +42,8 @@ export interface BoardCard {
   blocked: boolean;
   /** Qué le falta a la orden («Falta información»); null = nada. Solo avisa: la tarjeta se mueve igual. */
   missingInfo: string | null;
+  /** Quién hace la orden; null = sin asignar, también si a su técnico lo desactivaron. */
+  technician: Technician | null;
 }
 
 export type Board = Record<ProductionState, BoardCard[]>;
@@ -70,6 +74,15 @@ export interface DailyHistory {
   reopened: number;
 }
 
+interface Actor {
+  userId: string;
+  role: Role;
+}
+
+/** Un técnico solo ve y mueve lo suyo (Sara, 23-dic-2026). */
+const canWorkOn = (actor: Actor, order: OrderSnapshot) =>
+  actor.role !== 'TECHNICIAN' || order.technicianId === actor.userId;
+
 export interface MoveResult {
   procedureId: string;
   state: ProductionState;
@@ -88,16 +101,19 @@ export class ProductionService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async board(): Promise<Board> {
-    const [orders, rows] = await Promise.all([
+  /** Un técnico recibe solo sus órdenes; recepción y administración, todas. */
+  async board(actor: Actor): Promise<Board> {
+    const [orders, rows, technicians] = await Promise.all([
       this.orders.listAll(),
       this.production.listStates(),
+      this.users.technicians(),
     ]);
+    const technicianById = new Map(technicians.map((t) => [t.id, t]));
     const stored = new Map(rows.map((r) => [r.procedureId, r.state]));
 
     // Una orden cancelada sale del tablero completa; sus estados se conservan por si se reabre.
     const cards = orders
-      .filter((order) => !order.cancelled)
+      .filter((order) => !order.cancelled && canWorkOn(actor, order))
       .flatMap((order) =>
         boardProcedures(
           order.procedures.map((p) => ({
@@ -127,6 +143,10 @@ export class ProductionService {
               authorization: procedure.authorization,
               blocked: procedure.authorization !== 'AUTHORIZED',
               missingInfo: order.missingInfo,
+              technician:
+                (order.technicianId &&
+                  technicianById.get(order.technicianId)) ||
+                null,
             } satisfies BoardCard,
           };
         }),
@@ -144,11 +164,17 @@ export class ProductionService {
     orderId: string,
     procedureId: string,
     to: ProductionState,
-    actor: { userId: string; role: Role },
+    actor: Actor,
     rawReason?: string,
   ): Promise<MoveResult> {
     const order = await this.orders.get(orderId);
     if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    if (!canWorkOn(actor, order)) {
+      throw new Forbidden(
+        'Esta orden es de otro técnico.',
+        'ORDER_OF_ANOTHER_TECHNICIAN',
+      );
+    }
     const procedure = order.procedures.find((p) => p.id === procedureId);
     if (!procedure) {
       throw new NotFound(
@@ -189,6 +215,31 @@ export class ProductionService {
       at: this.now(),
     });
     return { procedureId, state: row.state };
+  }
+
+  /** Técnicos a los que se les puede asignar una orden. */
+  technicians(): Promise<Technician[]> {
+    return this.users.technicians();
+  }
+
+  /**
+   * Recepción o Camila asignan la orden completa, o la pasan a otro técnico. Producción es dueño del estado de los
+   * trabajos, así que aquí se verifica que quede algo por entregar.
+   */
+  async assignTechnician(orderId: string, technicianId: string) {
+    const order = await this.orders.get(orderId);
+    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
+    const delivered = await this.production.deliveredProcedures();
+    const pending = order.procedures.some(
+      (p) => p.authorization !== 'REJECTED' && !delivered.has(p.id),
+    );
+    if (!pending) {
+      throw new BusinessRuleViolation(
+        'La orden ya se entregó completa: no se cambia de técnico.',
+        'ORDER_ALREADY_DELIVERED',
+      );
+    }
+    await this.orders.assignTechnician(orderId, technicianId);
   }
 
   /**

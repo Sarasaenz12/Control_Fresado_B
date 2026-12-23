@@ -8,6 +8,11 @@ export const moveSchema = z.object({
 });
 export type MoveDto = z.infer<typeof moveSchema>;
 
+export const assignTechnicianSchema = z.object({
+  technicianId: z.string().uuid(),
+});
+export type AssignTechnicianDto = z.infer<typeof assignTechnicianSchema>;
+
 export const historyQuerySchema = z.object({
   /** Día `AAAA-MM-DD` en la zona horaria del laboratorio. */
   date: z.string().min(1).max(10),

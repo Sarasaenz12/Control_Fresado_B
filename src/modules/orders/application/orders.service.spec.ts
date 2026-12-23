@@ -14,6 +14,12 @@ const clients = {
   findByName: () => Promise.resolve(null),
 };
 
+/** Un solo técnico activo. */
+const technicians = {
+  activeTechnicians: () => Promise.resolve([{ id: 'edgar', name: 'Edgar' }]),
+  nameOf: () => Promise.resolve(null),
+};
+
 const order = (
   number: string,
   over: Partial<OrderRecord> = {},
@@ -22,6 +28,7 @@ const order = (
   number,
   client: 'Clínica Demo',
   clientId: null,
+  technicianId: null,
   area: 'LAB',
   priority: 'NORMAL',
   paymentStatus: null,
@@ -45,7 +52,7 @@ const page = { limit: 50, offset: 0 };
 
 describe('OrdersService', () => {
   const service = (...rows: OrderRecord[]) =>
-    new OrdersService(new InMemoryOrders(rows), clients);
+    new OrdersService(new InMemoryOrders(rows), clients, technicians);
 
   it('shows an order with its procedures, its countable pieces and whether a quote is pending', async () => {
     const view = await service(
@@ -84,6 +91,7 @@ describe('OrdersService', () => {
       number: '00026',
       client: 'Clínica Demo',
       clientId: null,
+      technicianId: null,
       area: 'LAB',
       priority: 'NORMAL',
       paymentStatus: 'PARTIAL',
@@ -202,7 +210,10 @@ describe('OrdersService.create', () => {
   const NOW = new Date('2026-12-11T15:00:00Z');
   const setup = (...rows: OrderRecord[]) => {
     const repo = new InMemoryOrders(rows);
-    return { service: new OrdersService(repo, clients, () => NOW), repo };
+    return {
+      service: new OrdersService(repo, clients, technicians, () => NOW),
+      repo,
+    };
   };
   const input = (over: Partial<CreateOrderInput> = {}): CreateOrderInput => ({
     number: '26',
@@ -337,7 +348,10 @@ describe('OrdersService.setAuthorization', () => {
     });
   const setup = () => {
     const repo = new InMemoryOrders([twoProcedures()]);
-    return { service: new OrdersService(repo, clients, () => NOW), repo };
+    return {
+      service: new OrdersService(repo, clients, technicians, () => NOW),
+      repo,
+    };
   };
   const stateOf = async (service: OrdersService, procedureId: string) =>
     (await service.get('id-00026')).procedures.find(
@@ -440,7 +454,10 @@ describe('OrdersService.changeArea', () => {
   const NOW = new Date('2026-12-11T15:00:00Z');
   const setup = () => {
     const repo = new InMemoryOrders([order('00026')]);
-    return { service: new OrdersService(repo, clients, () => NOW), repo };
+    return {
+      service: new OrdersService(repo, clients, technicians, () => NOW),
+      repo,
+    };
   };
 
   it('moves the order to the other area and records from, to, who and when', async () => {
@@ -489,7 +506,11 @@ describe('OrdersService.changeArea', () => {
 
 describe('OrdersService.setClient', () => {
   const setup = (over: Partial<OrderRecord> = {}) =>
-    new OrdersService(new InMemoryOrders([order('00026', over)]), clients);
+    new OrdersService(
+      new InMemoryOrders([order('00026', over)]),
+      clients,
+      technicians,
+    );
 
   it('joins the order with the client record and keeps the written name', async () => {
     const view = await setup().setClient('id-00026', 'active');
@@ -532,6 +553,7 @@ describe('OrdersService.list by client and dates', () => {
         order('00004', { clientId: 'c2', ...at('2026-12-10T15:00:00Z') }),
       ]),
       clients,
+      technicians,
     );
     const { items } = await service.list({
       ...page,
@@ -554,6 +576,7 @@ describe('OrdersService due date', () => {
         order('00026', { priority, receivedAt: new Date(receivedAt) }),
       ]),
       clients,
+      technicians,
       () => new Date(),
       timeZone,
     ).get('id-00026');
@@ -581,7 +604,10 @@ describe('OrdersService order status (missing information and cancellation)', ()
   const NOW = new Date('2026-12-22T15:00:00Z');
   const setup = (...rows: OrderRecord[]) => {
     const repo = new InMemoryOrders(rows.length ? rows : [order('D045')]);
-    return { service: new OrdersService(repo, clients, () => NOW), repo };
+    return {
+      service: new OrdersService(repo, clients, technicians, () => NOW),
+      repo,
+    };
   };
 
   it('a new order has nothing missing and is not cancelled', async () => {

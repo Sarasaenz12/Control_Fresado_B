@@ -22,6 +22,7 @@ const order = (number: string): OrderRecord => ({
   number,
   client: 'Cliente',
   clientId: null,
+  technicianId: null,
   area: 'LAB',
   priority: 'NORMAL',
   paymentStatus: null,

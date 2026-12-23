@@ -8,6 +8,7 @@ import {
   type NewOrder,
   type OrderFilter,
   type StatusChangeInput,
+  type TechnicianChangeInput,
 } from '../order-repository.js';
 
 /** Repositorio en memoria para las pruebas del servicio. */
@@ -79,6 +80,7 @@ export class InMemoryOrders extends OrderRepository {
       number: order.number,
       client: order.client,
       clientId: order.clientId ?? null,
+      technicianId: order.technicianId ?? null,
       area: order.area,
       priority: order.priority,
       paymentStatus: order.paymentStatus ?? null,
@@ -139,6 +141,17 @@ export class InMemoryOrders extends OrderRepository {
       );
     }
     Object.assign(order, to);
+    return Promise.resolve({ ...order });
+  }
+
+  changeTechnician({ orderId, from, to }: TechnicianChangeInput) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    if (order.technicianId !== from) {
+      return Promise.reject(
+        new Conflict('El técnico cambió.', 'ORDER_TECHNICIAN_CHANGED'),
+      );
+    }
+    order.technicianId = to;
     return Promise.resolve({ ...order });
   }
 

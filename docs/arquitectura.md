@@ -62,7 +62,7 @@ Los números de los hitos (M1…M9) son los de los issues del repositorio.
 ```
 auth → users
 discs → inventory, audit
-orders → clients, audit
+orders → clients, users, audit
 clients → audit
 client-accounts → clients
 products → audit

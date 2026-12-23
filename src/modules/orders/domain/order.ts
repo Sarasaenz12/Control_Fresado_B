@@ -44,6 +44,8 @@ export interface OrderRecord {
   client: string;
   /** Ficha del cliente; null = solo se conoce el nombre (órdenes viejas y del Sheet). */
   clientId: string | null;
+  /** Técnico del laboratorio que la hace; null = sin asignar. */
+  technicianId: string | null;
   area: OrderArea;
   priority: OrderPriority;
   paymentStatus: PaymentStatus | null;

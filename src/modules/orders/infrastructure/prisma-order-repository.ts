@@ -12,6 +12,7 @@ import {
   type NewOrder,
   type OrderFilter,
   type StatusChangeInput,
+  type TechnicianChangeInput,
 } from '../application/order-repository.js';
 import type { OrderStatus } from '../domain/order-status.js';
 
@@ -36,6 +37,7 @@ const toRecord = (row: OrderRow): OrderRecord => ({
   number: row.number,
   client: row.client,
   clientId: row.clientId,
+  technicianId: row.technicianId,
   area: row.area,
   priority: row.priority,
   paymentStatus: row.paymentStatus,
@@ -135,6 +137,7 @@ export class PrismaOrderRepository extends OrderRepository {
             number: order.number,
             client: order.client,
             clientId: order.clientId ?? null,
+            technicianId: order.technicianId ?? null,
             area: order.area,
             priority: order.priority,
             paymentStatus: order.paymentStatus ?? null,
@@ -270,6 +273,35 @@ export class PrismaOrderRepository extends OrderRepository {
         entityId: orderId,
         before: { ...from },
         after: { ...to },
+      });
+      return toRecord(
+        await tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          include: withProcedures,
+        }),
+      );
+    });
+  }
+
+  async changeTechnician({ orderId, from, to, names }: TechnicianChangeInput) {
+    return this.prisma.$transaction(async (tx) => {
+      // El filtro por el técnico anterior es el candado: si otra petición lo cambió antes, no cuenta ninguna fila.
+      const { count } = await tx.order.updateMany({
+        where: { id: orderId, technicianId: from },
+        data: { technicianId: to },
+      });
+      if (count === 0) {
+        throw new Conflict(
+          'El técnico de la orden cambió; intenta de nuevo.',
+          'ORDER_TECHNICIAN_CHANGED',
+        );
+      }
+      await writeAudit(tx, {
+        action: 'ORDER_TECHNICIAN_ASSIGNED',
+        entity: 'Order',
+        entityId: orderId,
+        before: { technician: names.from },
+        after: { technician: names.to },
       });
       return toRecord(
         await tx.order.findUniqueOrThrow({

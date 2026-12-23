@@ -1,3 +1,4 @@
+import type { Technician } from '../../users/index.js';
 import type { ProductionLookup } from './production-lookup.js';
 import type {
   Authorization,
@@ -15,6 +16,8 @@ export interface OrderSnapshot {
   /** Qué le falta a la orden; null = nada. Solo avisa. */
   missingInfo: string | null;
   cancelled: boolean;
+  /** Técnico asignado; null = sin asignar. */
+  technicianId: string | null;
   procedures: {
     id: string;
     workType: string;
@@ -27,6 +30,11 @@ export interface OrderSnapshot {
 export abstract class OrderDirectory {
   abstract listAll(): Promise<OrderSnapshot[]>;
   abstract get(orderId: string): Promise<OrderSnapshot | null>;
+  /** Asigna el técnico por la API pública de orders (valida que esté activo y deja el rastro). */
+  abstract assignTechnician(
+    orderId: string,
+    technicianId: string,
+  ): Promise<void>;
   /** Cancela la orden por la API pública de orders (valida motivo y estado de la orden, y deja el rastro). */
   abstract cancel(
     orderId: string,
@@ -68,6 +76,8 @@ export interface ChangeRecord {
 export abstract class UserDirectory {
   /** Nombre por id; los ids que no existen no aparecen. */
   abstract names(ids: string[]): Promise<Map<string, string>>;
+  /** Técnicos activos del laboratorio, por nombre. */
+  abstract technicians(): Promise<Technician[]>;
 }
 
 /** Puerto de persistencia del estado de producción (Prisma en producción, memoria en las pruebas). */

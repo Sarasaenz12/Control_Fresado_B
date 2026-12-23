@@ -1,6 +1,7 @@
 // API pública del módulo orders: otros módulos solo pueden importar desde aquí.
 export { OrdersModule } from './orders.module.js';
 export { OrdersLookup } from './application/orders-lookup.js';
+export { OrderAssignment } from './application/order-assignment.js';
 export { OrderCancellation } from './application/order-cancellation.js';
 export type { OrderRecord } from './domain/order.js';
 // La fecha comprometida se calcula igual en la orden y en el tablero de producción.
