@@ -135,6 +135,7 @@ describe('Orders (e2e)', () => {
       'number',
       'paymentStatus',
       'pendingQuote',
+      'pricing',
       'priority',
       'procedures',
       'receivedAt',

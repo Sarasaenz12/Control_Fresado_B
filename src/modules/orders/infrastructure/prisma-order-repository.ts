@@ -1,20 +1,32 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
-import { writeAudit, type AuditAction } from '../../audit/index.js';
+import {
+  writeAudit,
+  type AuditAction,
+  type AuditData,
+} from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
-import type { OrderRecord, OrderSort, PaymentStatus } from '../domain/order.js';
+import type {
+  Charge,
+  OrderRecord,
+  OrderSort,
+  PaymentStatus,
+} from '../domain/order.js';
 import {
   OrderRepository,
   type AreaChangeInput,
   type AuthorizationChangeInput,
   type ClientChangeInput,
+  type DiscountChangeInput,
   type NewOrder,
   type OrderFilter,
   type StatusChangeInput,
   type TechnicianChangeInput,
+  type UnitsChangeInput,
   type WorkEditInput,
 } from '../application/order-repository.js';
+import { NO_CHARGE } from '../domain/order-price.js';
 import { describeWork, type Work } from '../domain/work-edit.js';
 import type { OrderStatus } from '../domain/order-status.js';
 
@@ -28,6 +40,9 @@ const withProcedures = {
       teeth: true,
       color: true,
       authorization: true,
+      unitPrice: true,
+      toQuote: true,
+      units: true,
       editedAt: true,
       editSummary: true,
     },
@@ -57,11 +72,18 @@ const toRecord = (row: OrderRow): OrderRecord => ({
           byId: row.cancelledById,
         }
       : null,
-  procedures: row.procedures.map(({ editedAt, editSummary, ...p }) => ({
-    ...p,
-    edit:
-      editedAt && editSummary ? { at: editedAt, summary: editSummary } : null,
-  })),
+  discount:
+    row.discount !== null && row.discountReason !== null
+      ? { amount: row.discount, reason: row.discountReason }
+      : null,
+  procedures: row.procedures.map(
+    ({ editedAt, editSummary, unitPrice, toQuote, units, ...p }) => ({
+      ...p,
+      edit:
+        editedAt && editSummary ? { at: editedAt, summary: editSummary } : null,
+      charge: { unitPrice, toQuote, units },
+    }),
+  ),
 });
 
 /** El estado de la orden en sus columnas. */
@@ -82,6 +104,12 @@ const orderByFor = (
   sort === 'urgency'
     ? [{ priority: 'desc' }, { receivedAt: 'asc' }, { number: 'asc' }]
     : [{ receivedAt: 'desc' }, { number: 'asc' }];
+
+/** Un trabajo en la bitácora, con el precio que quedó si lo tiene. */
+const logWork = (work: Work, charge: Charge = NO_CHARGE): AuditData => ({
+  work: describeWork(work),
+  ...(charge.unitPrice !== null && { unitPrice: charge.unitPrice }),
+});
 
 const workChanged = () =>
   new Conflict(
@@ -157,7 +185,12 @@ export class PrismaOrderRepository extends OrderRepository {
             priority: order.priority,
             paymentStatus: order.paymentStatus ?? null,
             receivedAt: order.receivedAt,
-            procedures: { create: order.procedures },
+            procedures: {
+              create: order.procedures.map(({ charge, ...work }) => ({
+                ...work,
+                ...(charge ?? NO_CHARGE),
+              })),
+            },
           },
           include: withProcedures,
         });
@@ -332,25 +365,37 @@ export class PrismaOrderRepository extends OrderRepository {
     });
   }
 
-  addWork(orderId: string, work: Work) {
-    return this.changeWork(orderId, async (tx) => {
-      await tx.orderProcedure.create({ data: { orderId, ...work } });
-      return { action: 'ORDER_WORK_ADDED', after: work };
+  addWork(orderId: string, work: Work, charge: Charge) {
+    return this.logged(orderId, async (tx) => {
+      await tx.orderProcedure.create({ data: { orderId, ...work, ...charge } });
+      return { action: 'ORDER_WORK_ADDED', after: logWork(work, charge) };
     });
   }
 
-  editWork({ orderId, procedureId, before, after, notice }: WorkEditInput) {
-    return this.changeWork(orderId, async (tx) => {
+  editWork({
+    orderId,
+    procedureId,
+    before,
+    after,
+    charge,
+    notice,
+  }: WorkEditInput) {
+    return this.logged(orderId, async (tx) => {
       const { count } = await tx.orderProcedure.updateMany({
         // Los datos leídos son el candado: si otra persona lo cambió antes, no se pisa su cambio.
         where: { id: procedureId, orderId, removedAt: null, ...before },
         data: {
           ...after,
+          ...charge.to,
           ...(notice && { editedAt: notice.at, editSummary: notice.summary }),
         },
       });
       if (count === 0) throw workChanged();
-      return { action: 'ORDER_WORK_EDITED', before, after };
+      return {
+        action: 'ORDER_WORK_EDITED',
+        before: logWork(before, charge.from),
+        after: logWork(after, charge.to),
+      };
     });
   }
 
@@ -359,33 +404,71 @@ export class PrismaOrderRepository extends OrderRepository {
     { id, ...work }: Work & { id: string },
     at: Date,
   ) {
-    return this.changeWork(orderId, async (tx) => {
+    return this.logged(orderId, async (tx) => {
       const { count } = await tx.orderProcedure.updateMany({
         where: { id, orderId, removedAt: null, ...work },
         data: { removedAt: at },
       });
       if (count === 0) throw workChanged();
-      return { action: 'ORDER_WORK_REMOVED', before: work };
+      return { action: 'ORDER_WORK_REMOVED', before: logWork(work) };
     });
   }
 
-  /** Hace el cambio de un trabajo y deja su rastro en la misma transacción. */
-  private changeWork(
+  changeUnits({ orderId, procedureId, from, to, log }: UnitsChangeInput) {
+    return this.logged(orderId, async (tx) => {
+      const { count } = await tx.orderProcedure.updateMany({
+        where: { id: procedureId, orderId, removedAt: null, units: from },
+        data: { units: to },
+      });
+      if (count === 0) throw workChanged();
+      return {
+        action: 'ORDER_UNITS_CHANGED',
+        before: { work: log.work, units: log.before },
+        after: { work: log.work, units: log.after },
+      };
+    });
+  }
+
+  changeDiscount({ orderId, from, to }: DiscountChangeInput) {
+    return this.logged(orderId, async (tx) => {
+      const { count } = await tx.order.updateMany({
+        where: { id: orderId, discount: from?.amount ?? null },
+        data: {
+          discount: to?.amount ?? null,
+          discountReason: to?.reason ?? null,
+        },
+      });
+      if (count === 0) {
+        throw new Conflict(
+          'El descuento cambió; intenta de nuevo.',
+          'DISCOUNT_CHANGED',
+        );
+      }
+      return {
+        action: 'ORDER_DISCOUNT_CHANGED',
+        before: { discount: from?.amount ?? null },
+        after: { discount: to?.amount ?? null },
+        reason: to?.reason,
+      };
+    });
+  }
+
+  /** Hace el cambio de un trabajo o del cobro y deja su rastro en la misma transacción. */
+  private logged(
     orderId: string,
     change: (tx: Prisma.TransactionClient) => Promise<{
       action: AuditAction;
-      before?: Work;
-      after?: Work;
+      before?: AuditData;
+      after?: AuditData;
+      reason?: string;
     }>,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const { action, before, after } = await change(tx);
+      const entry = await change(tx);
       await writeAudit(tx, {
-        action,
+        ...entry,
         entity: 'Order',
         entityId: orderId,
-        before: before && { work: describeWork(before) },
-        after: after && { work: describeWork(after) },
       });
       return toRecord(
         await tx.order.findUniqueOrThrow({

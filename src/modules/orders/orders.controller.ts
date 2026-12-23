@@ -22,12 +22,16 @@ import {
   listOrdersQuerySchema,
   setAuthorizationSchema,
   setClientSchema,
+  setDiscountSchema,
+  setUnitsSchema,
   statusNoteSchema,
   type ChangeAreaDto,
   type CreateOrderDto,
   type ListOrdersQueryDto,
   type SetAuthorizationDto,
   type SetClientDto,
+  type SetDiscountDto,
+  type SetUnitsDto,
   type StatusNoteDto,
 } from './dto/orders.dto.js';
 
@@ -97,6 +101,39 @@ export class OrdersController {
       body.authorization,
       req.user!.userId,
     );
+  }
+
+  @Put(':id/procedures/:procedureId/units')
+  @ApiOperation({
+    summary:
+      'Corrige la cantidad que se cobra de un trabajo (no el precio), con rastro; null vuelve a la calculada',
+  })
+  setUnits(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('procedureId', { schema: idSchema }) procedureId: string,
+    @Body({ schema: setUnitsSchema }) body: SetUnitsDto,
+  ) {
+    return this.orders.setUnits(id, procedureId, body.units);
+  }
+
+  @Put(':id/discount')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary:
+      'Descuento puntual en pesos sobre el total, con motivo; solo Camila, con rastro',
+  })
+  setDiscount(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: setDiscountSchema }) body: SetDiscountDto,
+  ) {
+    return this.orders.setDiscount(id, body.amount, body.reason);
+  }
+
+  @Delete(':id/discount')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Quita el descuento de la orden; solo Camila' })
+  removeDiscount(@Param('id', { schema: idSchema }) id: string) {
+    return this.orders.removeDiscount(id);
   }
 
   @Put(':id/client')

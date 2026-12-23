@@ -1,5 +1,7 @@
 import type {
   Authorization,
+  Charge,
+  Discount,
   PaymentStatus,
   OrderArea,
   OrderPriority,
@@ -27,6 +29,8 @@ export interface NewOrder {
     pieces: number;
     teeth?: string | null;
     color?: string | null;
+    /** Sin él, el trabajo queda sin precio registrado. */
+    charge?: Charge;
   }[];
 }
 
@@ -84,8 +88,27 @@ export interface WorkEditInput {
   procedureId: string;
   before: Work;
   after: Work;
+  /** Lo que se cobraba (para la bitácora) y lo que se va a cobrar. */
+  charge: { from: Charge; to: Charge };
   /** Aviso para el técnico, si ya lo estaba haciendo; sin él, el que hubiera se queda como está. */
   notice?: { at: Date; summary: string };
+}
+
+export interface UnitsChangeInput {
+  orderId: string;
+  procedureId: string;
+  /** Corrección que el servicio leyó: el cambio solo se aplica si sigue así. */
+  from: number | null;
+  to: number | null;
+  /** Para la bitácora: el trabajo y las unidades que se cobraban y se van a cobrar. */
+  log: { work: string; before: number; after: number };
+}
+
+export interface DiscountChangeInput {
+  orderId: string;
+  /** Descuento que el servicio leyó: el cambio solo se aplica si sigue así. */
+  from: Discount | null;
+  to: Discount | null;
 }
 
 export interface OrderFilter {
@@ -157,7 +180,11 @@ export abstract class OrderRepository {
    */
   abstract changeTechnician(input: TechnicianChangeInput): Promise<OrderRecord>;
   /** Agregar, cambiar y quitar un trabajo, cada uno con su rastro en la misma transacción. */
-  abstract addWork(orderId: string, work: Work): Promise<OrderRecord>;
+  abstract addWork(
+    orderId: string,
+    work: Work,
+    charge: Charge,
+  ): Promise<OrderRecord>;
   abstract editWork(input: WorkEditInput): Promise<OrderRecord>;
   /** Lo quitado no se borra: deja de aparecer en la orden. */
   abstract removeWork(
@@ -165,6 +192,10 @@ export abstract class OrderRepository {
     procedure: Work & { id: string },
     at: Date,
   ): Promise<OrderRecord>;
+  /** Corrige la cantidad a cobrar de un trabajo, con rastro. Si cambió antes lanza `Conflict` (`WORK_CHANGED`). */
+  abstract changeUnits(input: UnitsChangeInput): Promise<OrderRecord>;
+  /** Pone, cambia o quita el descuento, con rastro. Si cambió antes lanza `Conflict` (`DISCOUNT_CHANGED`). */
+  abstract changeDiscount(input: DiscountChangeInput): Promise<OrderRecord>;
   abstract findByNumber(number: string): Promise<OrderRecord | null>;
   /** Cambia solo el estado de pago (informativo); no toca autorización, área ni procedimientos. */
   abstract setPaymentStatus(

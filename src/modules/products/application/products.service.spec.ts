@@ -249,3 +249,29 @@ describe('ProductsService: photo', () => {
     expect(await codeOf(service.removePhoto(id))).toBe('PHOTO_NOT_FOUND');
   });
 });
+
+describe('PriceList.priceOf', () => {
+  it('finds the price of each audience by name, whatever the accents and case', async () => {
+    const { service, repo } = setup();
+    await service.create({
+      ...crown,
+      versions: {
+        DOCTOR: version({ name: 'Corona Cerámica' }),
+        DENTAL_TECHNICIAN: version({ name: 'Corona Cerámica', price: null }),
+      },
+    });
+    expect(await repo.priceOf('DOCTOR', ' corona  ceramica ')).toBe(255000);
+    expect(
+      await repo.priceOf('DENTAL_TECHNICIAN', 'Corona Cerámica'),
+    ).toBeNull();
+    expect(await repo.priceOf('DOCTOR', 'Otra cosa')).toBeNull();
+  });
+  it('does not price a product that is no longer offered', async () => {
+    const { service, repo } = setup();
+    await service.create({
+      ...crown,
+      versions: { DOCTOR: version({ active: false }) },
+    });
+    expect(await repo.priceOf('DOCTOR', 'Corona de prueba')).toBeNull();
+  });
+});

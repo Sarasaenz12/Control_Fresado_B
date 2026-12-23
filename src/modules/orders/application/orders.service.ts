@@ -3,10 +3,21 @@ import {
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import { dayRange } from '../../../common/time/day-range.js';
-import type { ClientsLookup } from '../../clients/index.js';
+import type { ClientsLookup, ClientType } from '../../clients/index.js';
+import type { PriceList } from '../../products/index.js';
 import type { TechniciansLookup } from '../../users/index.js';
 import { dueDay } from '../domain/due-date.js';
 import {
+  autoUnits,
+  findDiscountProblem,
+  NO_CHARGE,
+  priceOrder,
+  workPrice,
+  type OrderPricing,
+  type WorkPrice,
+} from '../domain/order-price.js';
+import {
+  clientTypeOf,
   hasClientLetter,
   normalizeOrderNumber,
 } from '../domain/order-number.js';
@@ -14,12 +25,19 @@ import {
   countablePieces,
   hasPendingQuote,
   type Authorization,
+  type Charge,
+  type Discount,
   type OrderArea,
   type OrderPriority,
   type OrderRecord,
   type ProcedureRecord,
 } from '../domain/order.js';
-import { editSummary, type Work, type WorkInput } from '../domain/work-edit.js';
+import {
+  describeWork,
+  editSummary,
+  type Work,
+  type WorkInput,
+} from '../domain/work-edit.js';
 import {
   applyStatusAction,
   findStatusProblem,
@@ -33,6 +51,11 @@ import { defaultTechnician } from './default-technician.js';
 import type { OrderAssignment } from './order-assignment.js';
 import type { OrderEditing } from './order-editing.js';
 import type { OrderCancellation } from './order-cancellation.js';
+
+/** Un trabajo con su precio: sin los datos internos de cómo se guarda. */
+export type ProcedureView = Omit<ProcedureRecord, 'edit' | 'charge'> & {
+  price: WorkPrice;
+};
 
 /** Lo único que sale por la API de una orden. */
 export interface OrderView {
@@ -51,7 +74,9 @@ export interface OrderView {
   receivedAt: string;
   /** Fecha comprometida (`AAAA-MM-DD`): Normal 3 días hábiles, Prime 1, desde el día de recepción. */
   dueDate: string;
-  procedures: ProcedureRecord[];
+  procedures: ProcedureView[];
+  /** Lo que se cobra: trabajos, recargo Prime, descuento y total, en pesos. */
+  pricing: OrderPricing;
   /** Piezas que cuentan (sin los procedimientos rechazados). */
   countablePieces: number;
   /** Algún procedimiento espera cotización; los demás pueden avanzar. */
@@ -83,6 +108,14 @@ const toWork = (w: WorkInput): Work => ({
   color: w.color ? clean(w.color) : null,
 });
 
+/** Solo lo que se escribe de un trabajo ya guardado. */
+const writtenWork = ({ workType, pieces, teeth, color }: Work): Work => ({
+  workType,
+  pieces,
+  teeth,
+  color,
+});
+
 /** Tope de trabajos de una orden, el mismo al crearla y al agregar. */
 export const MAX_WORKS = 50;
 
@@ -107,7 +140,11 @@ const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   paymentStatus: o.paymentStatus,
   receivedAt: o.receivedAt.toISOString(),
   dueDate: dueDay(o.priority, o.receivedAt, timeZone),
-  procedures: o.procedures.map(({ edit: _, ...p }) => p),
+  procedures: o.procedures.map((p) => {
+    const { edit: _edit, charge: _charge, ...work } = p;
+    return { ...work, price: workPrice(p) };
+  }),
+  pricing: priceOrder(o.priority, o.procedures, o.discount ?? null),
   countablePieces: countablePieces(o.procedures),
   pendingQuote: hasPendingQuote(o.procedures),
   missingInfo: o.missingInfo,
@@ -124,6 +161,7 @@ export class OrdersService
     private readonly orders: OrderRepository,
     private readonly clients: ClientsLookup,
     private readonly technicians: TechniciansLookup,
+    private readonly prices: PriceList,
     /** Reloj inyectable: las pruebas fijan la hora. */
     private readonly now: () => Date = () => new Date(),
     /** Zona horaria del laboratorio: de ella depende el día de recepción y, con él, la fecha comprometida. */
@@ -154,14 +192,21 @@ export class OrdersService
         'ORDER_NUMBER_RESERVED',
       );
     }
+    const { type, ...client } = await this.clientOf(input);
+    const works = input.procedures.map(toWork);
     const created = await this.orders.create({
       number,
-      ...(await this.clientOf(input)),
+      ...client,
       technicianId: await defaultTechnician(this.technicians),
       area: input.area,
       priority: input.priority ?? 'NORMAL',
       receivedAt: this.now(),
-      procedures: input.procedures.map(toWork),
+      procedures: await Promise.all(
+        works.map(async (work) => ({
+          ...work,
+          charge: await this.chargeOf(work.workType, type),
+        })),
+      ),
     });
     return this.view(created);
   }
@@ -234,7 +279,12 @@ export class OrdersService
         'TOO_MANY_WORKS',
       );
     }
-    return this.view(await this.orders.addWork(orderId, toWork(input)));
+    const work = toWork(input);
+    const charge = await this.chargeOf(
+      work.workType,
+      await this.priceListOf(order),
+    );
+    return this.view(await this.orders.addWork(orderId, work, charge));
   }
 
   async editWork(
@@ -243,12 +293,10 @@ export class OrdersService
     input: WorkInput,
     inProductionSince: Date | null,
   ) {
-    const {
-      id: _id,
-      authorization: _authorization,
-      edit,
-      ...before
-    } = this.workOf(await this.editable(orderId), procedureId);
+    const order = await this.editable(orderId);
+    const current = this.workOf(order, procedureId);
+    const { edit } = current;
+    const before = writtenWork(current);
     const after = toWork(input);
     const summary = editSummary(before, after);
     if (!summary) {
@@ -265,6 +313,10 @@ export class OrdersService
         procedureId,
         before,
         after,
+        charge: {
+          from: current.charge ?? NO_CHARGE,
+          to: await this.chargeAfterEdit(order, current, after),
+        },
         notice: inProductionSince
           ? { at: this.now(), summary: previous + summary }
           : undefined,
@@ -273,12 +325,108 @@ export class OrdersService
   }
 
   async removeWork(orderId: string, procedureId: string) {
-    const {
-      authorization: _authorization,
-      edit: _edit,
-      ...work
-    } = this.workOf(await this.editable(orderId), procedureId);
-    return this.view(await this.orders.removeWork(orderId, work, this.now()));
+    const work = this.workOf(await this.editable(orderId), procedureId);
+    return this.view(
+      await this.orders.removeWork(
+        orderId,
+        { id: work.id, ...writtenWork(work) },
+        this.now(),
+      ),
+    );
+  }
+
+  /** Recepción o Camila corrigen la cantidad a cobrar, no el precio. `null` = volver a la que calcula Vantia. */
+  async setUnits(orderId: string, procedureId: string, units: number | null) {
+    const work = this.workOf(await this.editable(orderId), procedureId);
+    const auto = autoUnits(work);
+    const before = workPrice(work).units;
+    const after = units ?? auto;
+    if (before === after) {
+      throw new BusinessRuleViolation(
+        'Ya se cobra esa cantidad.',
+        'UNITS_UNCHANGED',
+      );
+    }
+    return this.view(
+      await this.orders.changeUnits({
+        orderId,
+        procedureId,
+        from: work.charge?.units ?? null,
+        // La misma que calcula Vantia no es una corrección: así sigue a los dientes si cambian.
+        to: after === auto ? null : after,
+        log: { work: describeWork(work), before, after },
+      }),
+    );
+  }
+
+  /** Camila hace un descuento puntual sobre el total, con motivo. Los precios no se tocan. */
+  async setDiscount(orderId: string, amount: number, rawReason: string) {
+    const order = await this.editable(orderId);
+    const reason = normalizeStatusNote(rawReason);
+    if (reason === null) {
+      throw new BusinessRuleViolation(
+        'Escribe el motivo, de 3 a 200 caracteres.',
+        'DISCOUNT_REASON_INVALID',
+      );
+    }
+    const problem = findDiscountProblem(this.view(order).pricing, amount);
+    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
+    return this.changeDiscount(order, { amount, reason });
+  }
+
+  async removeDiscount(orderId: string) {
+    const order = await this.editable(orderId);
+    if (!order.discount) {
+      throw new BusinessRuleViolation(
+        'La orden no tiene descuento.',
+        'NO_DISCOUNT',
+      );
+    }
+    return this.changeDiscount(order, null);
+  }
+
+  private async changeDiscount(order: OrderRecord, to: Discount | null) {
+    return this.view(
+      await this.orders.changeDiscount({
+        orderId: order.id,
+        from: order.discount ?? null,
+        to,
+      }),
+    );
+  }
+
+  /** Lo que se cobra por un producto pedido hoy. Sin saber de qué lista es el cliente, no se pone precio. */
+  private async chargeOf(
+    workType: string,
+    list: ClientType | null,
+  ): Promise<Charge> {
+    if (list === null) return NO_CHARGE;
+    const unitPrice = await this.prices.priceOf(list, workType);
+    return { unitPrice, toQuote: unitPrice === null, units: null };
+  }
+
+  /** El precio solo cambia con el producto; la cantidad corregida deja de valer si cambian los dientes o las piezas. */
+  private async chargeAfterEdit(
+    order: OrderRecord,
+    { charge, ...before }: ProcedureRecord,
+    after: Work,
+  ): Promise<Charge> {
+    if (before.workType !== after.workType) {
+      return this.chargeOf(after.workType, await this.priceListOf(order));
+    }
+    const sameUnits =
+      before.pieces === after.pieces && before.teeth === after.teeth;
+    return {
+      ...(charge ?? NO_CHARGE),
+      ...(!sameUnits && { units: null }),
+    };
+  }
+
+  /** La lista de precios la da la ficha del cliente; sin ella, la letra del número (`D` o `T`). */
+  private async priceListOf(order: OrderRecord): Promise<ClientType | null> {
+    const client =
+      order.clientId && (await this.clients.findById(order.clientId));
+    return client ? client.type : clientTypeOf(order.number);
   }
 
   private async editable(orderId: string): Promise<OrderRecord> {
@@ -309,7 +457,9 @@ export class OrdersService
     clientId,
     client,
   }: Pick<CreateOrderInput, 'clientId' | 'client'>) {
-    if (!clientId) return { client: clean(client ?? ''), clientId: null };
+    if (!clientId) {
+      return { client: clean(client ?? ''), clientId: null, type: null };
+    }
     const chosen = await this.clients.findById(clientId);
     if (!chosen) {
       throw new NotFound('El cliente no existe.', 'CLIENT_NOT_FOUND');
@@ -320,7 +470,7 @@ export class OrdersService
         'CLIENT_INACTIVE',
       );
     }
-    return { client: chosen.name, clientId };
+    return { client: chosen.name, clientId, type: chosen.type };
   }
 
   /** `from` y `to`: días del laboratorio (`AAAA-MM-DD`), los dos incluidos. */

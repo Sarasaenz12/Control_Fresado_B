@@ -321,30 +321,33 @@ model ClientSession {
 
 /// Orden de trabajo del laboratorio (sin datos de pacientes: solo el cliente que la envía).
 model Order {
-  id            String         @id @default(uuid())
+  id             String         @id @default(uuid())
   /// Número de la orden, único: antiguas y manuales con 5 dígitos (`00026`); las del sistema de pedidos con la letra
   /// del tipo de cliente y al menos 3 dígitos (`D001` doctor, `T001` técnico-cliente).
-  number        String         @unique
+  number         String         @unique
   /// Nombre del cliente al crear la orden; se conserva aunque su ficha cambie.
-  client        String
+  client         String
   /// Técnico del laboratorio que hace la orden completa. Nulo = sin asignar.
-  technicianId  String?
-  technician    User?          @relation("OrderTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
+  technicianId   String?
+  technician     User?          @relation("OrderTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
   /// Ficha del cliente. Nulo en las órdenes viejas y en las del Sheet, que solo traen el nombre.
-  clientId      String?
-  clientRecord  Client?        @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  area          OrderArea
-  priority      OrderPriority  @default(NORMAL)
+  clientId       String?
+  clientRecord   Client?        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  area           OrderArea
+  priority       OrderPriority  @default(NORMAL)
   /// Nulo = no informado. Informativo.
-  paymentStatus PaymentStatus?
-  receivedAt    DateTime       @default(now())
-  createdAt     DateTime       @default(now())
+  paymentStatus  PaymentStatus?
+  receivedAt     DateTime       @default(now())
+  createdAt      DateTime       @default(now())
   /// «Falta información»: qué le falta a la orden completa. Nulo = nada. Solo avisa, no bloquea.
-  missingInfo   String?
+  missingInfo    String?
   /// «Cancelada»: cuándo, por qué y quién. Nulos = no está cancelada. Conserva su número; se puede reabrir.
-  cancelledAt   DateTime?
-  cancelReason  String?
-  cancelledById String?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  cancelledById  String?
+  /// Descuento puntual en pesos sobre el total y su motivo (solo Camila). Nulos = no hay.
+  discount       Int?
+  discountReason String?
 
   procedures        OrderProcedure[]
   areaChanges       AreaChange[]
@@ -372,6 +375,11 @@ model OrderProcedure {
   /// Color tal como lo dice la orden (`VITA B3`). Nulo = no informado.
   color         String?
   authorization Authorization @default(AUTHORIZED)
+  /// Pesos por unidad, fijados el día en que se pidió. Nulo = a cotizar (`toQuote`) o sin precio registrado.
+  unitPrice     Int?
+  toQuote       Boolean       @default(false)
+  /// Cantidad a cobrar corregida a mano. Nulo = se cuenta de los dientes o, si no los dice, de las piezas.
+  units         Int?
   /// Último cambio hecho mientras se producía: al técnico le sale marcado hasta que lo mueva de estado.
   editedAt      DateTime?
   editSummary   String?

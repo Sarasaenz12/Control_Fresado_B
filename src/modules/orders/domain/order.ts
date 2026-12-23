@@ -24,6 +24,23 @@ export const AUTHORIZATIONS = [
 ] as const;
 export type Authorization = (typeof AUTHORIZATIONS)[number];
 
+/** Lo que se guarda para cobrar un trabajo. Se fija el día en que se pide: el catálogo puede cambiar después. */
+export interface Charge {
+  /** Pesos por unidad; null = a cotizar o sin precio registrado. */
+  unitPrice: number | null;
+  /** No está en el catálogo o no tiene precio fijo. */
+  toQuote: boolean;
+  /** Cantidad a cobrar corregida a mano; null = la que se calcula de los dientes o las piezas. */
+  units: number | null;
+}
+
+/** Descuento puntual de la orden. */
+export interface Discount {
+  /** Pesos. */
+  amount: number;
+  reason: string;
+}
+
 /** Un trabajo de la orden. La unidad de conteo es la pieza, no el diente. */
 export interface ProcedureRecord {
   id: string;
@@ -36,6 +53,8 @@ export interface ProcedureRecord {
   authorization: Authorization;
   /** Último cambio hecho mientras se producía; sin él, no lo hubo. */
   edit?: { at: Date; summary: string } | null;
+  /** Lo que se cobra por él; sin esto, no tiene precio registrado. */
+  charge?: Charge | null;
 }
 
 export interface OrderRecord {
@@ -56,6 +75,8 @@ export interface OrderRecord {
   missingInfo: string | null;
   /** null = no está cancelada. */
   cancellation: Cancellation | null;
+  /** Descuento puntual sobre el total; sin él, no hay. */
+  discount?: Discount | null;
   procedures: ProcedureRecord[];
 }
 

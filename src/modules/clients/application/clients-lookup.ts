@@ -4,6 +4,8 @@ import type { ClientType } from '../domain/client.js';
 export interface ClientSummary {
   id: string;
   name: string;
+  /** Decide su lista de precios. */
+  type: ClientType;
   active: boolean;
 }
 

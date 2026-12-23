@@ -9,7 +9,7 @@ Una **orden** es el trabajo que llega al laboratorio: cliente, área, prioridad,
 | `number` | Número de la orden, único: `00026` (antiguas y manuales) o con letra del tipo de cliente, `D001` / `T001` |
 | `client` | El cliente que la envía. **Sin datos de pacientes** |
 | `area` | `LAB` (laboratorio) o `CLINIC` (clínica). Las importadas son laboratorio |
-| `priority` | `NORMAL` (3 días) o `PRIME` (1 día hábil). Solo se refleja; precios fuera de V1 |
+| `priority` | `NORMAL` (3 días) o `PRIME` (1 día hábil). `PRIME` suma 30 % al precio (ver «Precio de la orden») |
 | `paymentStatus` | `PENDING`, `PARTIAL`, `PAID` o `null` (no informado). **Informativo: nunca autoriza ni bloquea** |
 | `procedures[]` | `workType`, `pieces` (unidad = pieza, no diente), `teeth`, `color` y `authorization` |
 | `missingInfo` | Qué le falta a la orden («Falta información»); `null` = nada. Solo avisa |
@@ -106,12 +106,26 @@ Cada orden trae `dueDate` (`AAAA-MM-DD`), **calculada** a partir de `receivedAt`
 | Prioridad | Plazo |
 |---|---|
 | `NORMAL` | 3 días hábiles |
-| `PRIME` | 1 día hábil (el +30 % de precio está fuera de V1: solo se refleja la prioridad) |
+| `PRIME` | 1 día hábil (y +30 % en el precio) |
 
 - **Días hábiles = lunes a viernes.** Se cuentan desde el día de recepción: de viernes, Prime vence el lunes y Normal el miércoles; desde un sábado o domingo, «+1» es el lunes. Por ahora no hay festivos (decisión de Sara, 11-dic-2026); el cálculo recibe un calendario (`isBusinessDay`) para sumarlos después sin tocar el resto.
 - **Supuesto a confirmar con Camila:** que los «3 días» de Normal también son hábiles (el issue pide «cálculo con días hábiles»).
 - **El día de recepción se cuenta en la zona horaria del laboratorio** (`LAB_TIMEZONE`, por defecto `America/Bogota`): una orden recibida el jueves a las 22:00 de allá cuenta como jueves aunque en UTC ya sea viernes.
 - El tablero que ordena por prioridad y fecha llega con producción (M7); aquí queda el cálculo.
+
+## Precio de la orden
+
+Cada orden trae `pricing` (`subtotal`, `prime`, `discount`, `total`, `toQuote`, `unpriced`) y cada trabajo `price` (`status`, `units`, `unitPrice`, `amount`), en pesos enteros. Lo ven `ADMIN` y `RECEPTION`; el técnico del laboratorio no recibe precios en ninguna respuesta. Las reglas están en `orders/domain/order-price.ts`.
+
+- **De dónde sale:** de la lista del cliente (doctor o técnico-cliente) en el catálogo, por el nombre del producto encendido, el día en que se pide. Queda guardado en el trabajo: cambiar el catálogo no toca las órdenes hechas. Sin ficha de cliente decide la letra del número (`D`/`T`); sin letra, el trabajo queda sin precio.
+- **Cantidad:** una unidad por cada diente distinto escrito; si la orden no los dice, las piezas. Un rango no se completa: «11-13» son 2, igual que en el script. `PUT /api/orders/:id/procedures/:procedureId/units` la corrige (`null` = volver a la calculada); el precio no se puede escribir.
+- **`status`:** `PRICED`; `TO_QUOTE` = no está en el catálogo, no tiene precio fijo o Camila lo dejó pendiente de cotización; `NO_PRICE` = no hay precio registrado (órdenes anteriores). Los dos últimos no suman. Quedar «A cotizar» por precio **no** cambia la autorización: el trabajo sigue avanzando.
+- **Total** = trabajos (sin los rechazados) + 30 % si es Prime − descuento; nunca baja de cero.
+- **Descuento:** `PUT /api/orders/:id/discount` `{ amount, reason }` y `DELETE`, solo `ADMIN`. No puede pasar del valor de la orden.
+- **Al editar un trabajo:** cambiar dientes, piezas o color conserva el precio (y con otros dientes o piezas se vuelve a calcular la cantidad); cambiar el producto toma el precio de ese día.
+- **Órdenes de la hoja:** conservan el precio y la cantidad que cobró el script. Una edición hecha en Vantia no llega a la hoja.
+- **Unir la orden con otro cliente no recalcula precios**, aunque sea del otro tipo.
+- **Bitácora:** `ORDER_UNITS_CHANGED` y `ORDER_DISCOUNT_CHANGED` (con motivo); al agregar o cambiar un trabajo queda también su `unitPrice`.
 
 ## Sincronización desde Google Sheets
 
@@ -119,7 +133,7 @@ Cada orden trae `dueDate` (`AAAA-MM-DD`), **calculada** a partir de `receivedAt`
 
 Lee la pestaña **«Órdenes»** del Sheet (la del formulario y los pagos; las demás —«Pagos», «Cotizaciones», «Bitácora»— no se tocan) y crea en Vantia las órdenes nuevas.
 
-- **Columnas** (se buscan por nombre de encabezado, sin importar mayúsculas, acentos ni el orden): `N° orden`, `Fecha` (`dd/mm/aaaa hh:mm`, hora del laboratorio), `Prioridad` (`Normal` / `⚡ PRIME`), `Estado de pago` (`Pendiente` / `Pago parcial` / `Pagada`), `Nombre del doctor / responsable` y `Detalle de la orden` (una línea por procedimiento: `2 x Carilla … — $ precio`). Los precios no se leen (fuera de V1). Si falta una columna obligatoria responde `422 SHEET_HEADERS_MISSING` con la lista.
+- **Columnas** (se buscan por nombre de encabezado, sin importar mayúsculas, acentos ni el orden): `N° orden`, `Fecha` (`dd/mm/aaaa hh:mm`, hora del laboratorio), `Prioridad` (`Normal` / `⚡ PRIME`), `Estado de pago` (`Pendiente` / `Pago parcial` / `Pagada`), `Nombre del doctor / responsable` y `Detalle de la orden` (una línea por procedimiento: `2 x Carilla … — $ total` o `— a cotizar`). El precio por unidad es el total de la línea entre su cantidad; si no se reparte exacto, el trabajo queda «Sin precio» (no se redondea). Si falta una columna obligatoria responde `422 SHEET_HEADERS_MISSING` con la lista.
 - **Fecha de corte** (`ORDERS_SYNC_FROM`, `AAAA-MM-DD`, hora del laboratorio): solo se importan órdenes de ese día en adelante. Sin ella `422 SYNC_NOT_CONFIGURED`. **Se importan sin importar el estado de pago**; el área es siempre laboratorio.
 - **Cliente:** al crear la orden se une a la ficha del cliente activo que se llama igual (sin contar tildes, mayúsculas ni «Dr./Dra.») y cuyo tipo coincide con la letra (`D` doctor, `T` técnico-cliente). Si no hay ninguno o hay varios, **no se adivina**: queda con el nombre escrito y Camila la une con `PUT /api/orders/:id/client`.
 - **Idempotente por número de orden:** correr la sincronización otra vez no duplica nada, así que **reintentar tras cualquier fallo es seguro** (Google caído → `502 SHEET_UNAVAILABLE`, sin escribir nada). Un fallo al guardar una orden no detiene las demás: queda en `skipped` (`SAVE_FAILED`) y la siguiente corrida la completa.

@@ -34,7 +34,7 @@ describe('parseDetail — dientes y color', () => {
         '2 x Carilla (T1 · Resina Fresada · dientes 11-22 · color VITA B3) — $ 360.000\n' +
           '1 x Apoyos adicionales (T1 · dientes 23,24 · material Zirconio) — $ 90.000',
       ),
-    ).toEqual([
+    ).toMatchObject([
       { workType: 'Carilla', pieces: 2, teeth: '11-22', color: 'VITA B3' },
       {
         workType: 'Apoyos adicionales',
@@ -47,13 +47,43 @@ describe('parseDetail — dientes y color', () => {
   it('leaves them null when the line does not say them (nothing is invented)', () => {
     expect(
       parseDetail('2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000'),
-    ).toEqual([
+    ).toMatchObject([
       { workType: 'Apoyos adicionales', pieces: 2, teeth: null, color: null },
     ]);
-    expect(parseDetail('1 x Corona — $ 10.000')).toEqual([
+    expect(parseDetail('1 x Corona — $ 10.000')).toMatchObject([
       { workType: 'Corona', pieces: 1, teeth: null, color: null },
     ]);
   });
+});
+
+describe('parseDetail — precio que puso el script', () => {
+  const charge = (line: string) => parseDetail(line)?.[0]?.charge;
+  it('splits the total of the line into the price of each unit', () => {
+    expect(charge('3 x Corona (T1 · dientes 11,12,13) — $ 300.000')).toEqual({
+      unitPrice: 100_000,
+      toQuote: false,
+      units: null,
+    });
+  });
+  it('keeps the quantity the script charged when the teeth say another one', () => {
+    expect(charge('1 x Apoyos (T1 · dientes 23,24) — $ 90.000')).toMatchObject({
+      unitPrice: 90_000,
+      units: 1,
+    });
+  });
+  it('reads a line still to quote', () => {
+    expect(charge('1 x Abutment personalizado (T1) — a cotizar')).toEqual({
+      unitPrice: null,
+      toQuote: true,
+      units: null,
+    });
+  });
+  it.each(['2 x Corona — $ 100.001', '1 x Corona — $ mil'])(
+    'does not guess the price of %j',
+    (line) => {
+      expect(charge(line)).toMatchObject({ unitPrice: null, toQuote: false });
+    },
+  );
 });
 
 describe('parseSheetDate', () => {
@@ -80,7 +110,7 @@ describe('parseDetail', () => {
         '1 x Corona  Zirconio NT terminada (Tintes y Glase) (T1 · Zirconio (Multi Layer - Estetico NT) ★ · color VITA A3.5) — $ 140.000\n' +
           '2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000',
       ),
-    ).toEqual([
+    ).toMatchObject([
       {
         workType: 'Corona Zirconio NT terminada (Tintes y Glase)',
         pieces: 1,
@@ -136,7 +166,7 @@ describe('parseOrderRow', () => {
         record({ prioridad: '⚡ PRIME', 'estado de pago': 'Pagada' }),
         TZ,
       ),
-    ).toEqual({
+    ).toMatchObject({
       ok: true,
       draft: {
         number: '00026',

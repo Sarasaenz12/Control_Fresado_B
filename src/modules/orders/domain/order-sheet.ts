@@ -1,5 +1,6 @@
+import { autoUnits } from './order-price.js';
 import { normalizeOrderNumber } from './order-number.js';
-import type { OrderPriority, PaymentStatus } from './order.js';
+import type { Charge, OrderPriority, PaymentStatus } from './order.js';
 
 /** Una fila del Sheet de órdenes, con los encabezados normalizados como llaves. */
 export type SheetRecord = Record<string, string>;
@@ -126,6 +127,8 @@ export interface SheetProcedure {
   pieces: number;
   teeth: string | null;
   color: string | null;
+  /** El precio que ya puso el script: es el que se le cobró al cliente. */
+  charge: Charge;
 }
 
 const TEETH = /·\s*dientes\s+([^·)]+?)\s*(?=·|\)|$)/i;
@@ -140,13 +143,22 @@ function readTechnical(
   return { teeth: clean(TEETH.exec(suffix)), color: clean(COLOR.exec(suffix)) };
 }
 
-const DETAIL_LINE = /^(\d+)\s*x\s+(.+?)\s+—\s+\$/;
+const DETAIL_LINE = /^(\d+)\s*x\s+(.+?)\s+—\s+(?:\$\s*(.*)|a cotizar)$/i;
 /** Resto técnico entre paréntesis que el Sheet añade tras el nombre: `(T1 · material · dientes …)`. */
 const TECHNICAL_SUFFIX = /\s*\(T\d+\s*·.*$/;
 
 /**
- * Lee «Detalle de la orden»: una línea por procedimiento (`2 x Carilla … — $ precio`). El precio no se lee (los
- * precios están fuera de V1). Si **cualquier** línea no se entiende devuelve null: no se adivina nada.
+ * Precio por unidad a partir del total de la línea. Si el total no se entiende o no se reparte exacto entre la cantidad,
+ * queda sin precio: no se redondea lo que se le cobró al cliente.
+ */
+function readUnitPrice(rawTotal: string, quantity: number): number | null {
+  if (!/^\d{1,3}(\.\d{3})*$/.test(rawTotal.trim())) return null;
+  const unitPrice = Number(rawTotal.replaceAll('.', '')) / quantity;
+  return Number.isInteger(unitPrice) ? unitPrice : null;
+}
+
+/**
+ * Lee «Detalle de la orden»: una línea por procedimiento (`2 x Carilla … — $ total`, o `— a cotizar`). Si **cualquier** línea no se entiende devuelve null: no se adivina nada.
  */
 export function parseDetail(raw: string): SheetProcedure[] | null {
   const lines = raw
@@ -165,7 +177,21 @@ export function parseDetail(raw: string): SheetProcedure[] | null {
       .replace(/\s+/g, ' ')
       .trim();
     if (pieces < 1 || workType === '') return null;
-    procedures.push({ workType, pieces, ...technical });
+    const total: string | undefined = match[3];
+    procedures.push({
+      workType,
+      pieces,
+      ...technical,
+      charge: {
+        unitPrice: total === undefined ? null : readUnitPrice(total, pieces),
+        toQuote: total === undefined,
+        // La cantidad de la línea es la que cobró el script, aunque no coincida con los dientes.
+        units:
+          autoUnits({ pieces, teeth: technical.teeth }) === pieces
+            ? null
+            : pieces,
+      },
+    });
   }
   return procedures;
 }
