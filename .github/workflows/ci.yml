@@ -78,7 +78,7 @@ jobs:
           git diff --exit-code docs/openapi.json || { echo "::error::docs/openapi.json está desactualizado. Corre «npm run openapi» y súbelo."; exit 1; }
       - name: Puerta de calidad de SonarQube Cloud
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Aviso — SonarQube sin configurar
