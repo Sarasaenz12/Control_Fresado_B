@@ -10,3 +10,9 @@ export const stockQuerySchema = z.object({
   onlyLow: z.enum(['true', 'false']).optional(),
 });
 export type StockQueryDto = z.infer<typeof stockQuerySchema>;
+
+/** `null` quita el mínimo general. */
+export const generalMinStockSchema = z.object({
+  minStock: z.number().int().min(0).max(100_000).nullable(),
+});
+export type GeneralMinStockDto = z.infer<typeof generalMinStockSchema>;

@@ -196,6 +196,14 @@ export class InMemorySheets extends SpreadsheetReader {
 
 export class InMemoryStock extends StockRepository {
   readonly counts = new Map<string, StockCount>();
+  generalMinStock: number | null = null;
+  getGeneralMinStock() {
+    return Promise.resolve(this.generalMinStock);
+  }
+  setGeneralMinStock(minStock: number | null) {
+    this.generalMinStock = minStock;
+    return Promise.resolve();
+  }
   countByReference() {
     return Promise.resolve(new Map(this.counts));
   }

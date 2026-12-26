@@ -81,6 +81,7 @@ describe('Stock (e2e)', () => {
       'name',
       'referenceId',
       'retired',
+      'usesGeneralMin',
     ]);
     const row98 = all.find((r) => r.referenceId === r98)!;
     expect(row98).toMatchObject({
@@ -133,5 +134,33 @@ describe('Stock (e2e)', () => {
     expect(await rows('?diameter=98')).toHaveLength(1);
     await asAdmin(api().get(`${STOCK}?diameter=abc`)).expect(400);
     await asAdmin(api().get(`${STOCK}?materialId=no-es-uuid`)).expect(400);
+  });
+
+  it('has a general minimum for references without their own, only for Camila, with its trace', async () => {
+    const MIN = `${STOCK}/minimum`;
+    await e2e.asTech(api().get(MIN)).expect(403);
+    expect((await asAdmin(api().get(MIN)).expect(200)).body).toEqual({
+      minStock: null,
+    });
+    await asAdmin(api().put(MIN)).send({ minStock: -1 }).expect(400);
+    await asAdmin(api().put(MIN)).send({ minStock: 2 }).expect(200);
+    expect((await rows()).find((r) => r.referenceId === r95)).toMatchObject({
+      minStock: 2,
+      usesGeneralMin: true,
+      lowStock: true,
+    });
+    await asAdmin(api().put(MIN)).send({ minStock: null }).expect(200);
+    expect((await rows()).find((r) => r.referenceId === r95)).toMatchObject({
+      minStock: null,
+      lowStock: false,
+    });
+    const trail = await e2e.prisma.auditEntry.findMany({
+      where: { action: 'GENERAL_MIN_STOCK_SET' },
+      orderBy: { occurredAt: 'asc' },
+    });
+    expect(trail.map((t) => [t.before, t.after])).toEqual([
+      [{ minStock: null }, { minStock: 2 }],
+      [{ minStock: 2 }, { minStock: null }],
+    ]);
   });
 });

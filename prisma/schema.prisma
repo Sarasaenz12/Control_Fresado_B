@@ -121,6 +121,13 @@ enum DiscStatus {
 }
 
 /// Compra de discos: proveedor + factura + fecha. La misma factura del mismo proveedor no se repite.
+model InventorySettings {
+  /// Una sola fila.
+  id       Int  @id @default(1)
+  /// Mínimo general: vale para las referencias sin uno propio. Nulo hasta que Camila lo escriba.
+  minStock Int?
+}
+
 model Intake {
   id            String   @id @default(uuid())
   supplierId    String
