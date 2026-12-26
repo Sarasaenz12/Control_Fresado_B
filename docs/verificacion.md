@@ -5,6 +5,7 @@ Camila confirma, **por procedimiento y por disco**, cuántas piezas fresadas vá
 | Ruta | Qué hace |
 |---|---|
 | `POST /api/orders/:orderId/procedures/:procedureId/verifications` | `{ discId, pieces }` confirma el fresado |
+| `POST /api/orders/:orderId/procedures/:procedureId/milling` | `{ entries: [{ discId, pieces }], milledOn?, notes? }` confirma de una vez **todos los discos** con que se fresó |
 | `GET /api/orders/:orderId/verifications` | Verificaciones de la orden, en el orden en que se confirmaron |
 
 ## Reglas
@@ -13,6 +14,7 @@ Camila confirma, **por procedimiento y por disco**, cuántas piezas fresadas vá
 - **Solo se verifica lo autorizado:** un procedimiento *pendiente de cotización* o *rechazado* no se verifica (`PROCEDURE_NOT_VERIFIABLE`, 422).
 - **El disco debe haber salido a producción** (tener al menos un periodo de uso, aunque ya lo hayan devuelto): `DISC_NOT_DELIVERED`.
 - **Un procedimiento se confirma una vez por disco** (`VERIFICATION_EXISTS`, 409): el doble clic no cuenta dos veces. Con varios discos para un mismo procedimiento hay una verificación por disco. La restricción única de la base es el candado ante peticiones simultáneas.
+- **Varios discos a la vez** (25-dic-2026, como en el prototipo): se guardan todos o ninguno, y la discrepancia se mide con todos juntos. Un disco va una sola vez (`DISC_REPEATED`, 422). `milledOn` es el día real de fresado, opcional y nunca posterior a hoy en la hora del laboratorio (`MILLED_IN_FUTURE`, 422); `notes`, hasta 500 caracteres. Los reportes siguen contando por el día en que se verificó.
 - `pieces`: entero de 1 a 999. Cuántas piezas se pidieron frente a cuántas se fresaron es la **discrepancia** (#33), no se bloquea aquí.
 
 ## Advertencia de área (no bloquea)

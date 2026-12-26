@@ -13,9 +13,11 @@ import { Roles } from '../../common/security/access-control.js';
 import type { AuthenticatedRequest } from '../auth/index.js';
 import { VerificationService } from './application/verification.service.js';
 import {
+  millingSchema,
   reprocessSchema,
   revertSchema,
   verifySchema,
+  type MillingDto,
   type ReprocessDto,
   type RevertDto,
   type VerifyDto,
@@ -46,6 +48,25 @@ export class VerificationController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.verification.verify(
+      orderId,
+      procedureId,
+      body,
+      req.user!.userId,
+    );
+  }
+
+  @Post('procedures/:procedureId/milling')
+  @ApiOperation({
+    summary:
+      'Confirma de una vez todos los discos con que se fresó un procedimiento, con la fecha de fresado y las observaciones (todos o ninguno)',
+  })
+  verifyMany(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Param('procedureId', { schema: idSchema }) procedureId: string,
+    @Body({ schema: millingSchema }) body: MillingDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.verification.verifyMany(
       orderId,
       procedureId,
       body,

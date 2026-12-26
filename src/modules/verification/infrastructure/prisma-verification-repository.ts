@@ -8,6 +8,7 @@ import {
   type DiscrepancyAudit,
   type NewVerification,
   type RevertInput,
+  type VerificationRecord,
 } from '../application/verification-repository.js';
 
 /** El cambio de discrepancia queda en el historial del procedimiento (así lo ve la ficha de la orden). */
@@ -27,24 +28,16 @@ export class PrismaVerificationRepository extends VerificationRepository {
     super();
   }
 
-  async create(input: NewVerification, discrepancy?: DiscrepancyAudit | null) {
+  async createMany(
+    inputs: NewVerification[],
+    discrepancy?: DiscrepancyAudit | null,
+  ) {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const created = await tx.verification.create({ data: input });
-        await writeAudit(tx, {
-          action: 'VERIFICATION_CREATED',
-          entity: 'Verification',
-          entityId: created.id,
-          after: {
-            orderId: created.orderId,
-            procedureId: created.procedureId,
-            discId: created.discId,
-            pieces: created.pieces,
-            areaWarning: created.areaWarning,
-          },
-        });
+        const rows: VerificationRecord[] = [];
+        for (const input of inputs) rows.push(await this.createOne(tx, input));
         if (discrepancy) await auditDiscrepancy(tx, discrepancy);
-        return created;
+        return rows;
       });
     } catch (error) {
       // La restricción única (procedimiento, disco) es el candado: dos confirmaciones simultáneas no pasan las dos.
@@ -59,6 +52,23 @@ export class PrismaVerificationRepository extends VerificationRepository {
       }
       throw error;
     }
+  }
+
+  private async createOne(tx: Prisma.TransactionClient, data: NewVerification) {
+    const created = await tx.verification.create({ data });
+    await writeAudit(tx, {
+      action: 'VERIFICATION_CREATED',
+      entity: 'Verification',
+      entityId: created.id,
+      after: {
+        orderId: created.orderId,
+        procedureId: created.procedureId,
+        discId: created.discId,
+        pieces: created.pieces,
+        areaWarning: created.areaWarning,
+      },
+    });
+    return created;
   }
 
   /**

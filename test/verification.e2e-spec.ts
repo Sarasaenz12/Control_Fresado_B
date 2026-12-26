@@ -150,6 +150,8 @@ describe('Milling verification (e2e)', () => {
       'discArea',
       'discId',
       'id',
+      'milledOn',
+      'notes',
       'orderArea',
       'orderId',
       'pieces',
@@ -201,6 +203,45 @@ describe('Milling verification (e2e)', () => {
       discArea: 'LAB',
       areaWarning: true,
     });
+  });
+
+  it('confirms several discs at once with the milling day and notes, all or none', async () => {
+    const { id, procedures } = await createOrder('00042', 'LAB', [
+      { workType: 'Corona', pieces: 4 },
+    ]);
+    const url = `/api/orders/${id}/procedures/${procedures[0].id}/milling`;
+    const send = (body: object) => e2e.asAdmin(api().post(url)).send(body);
+    const entries = [
+      { discId: delivered.lab, pieces: 3 },
+      { discId: delivered.clinic, pieces: 1 },
+    ];
+    await e2e.asTech(api().post(url)).send({ entries }).expect(403);
+    await send({ entries: [] }).expect(400);
+    await send({ entries, milledOn: '2026-02-30' }).expect(400);
+    const failed = await send({
+      entries: [entries[0], { discId: unsent, pieces: 1 }],
+    }).expect(422);
+    expect(failed.body.code).toBe('DISC_NOT_DELIVERED');
+    expect(
+      await e2e.prisma.verification.count({ where: { orderId: id } }),
+    ).toBe(0);
+
+    const saved = await send({
+      entries,
+      milledOn: '2026-12-10',
+      notes: 'Dos discos',
+    }).expect(201);
+    expect(saved.body).toMatchObject([
+      { pieces: 3, milledOn: '2026-12-10', notes: 'Dos discos' },
+      { pieces: 1, milledOn: '2026-12-10', areaWarning: true },
+    ]);
+    const status = await e2e
+      .asAdmin(api().get(`/api/orders/${id}/verification-status`))
+      .expect(200);
+    expect(status.body.status).toBe('COMPLETE');
+    // Uno de los dos ya estaba confirmado: el otro tampoco se guarda dos veces.
+    const again = await send({ entries }).expect(409);
+    expect(again.body.code).toBe('VERIFICATION_EXISTS');
   });
 
   it('refuses a procedure pending quote or rejected, and a disc never delivered', async () => {

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env.js';
 import { DiscsModule } from '../discs/index.js';
 import { OrdersModule } from '../orders/index.js';
 import { DiscDirectory, OrderDirectory } from './application/directories.js';
@@ -33,13 +35,22 @@ import { VerificationOverviewController } from './verification-overview.controll
         ReprocessRepository,
         OrderDirectory,
         DiscDirectory,
+        ConfigService,
       ],
       useFactory: (
         verifications: VerificationRepository,
         reprocesses: ReprocessRepository,
         orders: OrderDirectory,
         discs: DiscDirectory,
-      ) => new VerificationService(verifications, reprocesses, orders, discs),
+        config: ConfigService<Env, true>,
+      ) =>
+        new VerificationService(
+          verifications,
+          reprocesses,
+          orders,
+          discs,
+          config.get('LAB_TIMEZONE', { infer: true }),
+        ),
     },
     {
       provide: ReprocessService,

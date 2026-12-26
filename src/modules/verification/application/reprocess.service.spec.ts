@@ -42,6 +42,7 @@ const setup = async () => {
     reprocesses,
     orders,
     discs,
+    'America/Bogota',
     () => NOW,
   );
   const original = await verification.verify(

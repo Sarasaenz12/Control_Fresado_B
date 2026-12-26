@@ -2,6 +2,7 @@ import {
   BusinessRuleViolation,
   NotFound,
 } from '../../../common/errors/domain-error.js';
+import { localDay } from '../../../common/time/day-range.js';
 import { normalizeReason } from '../domain/reason.js';
 import { reasonRequired } from './reason-required.js';
 import {
@@ -14,8 +15,11 @@ import {
 import {
   areaWarning,
   discAreaOf,
+  findMillingProblem,
   findVerificationProblem,
   type Area,
+  type Authorization,
+  type VerificationProblem,
 } from '../domain/verification.js';
 import { DiscDirectory, OrderDirectory } from './directories.js';
 import { withOrderLabels, type OrderLabels } from './order-labels.js';
@@ -39,11 +43,31 @@ export interface VerificationView {
   areaWarning: boolean;
   verifiedById: string;
   verifiedAt: string;
+  /** Día real de fresado (`AAAA-MM-DD`); nulo si no se sabe. */
+  milledOn: string | null;
+  notes: string | null;
   /** Si se revirtió (nulo = vigente): el registro se conserva, pero ya no cuenta. */
   revertedAt: string | null;
   revertedById: string | null;
   revertReason: string | null;
 }
+
+export interface MillingEntry {
+  discId: string;
+  pieces: number;
+}
+
+/** Con qué discos se fresó un procedimiento y cuántas piezas válidas salieron de cada uno. */
+export interface MillingInput {
+  entries: MillingEntry[];
+  /** `AAAA-MM-DD`; sin él, no se sabe cuándo se fresó. */
+  milledOn?: string | null;
+  notes?: string;
+}
+
+const refuse = (problem: VerificationProblem | null) => {
+  if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
+};
 
 const ORDER_VERIFICATION_STATUSES: OrderVerificationStatus[] = [
   'PENDING',
@@ -97,6 +121,8 @@ const toView = (v: VerificationRecord): VerificationView => ({
   areaWarning: v.areaWarning,
   verifiedById: v.verifiedById,
   verifiedAt: v.verifiedAt.toISOString(),
+  milledOn: v.milledOn?.toISOString().slice(0, 10) ?? null,
+  notes: v.notes,
   revertedAt: v.revertedAt?.toISOString() ?? null,
   revertedById: v.revertedById,
   revertReason: v.revertReason,
@@ -112,15 +138,34 @@ export class VerificationService {
     private readonly reprocesses: ReprocessRepository,
     private readonly orders: OrderDirectory,
     private readonly discs: DiscDirectory,
+    /** Zona horaria del laboratorio: en ella se cuenta el día de fresado. */
+    private readonly timeZone: string,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /** Un solo disco, sin fecha ni observaciones. */
   async verify(
     orderId: string,
     procedureId: string,
-    input: { discId: string; pieces: number },
+    entry: MillingEntry,
     verifiedById: string,
   ): Promise<VerificationView> {
+    const [view] = await this.verifyMany(
+      orderId,
+      procedureId,
+      { entries: [entry] },
+      verifiedById,
+    );
+    return view;
+  }
+
+  /** Todos los discos con que se fresó un procedimiento, de una vez: se guardan todos o ninguno. */
+  async verifyMany(
+    orderId: string,
+    procedureId: string,
+    input: MillingInput,
+    verifiedById: string,
+  ): Promise<VerificationView[]> {
     const target = await this.orders.find(orderId, procedureId);
     if (!target) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
     if (!target.procedure) {
@@ -129,38 +174,61 @@ export class VerificationService {
         'PROCEDURE_NOT_FOUND',
       );
     }
-    const disc = await this.discs.find(input.discId);
-    if (!disc) throw new NotFound('El disco no existe.', 'DISC_NOT_FOUND');
-
-    const problem = findVerificationProblem({
-      authorization: target.procedure.authorization,
-      everDelivered: disc.everDelivered,
-    });
-    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
-
-    const discArea = discAreaOf(disc.series);
+    const { entries } = input;
+    const milledOn = input.milledOn ?? null;
+    const now = this.now();
+    refuse(
+      findMillingProblem({
+        discIds: entries.map((e) => e.discId),
+        milledOn,
+        today: localDay(now, this.timeZone),
+      }),
+    );
+    const { authorization } = target.procedure;
+    const discs = await Promise.all(
+      entries.map((e) => this.verifiableDisc(e.discId, authorization)),
+    );
     const discrepancy = await this.discrepancyAudit(
       orderId,
       procedureId,
-      (active) => [...active, { procedureId, pieces: input.pieces }],
+      (active) => [
+        ...active,
+        ...entries.map((e) => ({ procedureId, pieces: e.pieces })),
+      ],
       'Automática: al confirmar piezas fresadas.',
     );
-    return toView(
-      await this.verifications.create(
-        {
+    const created = await this.verifications.createMany(
+      entries.map(({ pieces }, i) => {
+        const discArea = discAreaOf(discs[i].series);
+        return {
           orderId,
           procedureId,
-          discId: disc.id,
-          pieces: input.pieces,
+          discId: discs[i].id,
+          pieces,
           discArea,
           orderArea: target.orderArea,
           areaWarning: areaWarning(discArea, target.orderArea),
           verifiedById,
-          verifiedAt: this.now(),
-        },
-        discrepancy,
-      ),
+          verifiedAt: now,
+          milledOn: milledOn === null ? null : new Date(milledOn),
+          notes: input.notes?.trim() || null,
+        };
+      }),
+      discrepancy,
     );
+    return created.map(toView);
+  }
+
+  private async verifiableDisc(id: string, authorization: Authorization) {
+    const disc = await this.discs.find(id);
+    if (!disc) throw new NotFound('El disco no existe.', 'DISC_NOT_FOUND');
+    refuse(
+      findVerificationProblem({
+        authorization,
+        everDelivered: disc.everDelivered,
+      }),
+    );
+    return disc;
   }
 
   /**

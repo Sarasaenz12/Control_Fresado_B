@@ -17,7 +17,11 @@ export function areaWarning(discArea: Area | null, orderArea: Area): boolean {
 }
 
 export interface VerificationProblem {
-  code: 'PROCEDURE_NOT_VERIFIABLE' | 'DISC_NOT_DELIVERED';
+  code:
+    | 'PROCEDURE_NOT_VERIFIABLE'
+    | 'DISC_NOT_DELIVERED'
+    | 'DISC_REPEATED'
+    | 'MILLED_IN_FUTURE';
   message: string;
 }
 
@@ -42,6 +46,30 @@ export function findVerificationProblem(input: {
     return {
       code: 'DISC_NOT_DELIVERED',
       message: 'Ese disco nunca se entregó a producción.',
+    };
+  }
+  return null;
+}
+
+/**
+ * Lo que se confirma junto: cada disco una sola vez (sus piezas van en una fila) y un día de fresado que ya pasó.
+ * Los días son del laboratorio (`AAAA-MM-DD`).
+ */
+export function findMillingProblem(input: {
+  discIds: string[];
+  milledOn: string | null;
+  today: string;
+}): VerificationProblem | null {
+  if (new Set(input.discIds).size !== input.discIds.length) {
+    return {
+      code: 'DISC_REPEATED',
+      message: 'Hay un disco repetido: suma sus piezas en una sola fila.',
+    };
+  }
+  if (input.milledOn !== null && input.milledOn > input.today) {
+    return {
+      code: 'MILLED_IN_FUTURE',
+      message: 'La fecha de fresado no puede ser posterior a hoy.',
     };
   }
   return null;
