@@ -20,7 +20,13 @@ import {
   DiscRepository,
   type DiscFilter,
   type DiscIntakeInfo,
+  type NewHistoricalDisc,
+  type OpenUse,
 } from './disc-repository.js';
+import {
+  findHistoricalDatesProblem,
+  type HistoricalInfo,
+} from '../domain/historical-disc.js';
 import { UserDirectory } from './user-directory.js';
 
 /** Lo único que sale por la API de un disco. */
@@ -73,7 +79,10 @@ export interface DiscUseView {
 
 /** De dónde salió un disco y por qué manos pasó. */
 export interface DiscHistoryView {
-  intake: DiscIntakeInfo;
+  /** Nulo si el disco es histórico: su compra no está documentada. */
+  intake: DiscIntakeInfo | null;
+  /** Lo que se sabe de antes de Vantia; nulo en los demás. */
+  historical: HistoricalInfo | null;
   /** Los más recientes primero. */
   uses: DiscUseView[];
 }
@@ -90,12 +99,14 @@ export interface NumberAvailability extends NumberSuggestion {
   reason: 'TAKEN' | 'BURNED' | null;
 }
 
+const numberOf = (d: DiscRecord) =>
+  d.series && d.sequence !== null
+    ? formatDiscNumber(d.series, d.sequence)
+    : null;
+
 const toView = (d: DiscRecord): DiscView => ({
   id: d.id,
-  number:
-    d.series && d.sequence !== null
-      ? formatDiscNumber(d.series, d.sequence)
-      : null,
+  number: numberOf(d),
   status: d.status,
   historicalCode: d.historicalCode,
   referenceId: d.referenceId,
@@ -123,7 +134,7 @@ export class DiscsService {
   /** El ingreso del disco y sus periodos de uso, con los nombres de las personas. */
   async history(id: string): Promise<DiscHistoryView> {
     await this.require(id);
-    const { intake, uses } = await this.discs.findHistory(id);
+    const { intake, historical, uses } = await this.discs.findHistory(id);
     const names = new Map<string, string>();
     const name = async (userId: string) => {
       if (!names.has(userId)) {
@@ -142,7 +153,28 @@ export class DiscsService {
         returnedBy: u.returnedById ? await name(u.returnedById) : null,
       });
     }
-    return { intake, uses: views };
+    return { intake, historical, uses: views };
+  }
+
+  /**
+   * Registra un disco que ya estaba en uso o retirado antes de Vantia. No suma existencias (nunca nace disponible) y
+   * lo que no se sabe queda vacío.
+   */
+  async registerHistorical(input: NewHistoricalDisc): Promise<DiscView> {
+    const problem = findHistoricalDatesProblem(
+      input.status,
+      input,
+      localDay(this.now(), this.timeZone),
+    );
+    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
+    const code = normalizeHistoricalCode(input.code);
+    if (input.number === null && code === null) {
+      throw new BusinessRuleViolation(
+        'Escribe el número o el código del disco.',
+        'DISC_NUMBER_REQUIRED',
+      );
+    }
+    return toView(await this.discs.registerHistorical({ ...input, code }));
   }
 
   /** El siguiente número de la serie. Es una sugerencia: quien asigna primero se lo queda, el otro recibe 409. */
@@ -323,7 +355,7 @@ export class DiscsService {
     const disc = await this.require(id);
     const open =
       disc.status === 'IN_USE' ? await this.discs.findOpenUse(id) : null;
-    if (!open || disc.series === null || disc.sequence === null) {
+    if (!open) {
       throw new BusinessRuleViolation(
         'Solo se devuelve un disco que está en uso.',
         'DISC_NOT_IN_USE',
@@ -331,7 +363,7 @@ export class DiscsService {
     }
     const problem = findReturnDateProblem(
       endDate,
-      localDay(open.deliveredAt, this.timeZone),
+      this.startDay(open),
       localDay(this.now(), this.timeZone),
     );
     if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
@@ -343,11 +375,17 @@ export class DiscsService {
     });
     return {
       discId: id,
-      number: formatDiscNumber(disc.series, disc.sequence),
+      number: numberOf(disc) ?? disc.historicalCode ?? '',
       status: updated.status,
       outcome,
       endDate,
     };
+  }
+
+  private startDay(open: OpenUse): string | null {
+    return 'deliveredAt' in open
+      ? localDay(open.deliveredAt, this.timeZone)
+      : open.deliveredOn;
   }
 
   private async require(id: string) {

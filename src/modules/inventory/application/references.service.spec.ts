@@ -57,6 +57,7 @@ describe('ReferencesService.create', () => {
       material: 'Zirconio',
       brand: 'Aidite',
       discType: 'Multicapa',
+      color: 'A2',
       minStock: 3,
       code: 'AID-98-18-A2',
       active: true,
