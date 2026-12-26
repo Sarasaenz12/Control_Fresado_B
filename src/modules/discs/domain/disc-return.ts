@@ -14,25 +14,22 @@ export interface ReturnDateProblem {
   message: string;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const dayOf = (date: Date) => date.toISOString().slice(0, 10);
-
 /**
- * La fecha final (`AAAA-MM-DD`) no puede ser anterior al día de la entrega ni posterior a hoy.
- * Se tolera un día de más por la zona horaria (el servidor cuenta en UTC). Devuelve el problema o null.
+ * La fecha final no puede ser anterior al día de la entrega ni posterior a hoy. Los tres son días del laboratorio
+ * (`AAAA-MM-DD`), no de UTC: de noche en Bogotá, en UTC ya es el día siguiente. Devuelve el problema o null.
  */
 export function findReturnDateProblem(
   endDate: string,
-  deliveredAt: Date,
-  now: Date,
+  deliveredOn: string,
+  today: string,
 ): ReturnDateProblem | null {
-  if (endDate < dayOf(deliveredAt)) {
+  if (endDate < deliveredOn) {
     return {
       code: 'END_DATE_BEFORE_DELIVERY',
       message: 'La fecha final no puede ser anterior a la entrega.',
     };
   }
-  if (endDate > dayOf(new Date(now.getTime() + DAY_MS))) {
+  if (endDate > today) {
     return {
       code: 'END_DATE_IN_FUTURE',
       message: 'La fecha final no puede estar en el futuro.',

@@ -3,6 +3,7 @@ import {
   Conflict,
   NotFound,
 } from '../../../common/errors/domain-error.js';
+import { localDay } from '../../../common/time/day-range.js';
 import type { DiscRecord } from '../domain/disc.js';
 import {
   findReturnDateProblem,
@@ -105,6 +106,8 @@ export class DiscsService {
   constructor(
     private readonly discs: DiscRepository,
     private readonly users: UserDirectory,
+    /** Zona horaria del laboratorio: en ella se cuentan los días de entrega y devolución. */
+    private readonly timeZone: string,
     /** Reloj inyectable: las pruebas fijan la hora. */
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -328,8 +331,8 @@ export class DiscsService {
     }
     const problem = findReturnDateProblem(
       endDate,
-      open.deliveredAt,
-      this.now(),
+      localDay(open.deliveredAt, this.timeZone),
+      localDay(this.now(), this.timeZone),
     );
     if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
     const updated = await this.discs.returnDisc({
