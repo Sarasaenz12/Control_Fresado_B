@@ -10,7 +10,8 @@ Una **orden** es el trabajo que llega al laboratorio: cliente, área, prioridad,
 | `client` | El cliente que la envía. **Sin datos de pacientes** |
 | `area` | `LAB` (laboratorio) o `CLINIC` (clínica). Las importadas son laboratorio |
 | `priority` | `NORMAL` (3 días) o `PRIME` (1 día hábil). `PRIME` suma 30 % al precio (ver «Precio de la orden») |
-| `paymentStatus` | `PENDING`, `PARTIAL`, `PAID` o `null` (no informado). **Informativo: nunca autoriza ni bloquea** |
+| `paymentStatus` | `PENDING`, `PARTIAL` o `PAID`, según sus abonos o, si no hay, según el formulario. **Nunca autoriza ni bloquea** (ver `pagos.md`) |
+| `balance` | Lo pagado, lo que falta, lo que falta para el 50 % y lo que habría que devolver |
 | `procedures[]` | `workType`, `pieces` (unidad = pieza, no diente), `teeth`, `color` y `authorization` |
 | `missingInfo` | Qué le falta a la orden («Falta información»); `null` = nada. Solo avisa |
 | `cancellation` | `{ at, reason }` si está cancelada; `null` si no |
@@ -63,7 +64,7 @@ El cambio de área y la autorización están abajo.
 - **Cliente:** `clientId` de la lista de clientes (`clientes.md`), o `client` con el nombre escrito; exactamente uno (`400` si van los dos o ninguno). La orden copia el nombre de la ficha y lo conserva aunque la ficha cambie. Un cliente apagado no se puede elegir (`422 CLIENT_INACTIVE`). Las órdenes viejas y las del Sheet tienen `clientId: null`.
 - **Prioridad:** `NORMAL` si no se indica.
 - **Atómica:** la orden y sus procedimientos se crean juntos o no se crea nada. Con dos peticiones simultáneas del mismo número gana una.
-- El estado de pago queda sin informar (`null`).
+- El estado de pago nace `PENDING`: todavía no hay abonos.
 
 ## Autorización por procedimiento
 

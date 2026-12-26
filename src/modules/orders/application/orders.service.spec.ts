@@ -110,6 +110,14 @@ describe('OrdersService', () => {
       area: 'LAB',
       priority: 'NORMAL',
       paymentStatus: 'PARTIAL',
+      balance: {
+        paid: 0,
+        due: 0,
+        toHalf: 0,
+        toReturn: 0,
+        totalIsFinal: false,
+        reported: true,
+      },
       receivedAt: '2026-12-10T10:00:00.000Z',
       dueDate: '2026-12-15', // jueves + 3 días hábiles
       missingInfo: null,
@@ -311,7 +319,7 @@ describe('OrdersService.create', () => {
       client: 'Cliente Demo',
       area: 'CLINIC',
       priority: 'NORMAL',
-      paymentStatus: null,
+      paymentStatus: 'PENDING',
       receivedAt: '2026-12-11T15:00:00.000Z',
       countablePieces: 2,
       pendingQuote: false,

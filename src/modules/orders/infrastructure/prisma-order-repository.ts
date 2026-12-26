@@ -51,6 +51,7 @@ const withProcedures = {
     },
     orderBy: { id: 'asc' },
   },
+  payments: { where: { voidedAt: null }, select: { amount: true } },
 } satisfies Prisma.OrderInclude;
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof withProcedures }>;
@@ -64,6 +65,7 @@ const toRecord = (row: OrderRow): OrderRecord => ({
   area: row.area,
   priority: row.priority,
   paymentStatus: row.paymentStatus,
+  paid: row.payments.reduce((sum, p) => sum + p.amount, 0),
   receivedAt: row.receivedAt,
   missingInfo: row.missingInfo,
   // Las tres columnas de la cancelación se escriben juntas: basta mirar la fecha.

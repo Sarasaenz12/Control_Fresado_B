@@ -125,6 +125,7 @@ describe('Orders (e2e)', () => {
     });
     expect(keysOf(res.body)).toEqual([
       'area',
+      'balance',
       'cancellation',
       'client',
       'clientId',
@@ -173,7 +174,7 @@ describe('Orders (e2e)', () => {
         number: '00041',
         area: 'CLINIC',
         priority: 'NORMAL',
-        paymentStatus: null,
+        paymentStatus: 'PENDING',
         countablePieces: 5,
         pendingQuote: false,
       });
