@@ -295,6 +295,8 @@ enum ClientType {
 /// Ficha del cliente. Puede no tener cuenta en el portal. No se borra: se apaga.
 model Client {
   id        String     @id @default(uuid())
+  /// `CD001` doctores, `CT001` técnicos-clientes: lo asigna Vantia, no cambia ni se reutiliza.
+  code      String     @unique
   name      String
   type      ClientType
   /// Solo doctores; únicamente dígitos.

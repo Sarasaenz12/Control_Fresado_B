@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Conflict } from '../../../../common/errors/domain-error.js';
-import type { ClientData, ClientRecord } from '../../domain/client.js';
+import {
+  nextClientCode,
+  type ClientData,
+  type ClientRecord,
+} from '../../domain/client.js';
 import { ClientRepository, type ClientPatch } from '../client-repository.js';
 
 /** Clientes en memoria para las pruebas, con la misma regla de correo único que la base. */
@@ -16,7 +20,13 @@ export class InMemoryClients extends ClientRepository {
   }
 
   create(data: ClientData) {
-    return this.save({ id: randomUUID(), ...data, active: true });
+    const codes = [...this.rows.values()].map((c) => c.code);
+    return this.save({
+      id: randomUUID(),
+      code: nextClientCode(data.type, codes),
+      ...data,
+      active: true,
+    });
   }
 
   update(id: string, patch: ClientPatch) {

@@ -17,7 +17,12 @@ export class InMemoryClientsRegistry extends ClientsRegistry {
   create(data: ClientData) {
     if ([...this.rows.values()].some((c) => c.email === data.email))
       return Promise.reject(new Conflict('Repetido', 'CLIENT_EMAIL_EXISTS'));
-    const client = { ...data, id: randomUUID(), active: true };
+    const client = {
+      ...data,
+      id: randomUUID(),
+      code: `CD${this.rows.size + 1}`,
+      active: true,
+    };
     this.rows.set(client.id, client);
     return Promise.resolve(client);
   }

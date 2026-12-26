@@ -7,10 +7,11 @@ import {
   ClientRepository,
   type ClientPatch,
 } from '../application/client-repository.js';
-import type { ClientData } from '../domain/client.js';
+import { nextClientCode, type ClientData } from '../domain/client.js';
 
 const select = {
   id: true,
+  code: true,
   name: true,
   type: true,
   rethus: true,
@@ -36,12 +37,22 @@ export class PrismaClientRepository extends ClientRepository {
 
   create(data: ClientData) {
     return this.write(async (tx) => {
-      const client = await tx.client.create({ data, select });
+      // Una alta a la vez: dos clientes nuevos al tiempo no reciben el mismo código.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('client-code'))`;
+      const used = await tx.client.findMany({ select: { code: true } });
+      const code = nextClientCode(
+        data.type,
+        used.map((c) => c.code),
+      );
+      const client = await tx.client.create({
+        data: { ...data, code },
+        select,
+      });
       await writeAudit(tx, {
         action: 'CLIENT_CREATED',
         entity: 'Client',
         entityId: client.id,
-        after: { ...data },
+        after: { code, ...data },
       });
       return client;
     });

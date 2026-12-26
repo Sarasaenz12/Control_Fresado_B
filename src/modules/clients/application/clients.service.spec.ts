@@ -21,6 +21,7 @@ describe('ClientsService', () => {
   it('adds a client without email, active from the start', async () => {
     expect(await setup().create(input({ name: ' Dra.  Prueba ' }))).toEqual({
       id: expect.any(String),
+      code: 'CD001',
       name: 'Dra. Prueba',
       type: 'DOCTOR',
       rethus: null,
@@ -52,6 +53,14 @@ describe('ClientsService', () => {
       clinic: 'Clínica Demo',
       active: false,
     });
+  });
+
+  it('keeps the code when the client changes type', async () => {
+    const service = setup();
+    const { id } = await service.create(input());
+    expect(
+      await service.update(id, { type: 'DENTAL_TECHNICIAN' }),
+    ).toMatchObject({ type: 'DENTAL_TECHNICIAN', code: 'CD001' });
   });
 
   it('checks the whole record after a change, not only what was sent', async () => {

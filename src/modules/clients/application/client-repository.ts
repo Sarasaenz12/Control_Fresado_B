@@ -3,7 +3,7 @@ import { matchClientByName } from '../domain/match-name.js';
 import type { ClientsLookup } from './clients-lookup.js';
 import type { ClientsRegistry } from './clients-registry.js';
 
-export type ClientPatch = Partial<Omit<ClientRecord, 'id'>>;
+export type ClientPatch = Partial<Omit<ClientRecord, 'id' | 'code'>>;
 
 /** Clientes guardados. Un correo repetido responde `Conflict` (`CLIENT_EMAIL_EXISTS`). */
 export abstract class ClientRepository

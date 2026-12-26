@@ -45,7 +45,7 @@ describe('Price of an order (e2e)', () => {
       })
       .expect(201);
     const client = await e2e.prisma.client.create({
-      data: { name: 'Dra. Demo', type: 'DOCTOR' },
+      data: { code: 'CD001', name: 'Dra. Demo', type: 'DOCTOR' },
     });
     order = (
       await leidy(api().post('/api/orders'))
