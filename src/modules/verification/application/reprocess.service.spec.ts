@@ -84,6 +84,32 @@ describe('ReprocessService.register', () => {
     expect(await service.list('o1')).toHaveLength(1);
   });
 
+  it('records several discs at once, all or none', async () => {
+    const { service, reprocesses, original } = await setup();
+    const many = (discIds: string[]) =>
+      service.registerMany(
+        'o1',
+        'crown',
+        {
+          originalVerificationId: original.id,
+          reason: 'Se fracturó',
+          entries: discIds.map((discId) => ({ discId, pieces: 1 })),
+        },
+        'camila',
+      );
+    await expect(many(['d1', 'fresh'])).rejects.toMatchObject({
+      code: 'DISC_NOT_DELIVERED',
+    });
+    await expect(many(['d1', 'd1'])).rejects.toMatchObject({
+      code: 'DISC_REPEATED',
+    });
+    expect(reprocesses.rows).toHaveLength(0);
+    expect(await many(['d1', 'd2'])).toMatchObject([
+      { discId: 'd1', reason: 'Se fracturó' },
+      { discId: 'd2', reason: 'Se fracturó' },
+    ]);
+  });
+
   it('keeps the original milling untouched', async () => {
     const { service, verifications, original, input } = await setup();
     await service.register('o1', 'crown', input, 'camila');

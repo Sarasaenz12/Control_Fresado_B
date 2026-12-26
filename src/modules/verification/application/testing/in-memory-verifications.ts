@@ -152,16 +152,16 @@ export class InMemoryDiscDirectory extends DiscDirectory {
 export class InMemoryReprocesses extends ReprocessRepository {
   readonly rows: ReprocessRecord[] = [];
 
-  create(input: NewReprocess) {
-    const row = {
-      id: `rep-${this.rows.length + 1}`,
+  createMany(inputs: NewReprocess[]) {
+    const created = inputs.map((input, i) => ({
+      id: `rep-${this.rows.length + i + 1}`,
       ...input,
       revertedAt: null,
       revertedById: null,
       revertReason: null,
-    };
-    this.rows.push(row);
-    return Promise.resolve({ ...row });
+    }));
+    this.rows.push(...created);
+    return Promise.resolve(created.map((r) => ({ ...r })));
   }
 
   listByOrder(orderId: string) {

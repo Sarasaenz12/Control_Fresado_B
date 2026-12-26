@@ -25,7 +25,8 @@ export type NewReprocess = Omit<
 
 /** Puerto de persistencia de reprocesos (Prisma en producción, memoria en las pruebas). */
 export abstract class ReprocessRepository {
-  abstract create(input: NewReprocess): Promise<ReprocessRecord>;
+  /** Guarda todos o ninguno. */
+  abstract createMany(inputs: NewReprocess[]): Promise<ReprocessRecord[]>;
   /** De la orden, en el orden en que se registraron. */
   abstract listByOrder(orderId: string): Promise<ReprocessRecord[]>;
   /** Todos, vigentes y revertidos, los más recientes primero. */

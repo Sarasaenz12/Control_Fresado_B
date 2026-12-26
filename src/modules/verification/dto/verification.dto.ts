@@ -29,6 +29,12 @@ export const reprocessSchema = z.object({
 });
 export type ReprocessDto = z.infer<typeof reprocessSchema>;
 
+/** Un reproceso hecho con uno o varios discos. */
+export const reprocessMillingSchema = reprocessSchema
+  .omit({ discId: true, pieces: true })
+  .extend({ entries: z.array(verifySchema).min(1).max(20) });
+export type ReprocessMillingDto = z.infer<typeof reprocessMillingSchema>;
+
 export const revertSchema = z.object({
   /** Obligatorio; el servicio lo limpia y valida (3 a 200 caracteres). */
   reason: z.string().max(1000),

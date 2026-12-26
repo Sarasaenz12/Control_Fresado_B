@@ -467,6 +467,33 @@ describe('Milling verification (e2e)', () => {
       ).id;
     });
 
+    it('records a reprocess done with several discs, all or none', async () => {
+      const { id, procedures } = await createOrder('00043', 'LAB', [
+        { workType: 'Corona', pieces: 2 },
+      ]);
+      const url = `/api/orders/${id}/procedures/${procedures[0].id}`;
+      const [milled] = (
+        await e2e
+          .asAdmin(api().post(`${url}/milling`))
+          .send({ entries: [{ discId: delivered.lab, pieces: 2 }] })
+          .expect(201)
+      ).body;
+      const send = (discIds: string[]) =>
+        e2e.asAdmin(api().post(`${url}/reprocess-milling`)).send({
+          originalVerificationId: milled.id,
+          reason: 'Se fracturaron',
+          entries: discIds.map((discId) => ({ discId, pieces: 1 })),
+        });
+      await e2e.asTech(api().post(`${url}/reprocess-milling`)).expect(403);
+      await send([delivered.lab, unsent]).expect(422);
+      const list = () =>
+        e2e.asAdmin(api().get(`/api/orders/${id}/reprocesses`)).expect(200);
+      expect((await list()).body).toEqual([]);
+      const saved = await send([delivered.lab, delivered.clinic]).expect(201);
+      expect(saved.body).toHaveLength(2);
+      expect((await list()).body).toHaveLength(2);
+    });
+
     it('records the reprocess with its reason, leaves the original milling untouched and does not add valid pieces', async () => {
       const before = await e2e
         .asAdmin(api().get(`/api/orders/${order.id}/verification-status`))
@@ -570,7 +597,9 @@ describe('Milling verification (e2e)', () => {
         (await reprocess(order.id, procedureId('Apoyo'), ok).expect(404)).body
           .code,
       ).toBe('VERIFICATION_NOT_FOUND');
-      expect(await e2e.prisma.reprocess.count()).toBe(1);
+      expect(
+        await e2e.prisma.reprocess.count({ where: { orderId: order.id } }),
+      ).toBe(1);
     });
 
     it('is closed to technicians and anonymous, and 404 for an unknown order', async () => {

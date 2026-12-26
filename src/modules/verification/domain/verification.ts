@@ -51,26 +51,25 @@ export function findVerificationProblem(input: {
   return null;
 }
 
-/**
- * Lo que se confirma junto: cada disco una sola vez (sus piezas van en una fila) y un día de fresado que ya pasó.
- * Los días son del laboratorio (`AAAA-MM-DD`).
- */
-export function findMillingProblem(input: {
-  discIds: string[];
-  milledOn: string | null;
-  today: string;
-}): VerificationProblem | null {
-  if (new Set(input.discIds).size !== input.discIds.length) {
-    return {
-      code: 'DISC_REPEATED',
-      message: 'Hay un disco repetido: suma sus piezas en una sola fila.',
-    };
-  }
-  if (input.milledOn !== null && input.milledOn > input.today) {
-    return {
-      code: 'MILLED_IN_FUTURE',
-      message: 'La fecha de fresado no puede ser posterior a hoy.',
-    };
-  }
-  return null;
+/** En lo que se registra junto, cada disco va una sola vez: sus piezas van en una fila. */
+export function findRepeatedDisc(
+  discIds: string[],
+): VerificationProblem | null {
+  if (new Set(discIds).size === discIds.length) return null;
+  return {
+    code: 'DISC_REPEATED',
+    message: 'Hay un disco repetido: suma sus piezas en una sola fila.',
+  };
+}
+
+/** El día real de fresado ya pasó o es hoy. Los días son del laboratorio (`AAAA-MM-DD`); nulo = no se sabe. */
+export function findFutureMilling(
+  milledOn: string | null,
+  today: string,
+): VerificationProblem | null {
+  if (milledOn === null || milledOn <= today) return null;
+  return {
+    code: 'MILLED_IN_FUTURE',
+    message: 'La fecha de fresado no puede ser posterior a hoy.',
+  };
 }

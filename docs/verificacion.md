@@ -48,6 +48,7 @@ Un **reproceso** es rehacer una pieza ya verificada. Solo Camila.
 | Ruta | Qué hace |
 |---|---|
 | `POST /api/orders/:orderId/procedures/:procedureId/reprocesses` | `{ originalVerificationId, discId, pieces, reason }` |
+| `POST /api/orders/:orderId/procedures/:procedureId/reprocess-milling` | `{ originalVerificationId, reason, entries: [{ discId, pieces }] }`: un reproceso hecho con **varios discos**, de una vez (todos o ninguno, sin repetir disco) |
 | `GET /api/orders/:orderId/reprocesses` | Reprocesos de la orden, en el orden en que se registraron |
 
 - **El motivo es obligatorio** (3 a 200 caracteres, se limpian los espacios): `REPROCESS_REASON_REQUIRED`.

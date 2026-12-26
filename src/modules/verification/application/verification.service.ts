@@ -6,6 +6,11 @@ import { localDay } from '../../../common/time/day-range.js';
 import { normalizeReason } from '../domain/reason.js';
 import { reasonRequired } from './reason-required.js';
 import {
+  refuse,
+  verifiableDisc,
+  type MillingEntry,
+} from './verifiable-disc.js';
+import {
   assessOrder,
   discrepancyChange,
   type LineAssessment,
@@ -15,11 +20,10 @@ import {
 import {
   areaWarning,
   discAreaOf,
-  findMillingProblem,
-  findVerificationProblem,
+  findFutureMilling,
+  findRepeatedDisc,
   type Area,
   type Authorization,
-  type VerificationProblem,
 } from '../domain/verification.js';
 import { DiscDirectory, OrderDirectory } from './directories.js';
 import { withOrderLabels, type OrderLabels } from './order-labels.js';
@@ -52,11 +56,6 @@ export interface VerificationView {
   revertReason: string | null;
 }
 
-export interface MillingEntry {
-  discId: string;
-  pieces: number;
-}
-
 /** Con qué discos se fresó un procedimiento y cuántas piezas válidas salieron de cada uno. */
 export interface MillingInput {
   entries: MillingEntry[];
@@ -64,10 +63,6 @@ export interface MillingInput {
   milledOn?: string | null;
   notes?: string;
 }
-
-const refuse = (problem: VerificationProblem | null) => {
-  if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
-};
 
 const ORDER_VERIFICATION_STATUSES: OrderVerificationStatus[] = [
   'PENDING',
@@ -177,16 +172,11 @@ export class VerificationService {
     const { entries } = input;
     const milledOn = input.milledOn ?? null;
     const now = this.now();
-    refuse(
-      findMillingProblem({
-        discIds: entries.map((e) => e.discId),
-        milledOn,
-        today: localDay(now, this.timeZone),
-      }),
-    );
+    refuse(findRepeatedDisc(entries.map((e) => e.discId)));
+    refuse(findFutureMilling(milledOn, localDay(now, this.timeZone)));
     const { authorization } = target.procedure;
     const discs = await Promise.all(
-      entries.map((e) => this.verifiableDisc(e.discId, authorization)),
+      entries.map((e) => verifiableDisc(this.discs, e.discId, authorization)),
     );
     const discrepancy = await this.discrepancyAudit(
       orderId,
@@ -217,18 +207,6 @@ export class VerificationService {
       discrepancy,
     );
     return created.map(toView);
-  }
-
-  private async verifiableDisc(id: string, authorization: Authorization) {
-    const disc = await this.discs.find(id);
-    if (!disc) throw new NotFound('El disco no existe.', 'DISC_NOT_FOUND');
-    refuse(
-      findVerificationProblem({
-        authorization,
-        everDelivered: disc.everDelivered,
-      }),
-    );
-    return disc;
   }
 
   /**
