@@ -44,7 +44,11 @@ export interface ReprocessInput {
 }
 
 /** Un reproceso con su orden y su procedimiento, para las listas de varias órdenes. */
-export type ReprocessListItem = ReprocessView & OrderLabels;
+export type ReprocessListItem = ReprocessView &
+  OrderLabels & {
+    /** Disco del fresado que se repitió. */
+    originalDiscId: string | null;
+  };
 
 const toView = (r: ReprocessRecord): ReprocessView => ({
   id: r.id,
@@ -181,20 +185,22 @@ export class ReprocessService {
 
   /** Todos los reprocesos, vigentes y revertidos, los más recientes primero, con su orden y su procedimiento. */
   async listAll(): Promise<ReprocessListItem[]> {
-    return withOrderLabels(
-      await this.reprocesses.listAll(),
-      this.orders,
-      toView,
-    );
+    return this.toListItems(await this.reprocesses.listAll());
   }
 
   /** Los reprocesos hechos con un disco (su ficha), los más recientes primero, con su orden. */
   async listByDisc(discId: string): Promise<ReprocessListItem[]> {
-    return withOrderLabels(
-      await this.reprocesses.listByDisc(discId),
-      this.orders,
-      toView,
-    );
+    return this.toListItems(await this.reprocesses.listByDisc(discId));
+  }
+
+  private async toListItems(rows: ReprocessRecord[]) {
+    const discs = await this.verifications.findDiscIds([
+      ...new Set(rows.map((r) => r.originalVerificationId)),
+    ]);
+    return withOrderLabels(rows, this.orders, (r) => ({
+      ...toView(r),
+      originalDiscId: discs.get(r.originalVerificationId) ?? null,
+    }));
   }
 
   async list(orderId: string): Promise<ReprocessView[]> {

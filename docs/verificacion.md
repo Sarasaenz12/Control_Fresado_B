@@ -41,6 +41,8 @@ Estado de la orden (`status`): `NOT_REQUIRED` (todo rechazado) · `DISCREPANCIES
 
 `progress`: piezas pedidas (**sin contar los rechazados**, que no cuentan para el avance: la orden puede cerrarse sin ellos), piezas válidas, procedimientos verificados / por fresar y porcentaje. Los reprocesos (#34) no suman aquí.
 
+**De todas las órdenes** (solo `ADMIN`): `GET /api/discrepancies` da las abiertas, con `detectedAt` (nulo si no quedó en el historial, por ejemplo al cambiar las piezas de la orden). `GET /api/discrepancies/resolved` da las que ya se corrigieron, con las cantidades que tenían, `detectedAt` y `resolvedAt` (26-dic-2026). Salen de la bitácora (`DISCREPANCY_DETECTED`/`DISCREPANCY_RESOLVED`): no hay una tabla aparte. `GET /api/reprocesses` trae `originalDiscId`, el disco del fresado que se repitió.
+
 ## Reprocesos (RF-012)
 
 Un **reproceso** es rehacer una pieza ya verificada. Solo Camila.

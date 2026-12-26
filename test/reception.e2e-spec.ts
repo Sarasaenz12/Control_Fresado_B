@@ -40,6 +40,7 @@ describe('Reception role (e2e)', () => {
     '/api/inventory/intakes',
     '/api/inventory/references',
     '/api/discrepancies',
+    '/api/discrepancies/resolved',
     '/api/reprocesses',
     '/api/verification/overview',
     '/api/audit',

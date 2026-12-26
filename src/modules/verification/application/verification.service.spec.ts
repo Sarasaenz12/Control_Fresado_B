@@ -354,6 +354,7 @@ describe('VerificationService.discrepancies', () => {
         valid: 4,
         difference: 1,
         discrepancy: 'EXCESS',
+        detectedAt: expect.any(String),
       },
       {
         orderId: 'lab-order',
@@ -366,6 +367,7 @@ describe('VerificationService.discrepancies', () => {
         valid: 2,
         difference: -1,
         discrepancy: 'SHORTAGE',
+        detectedAt: expect.any(String),
       },
     ]);
   });
@@ -392,6 +394,36 @@ describe('VerificationService.discrepancies', () => {
     );
 
     expect(await service.discrepancies()).toEqual([]);
+  });
+});
+
+describe('VerificationService.resolvedDiscrepancies', () => {
+  it('lists what was corrected with the amounts it had, and when it appeared', async () => {
+    const { service } = setup();
+    const verify = (discId: string, pieces: number) =>
+      service.verify('lab-order', 'crown', { discId, pieces }, 'camila');
+    await verify('zr-228', 2);
+    expect(await service.resolvedDiscrepancies()).toEqual([]);
+
+    await verify('j-01', 1);
+
+    expect(await service.discrepancies()).toEqual([]);
+    expect(await service.resolvedDiscrepancies()).toEqual([
+      {
+        orderId: 'lab-order',
+        orderNumber: 'lab-order',
+        client: 'Cliente',
+        area: 'LAB',
+        procedureId: 'crown',
+        workType: 'Corona',
+        requested: 3,
+        valid: 2,
+        difference: -1,
+        discrepancy: 'SHORTAGE',
+        detectedAt: '2026-12-01T00:00:00.000Z',
+        resolvedAt: '2026-12-02T00:00:00.000Z',
+      },
+    ]);
   });
 });
 

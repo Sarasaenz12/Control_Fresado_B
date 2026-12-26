@@ -26,6 +26,15 @@ export class VerificationOverviewController {
     return this.verification.discrepancies();
   }
 
+  @Get('discrepancies/resolved')
+  @ApiOperation({
+    summary:
+      'Discrepancias que ya se corrigieron, la más reciente primero, con las cantidades que tenían',
+  })
+  resolvedDiscrepancies() {
+    return this.verification.resolvedDiscrepancies();
+  }
+
   @Get('verification/overview')
   @ApiOperation({
     summary:

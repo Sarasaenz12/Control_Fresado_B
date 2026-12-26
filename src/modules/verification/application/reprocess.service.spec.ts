@@ -217,6 +217,8 @@ describe('ReprocessService.listAll', () => {
       area: 'LAB',
       workType: 'Corona',
       reason: 'Color equivocado',
+      discId: 'd2',
+      originalDiscId: original.discId,
     });
     expect(all[1]).toMatchObject({ revertReason: 'Registro duplicado' });
   });

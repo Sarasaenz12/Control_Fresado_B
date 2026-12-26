@@ -31,6 +31,7 @@ import { ReprocessRepository } from './reprocess-repository.js';
 import {
   VerificationRepository,
   type VerificationRecord,
+  type DiscrepancyEvent,
 } from './verification-repository.js';
 
 /** Lo único que sale por la API de una verificación. */
@@ -103,6 +104,19 @@ export interface DiscrepancyView {
   /** `valid - requested`: negativo = faltan, positivo = sobran. */
   difference: number;
   discrepancy: NonNullable<LineAssessment['discrepancy']>;
+  /** Cuándo apareció; nulo si no quedó en el historial (por ejemplo, al cambiar las piezas de la orden). */
+  detectedAt: string | null;
+}
+
+/** Una discrepancia que ya se corrigió, con las cantidades que tenía. */
+export interface ResolvedDiscrepancyView extends DiscrepancyView {
+  resolvedAt: string;
+}
+
+/** Cuándo apareció la discrepancia de un trabajo: su último cambio (la lista va del más reciente al más antiguo). */
+function detectionOf(events: DiscrepancyEvent[], procedureId: string) {
+  const last = events.find((e) => e.procedureId === procedureId);
+  return last?.action === 'DISCREPANCY_DETECTED' ? last.at.toISOString() : null;
 }
 
 const toView = (v: VerificationRecord): VerificationView => ({
@@ -283,7 +297,11 @@ export class VerificationService {
    * confirmar la pieza que faltaba. Por número de orden, la más antigua primero.
    */
   async discrepancies(): Promise<DiscrepancyView[]> {
-    return (await this.assessAll())
+    const [all, events] = await Promise.all([
+      this.assessAll(),
+      this.verifications.listDiscrepancyEvents(),
+    ]);
+    return all
       .flatMap(({ order, assessment }) =>
         assessment.lines
           .filter((l) => l.discrepancy !== null)
@@ -298,9 +316,47 @@ export class VerificationService {
             valid: l.valid,
             difference: l.difference,
             discrepancy: l.discrepancy!,
+            detectedAt: detectionOf(events, l.procedureId),
           })),
       )
       .sort((a, b) => a.orderNumber.localeCompare(b.orderNumber));
+  }
+
+  /**
+   * Las que ya se corrigieron, según el historial, la más reciente primero. Una que se corrigió y volvió a aparecer sale
+   * también entre las abiertas; las de trabajos que ya no están en su orden se omiten.
+   */
+  async resolvedDiscrepancies(): Promise<ResolvedDiscrepancyView[]> {
+    const [orders, events] = await Promise.all([
+      this.orders.listAll(),
+      this.verifications.listDiscrepancyEvents(),
+    ]);
+    const works = new Map(
+      orders.flatMap((order) =>
+        order.procedures.map((p) => [p.id, { order, p }] as const),
+      ),
+    );
+    return events.flatMap(({ action, procedureId, before, at }, i) => {
+      const work = works.get(procedureId);
+      if (action !== 'DISCREPANCY_RESOLVED' || !work || !before.discrepancy)
+        return [];
+      return [
+        {
+          orderId: work.order.id,
+          orderNumber: work.order.number,
+          client: work.order.client,
+          area: work.order.area,
+          procedureId,
+          workType: work.p.workType,
+          requested: before.requested,
+          valid: before.valid,
+          difference: before.difference,
+          discrepancy: before.discrepancy,
+          detectedAt: detectionOf(events.slice(i + 1), procedureId),
+          resolvedAt: at.toISOString(),
+        },
+      ];
+    });
   }
 
   /**
