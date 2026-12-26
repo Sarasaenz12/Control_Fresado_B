@@ -917,6 +917,55 @@
         ]
       }
     },
+    "/api/inventory/stock/minimum": {
+      "get": {
+        "operationId": "StockController_minimum",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mínimo general: el de las referencias sin uno propio",
+        "tags": [
+          "inventory"
+        ]
+      },
+      "put": {
+        "operationId": "StockController_setMinimum",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "minStock": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  }
+                },
+                "required": [
+                  "minStock"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Cambia el mínimo general (null lo quita)",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
     "/api/inventory/import/preview": {
       "post": {
         "operationId": "InventoryImportController_preview",

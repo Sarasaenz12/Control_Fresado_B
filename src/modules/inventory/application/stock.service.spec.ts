@@ -51,6 +51,7 @@ async function setup() {
   return {
     service: new StockService(references, stock, catalogs),
     references,
+    stock,
     zr98,
     zr95,
     pm98,
@@ -72,6 +73,7 @@ describe('StockService.list', () => {
       inUse: 1,
       retired: 4,
       minStock: 3,
+      usesGeneralMin: false,
       lowStock: true,
     });
   });
@@ -86,6 +88,29 @@ describe('StockService.list', () => {
       minStock: null,
       lowStock: false,
     });
+  });
+
+  it('uses the general minimum only where the reference has none of its own', async () => {
+    const { service, references, zr95, pm98 } = await setup();
+    expect(await service.generalMinimum()).toEqual({ minStock: null });
+    await service.setGeneralMinimum(6);
+    expect(await service.generalMinimum()).toEqual({ minStock: 6 });
+    const row = async (id: string) =>
+      (await service.list({})).find((r) => r.referenceId === id);
+    expect(await row(zr95.id)).toMatchObject({
+      minStock: 6,
+      usesGeneralMin: true,
+      lowStock: true,
+    });
+    // El propio manda, aunque sea menor.
+    expect(await row(pm98.id)).toMatchObject({
+      minStock: 2,
+      usesGeneralMin: false,
+      lowStock: false,
+    });
+    // Un 0 propio deja la referencia sin aviso.
+    await references.update(zr95.id, { minStock: 0 });
+    expect(await row(zr95.id)).toMatchObject({ minStock: 0, lowStock: false });
   });
 
   it('does not warn when available meets the minimum', async () => {
