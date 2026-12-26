@@ -61,11 +61,9 @@ describe('Quotes (e2e)', () => {
   });
   afterAll(() => e2e.close());
 
-  it('waits without a value, and moves once the client accepts', async () => {
+  it('is made while it waits, and is charged once the client accepts', async () => {
     expect(await waiting()).toBe(1);
-    expect((await move('Barra', 'IN_PRODUCTION').expect(422)).body.code).toBe(
-      'PROCEDURE_NOT_AUTHORIZED',
-    );
+    await move('Barra', 'IN_PRODUCTION').expect(200);
     await leidy(api().put(quote('Barra')))
       .send({ unitPrice: 900_000 })
       .expect(200);
@@ -73,7 +71,6 @@ describe('Quotes (e2e)', () => {
       .send({ answer: 'ACCEPTED' })
       .expect(200);
     expect((body as Order).pricing.total).toBe(900_000);
-    await move('Barra', 'IN_PRODUCTION').expect(200);
   });
 
   it('a new value after the answer waits again and does not stop the work', async () => {

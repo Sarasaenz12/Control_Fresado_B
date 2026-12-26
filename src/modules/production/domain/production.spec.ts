@@ -72,16 +72,16 @@ describe('findMoveProblem', () => {
   it('lets an authorized procedure move', () => {
     expect(findMoveProblem(base)).toBeNull();
   });
-  it.each(['PENDING_QUOTE', 'REJECTED'] as const)(
-    'a %s procedure does not move, for anyone',
-    (authorization) => {
-      for (const role of ['ADMIN', 'TECHNICIAN'] as const) {
-        expect(findMoveProblem({ ...base, authorization, role })?.code).toBe(
-          'PROCEDURE_NOT_AUTHORIZED',
-        );
-      }
-    },
-  );
+  it('a rejected procedure does not move, for anyone; one waiting for a quote does', () => {
+    for (const role of ['ADMIN', 'TECHNICIAN'] as const) {
+      expect(
+        findMoveProblem({ ...base, authorization: 'REJECTED', role })?.code,
+      ).toBe('PROCEDURE_NOT_AUTHORIZED');
+      expect(
+        findMoveProblem({ ...base, authorization: 'PENDING_QUOTE', role }),
+      ).toBeNull();
+    }
+  });
   it('refuses a move to the state it already has', () => {
     expect(findMoveProblem({ ...base, from: 'READY', to: 'READY' })?.code).toBe(
       'STATE_UNCHANGED',
