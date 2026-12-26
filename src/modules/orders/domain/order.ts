@@ -32,6 +32,8 @@ export interface Charge {
   toQuote: boolean;
   /** Cantidad a cobrar corregida a mano; null = la que se calcula de los dientes o las piezas. */
   units: number | null;
+  /** El precio se escribió en una cotización; no salió de la lista. */
+  quoted: boolean;
 }
 
 /** Descuento puntual de la orden. */
@@ -85,9 +87,4 @@ export function countablePieces(procedures: ProcedureRecord[]): number {
   return procedures
     .filter((p) => p.authorization !== 'REJECTED')
     .reduce((total, p) => total + p.pieces, 0);
-}
-
-/** ¿Algún procedimiento espera cotización? (Los demás pueden avanzar.) */
-export function hasPendingQuote(procedures: ProcedureRecord[]): boolean {
-  return procedures.some((p) => p.authorization === 'PENDING_QUOTE');
 }

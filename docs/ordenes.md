@@ -59,7 +59,7 @@ El cambio de área y la autorización están abajo.
 - **Área obligatoria y sin valor por defecto** (`LAB` o `CLINIC`): sin ella `400`. Las de clínica las crea Camila a mano.
 - **Número de orden:** de 1 a 5 dígitos, se guarda con 5 y ceros (`26` → `00026`). Es **único**: `26` y `00026` son la misma orden (`409 ORDER_NUMBER_TAKEN`); si no es un número válido, `422 ORDER_NUMBER_INVALID`. Camila lo escribe como viene en la orden física o digital; el sistema no lo inventa.
 - **Números con letra (`D001`, `T001`):** los asigna el Apps Script de pedidos según el tipo de cliente (`D` doctor, `T` técnico-cliente; decidido por Sara el 21-dic-2026, grill del 22-dic). Se guardan en mayúscula con al menos 3 dígitos, como los imprime el script (`D1000` pasado el 999). Las formas escritas a mano son la misma orden: `d1`, `D-001`, `D 0001`, `N° D1` → `D001`. `D001` y `00001` son órdenes distintas. **Mientras siga vivo el Google Form, una orden manual no puede llevar letra** (`422 ORDER_NUMBER_RESERVED`): el contador del script no conoce las órdenes de Vantia y podría repetir el número. La búsqueda por número no distingue mayúsculas.
-- **Procedimientos:** al menos uno; cada uno con tipo de trabajo y piezas (≥ 1). Todos nacen **autorizados**.
+- **Procedimientos:** al menos uno; cada uno con tipo de trabajo y piezas (≥ 1). Nacen **autorizados**, salvo los que hay que cotizar, que esperan (ver «Cotizaciones»).
 - **Cliente:** `clientId` de la lista de clientes (`clientes.md`), o `client` con el nombre escrito; exactamente uno (`400` si van los dos o ninguno). La orden copia el nombre de la ficha y lo conserva aunque la ficha cambie. Un cliente apagado no se puede elegir (`422 CLIENT_INACTIVE`). Las órdenes viejas y las del Sheet tienen `clientId: null`.
 - **Prioridad:** `NORMAL` si no se indica.
 - **Atómica:** la orden y sus procedimientos se crean juntos o no se crea nada. Con dos peticiones simultáneas del mismo número gana una.
@@ -76,7 +76,7 @@ El cambio de área y la autorización están abajo.
 - **Estados:** `AUTHORIZED` (valor inicial), `PENDING_QUOTE` (espera cotización) y `REJECTED`. Solo Camila los cambia; la marca puede venir del ticket de precios («A COTIZAR», llega con M5) o ponerla ella a mano.
 - **Cada procedimiento es independiente:** con una corona autorizada y un puente pendiente, la corona avanza y el puente espera. Los demás procedimientos no se tocan.
 - **Rechazado** sale del conteo (`countablePieces`) y, cuando existan, de las discrepancias y del avance; la orden puede cerrarse sin él.
-- **Reversible, nada se borra:** de cualquier estado se puede pasar a otro (el mismo estado da `422 AUTHORIZATION_UNCHANGED`). Cambiar la marca no borra verificaciones (así un ticket tardío se aplica sin perder lo ya verificado).
+- **Reversible, nada se borra:** de cualquier estado se puede pasar a otro (el mismo estado da `422 AUTHORIZATION_UNCHANGED`). La excepción es un trabajo por cotizar: no se autoriza a mano, se responde su cotización (`422 QUOTE_NOT_ANSWERED`). Cambiar la marca no borra verificaciones (así un ticket tardío se aplica sin perder lo ya verificado).
 - **Rastro:** cada cambio guarda de qué a qué, quién (el usuario autenticado, no un dato del cuerpo) y cuándo (`AuthorizationChange`), hasta que la auditoría general (M8) lo lea de ahí.
 - **El estado de pago nunca interviene:** ni autoriza, ni bloquea, ni cambia con esto.
 - **Atómico:** el cambio y su rastro van en una transacción; con dos decisiones simultáneas sobre el mismo procedimiento gana una (`409 AUTHORIZATION_CHANGED` la otra).
@@ -119,13 +119,33 @@ Cada orden trae `pricing` (`subtotal`, `prime`, `discount`, `total`, `toQuote`, 
 
 - **De dónde sale:** de la lista del cliente (doctor o técnico-cliente) en el catálogo, por el nombre del producto encendido, el día en que se pide. Queda guardado en el trabajo: cambiar el catálogo no toca las órdenes hechas. Sin ficha de cliente decide la letra del número (`D`/`T`); sin letra, el trabajo queda sin precio.
 - **Cantidad:** una unidad por cada diente distinto escrito; si la orden no los dice, las piezas. Un rango no se completa: «11-13» son 2, igual que en el script. `PUT /api/orders/:id/procedures/:procedureId/units` la corrige (`null` = volver a la calculada); el precio no se puede escribir.
-- **`status`:** `PRICED`; `TO_QUOTE` = no está en el catálogo, no tiene precio fijo o Camila lo dejó pendiente de cotización; `NO_PRICE` = no hay precio registrado (órdenes anteriores). Los dos últimos no suman. Quedar «A cotizar» por precio **no** cambia la autorización: el trabajo sigue avanzando.
+- **`status`:** `PRICED`; `TO_QUOTE` = no está en el catálogo, no tiene precio fijo o Camila lo dejó pendiente de cotización; `NO_PRICE` = no hay precio registrado (órdenes anteriores). Los dos últimos no suman. Lo que hay que cotizar espera su respuesta (ver «Cotizaciones»).
 - **Total** = trabajos (sin los rechazados) + 30 % si es Prime − descuento; nunca baja de cero.
 - **Descuento:** `PUT /api/orders/:id/discount` `{ amount, reason }` y `DELETE`, solo `ADMIN`. No puede pasar del valor de la orden.
 - **Al editar un trabajo:** cambiar dientes, piezas o color conserva el precio (y con otros dientes o piezas se vuelve a calcular la cantidad); cambiar el producto toma el precio de ese día.
 - **Órdenes de la hoja:** conservan el precio y la cantidad que cobró el script. Una edición hecha en Vantia no llega a la hoja.
 - **Unir la orden con otro cliente no recalcula precios**, aunque sea del otro tipo.
 - **Bitácora:** `ORDER_UNITS_CHANGED` y `ORDER_DISCOUNT_CHANGED` (con motivo); al agregar o cambiar un trabajo queda también su `unitPrice`.
+
+## Cotizaciones
+
+Decididas por Sara el 25-dic-2026. Las llevan `ADMIN` y `RECEPTION`; el técnico solo ve que el trabajo espera. Las reglas están en `orders/domain/quote.ts`; las rutas, en `order-tracking`, que sabe si el trabajo ya se empezó.
+
+Cada trabajo trae `quote`: `NEEDS_VALUE` (falta el valor), `AWAITING_ANSWER` (falta la respuesta), `ACCEPTED` o `null` (no se cotiza o se rechazó).
+
+| Ruta | Qué hace |
+|---|---|
+| `PUT /api/orders/:id/procedures/:procedureId/quote` `{ unitPrice, reason? }` | Escribe o corrige el valor **por unidad**, sin Prime |
+| `POST …/quote/answer` `{ answer, reason? }` | `ACCEPTED` o `REJECTED` (lo dijo el cliente) o `APPROVED` (VANTIA la aprueba sin preguntarle, con motivo) |
+| `GET /api/orders?quote=WAITING` | Órdenes no canceladas con algo que espera valor o respuesta; sirve también en las etapas |
+
+- **Espera desde que nace:** un trabajo fuera del catálogo o sin precio fijo queda `PENDING_QUOTE` y no se mueve en producción; los demás de la orden siguen. Lo mismo al agregarlo, al cambiar a ese producto o al llegar de la hoja.
+- **Aceptada o aprobada:** queda autorizado y se suma al total. **No aceptada:** queda rechazado y no se cobra. Es el único rechazo que puede hacer recepción.
+- **Cambiar el valor:** libre antes de la respuesta; después pide motivo (`422 QUOTE_REASON_REQUIRED`) y vuelve a esperar. Si el trabajo ya se empezó **no se detiene**: sigue autorizado, con el aviso de que falta la respuesta.
+- **Lo empezado no se rechaza por aquí** (`422 QUOTE_ALREADY_STARTED`): se cambia el valor o Camila lo rechaza desde la orden.
+- **Órdenes de la hoja:** se cotizan en el script, que es el que manda el correo. La sincronización no trae la respuesta: se anota aquí a mano.
+- **Vantia no le escribe al cliente** en esta etapa.
+- **Bitácora:** `ORDER_QUOTE_VALUED` (valor anterior y nuevo) y `ORDER_QUOTE_ANSWERED` (respuesta), con motivo si lo hubo.
 
 ## Sincronización desde Google Sheets
 

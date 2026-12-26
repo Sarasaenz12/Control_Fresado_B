@@ -1,5 +1,6 @@
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { Work } from '../../domain/work-edit.js';
+import { hasPendingQuote, startingAuthorization } from '../../domain/quote.js';
 import type { Charge, OrderRecord, PaymentStatus } from '../../domain/order.js';
 import {
   OrderRepository,
@@ -9,6 +10,7 @@ import {
   type DiscountChangeInput,
   type NewOrder,
   type OrderFilter,
+  type QuoteChangeInput,
   type StatusChangeInput,
   type TechnicianChangeInput,
   type UnitsChangeInput,
@@ -39,6 +41,8 @@ export class InMemoryOrders extends OrderRepository {
             o.procedures.some(
               (p) => p.authorization === filter.authorization,
             )) &&
+          (!filter.quote ||
+            (!o.cancellation && hasPendingQuote(o.procedures))) &&
           (!filter.number ||
             o.number.toUpperCase().includes(filter.number.toUpperCase())) &&
           (!filter.ids || filter.ids.includes(o.id)) &&
@@ -96,7 +100,7 @@ export class InMemoryOrders extends OrderRepository {
         teeth: null,
         color: null,
         ...p,
-        authorization: 'AUTHORIZED' as const,
+        authorization: startingAuthorization(p.charge),
       })),
     };
     this.rows.push(created);
@@ -163,20 +167,27 @@ export class InMemoryOrders extends OrderRepository {
     const order = this.rows.find((o) => o.id === orderId)!;
     order.procedures.push({
       id: `${orderId}-w${order.procedures.length + 1}`,
-      authorization: 'AUTHORIZED',
+      authorization: startingAuthorization(charge),
       ...work,
       charge,
     });
     return Promise.resolve({ ...order });
   }
 
-  editWork({ orderId, procedureId, after, charge, notice }: WorkEditInput) {
+  editWork({
+    orderId,
+    procedureId,
+    after,
+    charge,
+    authorization,
+    notice,
+  }: WorkEditInput) {
     const order = this.rows.find((o) => o.id === orderId)!;
     const work = order.procedures.find((p) => p.id === procedureId)!;
     Object.assign(
       work,
       after,
-      { charge: charge.to },
+      { charge: charge.to, authorization },
       notice && { edit: notice },
     );
     return Promise.resolve({ ...order });
@@ -192,6 +203,13 @@ export class InMemoryOrders extends OrderRepository {
     const order = this.rows.find((o) => o.id === orderId)!;
     const work = order.procedures.find((p) => p.id === procedureId)!;
     work.charge = { ...work.charge!, units: to };
+    return Promise.resolve({ ...order });
+  }
+
+  changeQuote({ orderId, procedureId, to }: QuoteChangeInput) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    const work = order.procedures.find((p) => p.id === procedureId)!;
+    Object.assign(work, to);
     return Promise.resolve({ ...order });
   }
 

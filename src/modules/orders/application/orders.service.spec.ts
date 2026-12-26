@@ -128,6 +128,7 @@ describe('OrdersService', () => {
             unitPrice: null,
             amount: null,
           },
+          quote: null,
         },
         {
           id: 'b',
@@ -142,6 +143,7 @@ describe('OrdersService', () => {
             unitPrice: null,
             amount: null,
           },
+          quote: 'NEEDS_VALUE',
         },
         {
           id: 'c',
@@ -156,6 +158,7 @@ describe('OrdersService', () => {
             unitPrice: null,
             amount: null,
           },
+          quote: null,
         },
       ],
       pricing: {
@@ -781,12 +784,60 @@ describe('OrdersService prices', () => {
     expect((await service.get(view.id)).pricing.total).toBe(300_000);
   });
 
-  it('leaves to quote what is not in the catalog, without stopping the work', async () => {
+  it('leaves to quote what is not in the catalog: that work waits and the others go on', async () => {
     const { view } = await setup({
+      procedures: [
+        { workType: 'Algo especial', pieces: 1 },
+        { workType: 'Corona', pieces: 1 },
+      ],
+    });
+    expect(view.procedures).toMatchObject([
+      {
+        price: { status: 'TO_QUOTE' },
+        authorization: 'PENDING_QUOTE',
+        quote: 'NEEDS_VALUE',
+      },
+      { authorization: 'AUTHORIZED', quote: null },
+    ]);
+  });
+
+  it('a work changed to a product to quote waits, unless it is already being made', async () => {
+    const special = { workType: 'Algo especial', pieces: 1 };
+    const { service, view, work } = await setup();
+    const waiting = await service.editWork(view.id, work, special, null);
+    expect(waiting.procedures[0]!.authorization).toBe('PENDING_QUOTE');
+    const priced = await service.editWork(
+      view.id,
+      work,
+      { workType: 'Corona', pieces: 1 },
+      null,
+    );
+    expect(priced.procedures[0]!.authorization).toBe('AUTHORIZED');
+    const started = await service.editWork(view.id, work, special, new Date(0));
+    expect(started).toMatchObject({
+      pendingQuote: true,
+      procedures: [{ authorization: 'AUTHORIZED', quote: 'NEEDS_VALUE' }],
+    });
+  });
+
+  it('a work to quote is not authorized by hand: its quote has to be answered', async () => {
+    const { service, view, work } = await setup({
       procedures: [{ workType: 'Algo especial', pieces: 1 }],
     });
-    expect(first(view)).toMatchObject({ status: 'TO_QUOTE' });
-    expect(view.procedures[0]!.authorization).toBe('AUTHORIZED');
+    await expect(
+      service.setAuthorization(view.id, work, 'AUTHORIZED', 'camila'),
+    ).rejects.toMatchObject({ code: 'QUOTE_NOT_ANSWERED' });
+  });
+
+  it('lists the orders that wait for a quote, without the cancelled ones', async () => {
+    const { service, view } = await setup({
+      procedures: [{ workType: 'Algo especial', pieces: 1 }],
+    });
+    const waiting = async () =>
+      (await service.list({ ...page, quote: 'WAITING' })).total;
+    expect(await waiting()).toBe(1);
+    await service.cancel(view.id, 'Ya no lo quiere', 'camila');
+    expect(await waiting()).toBe(0);
   });
 
   it('puts no price when the client list is unknown', async () => {

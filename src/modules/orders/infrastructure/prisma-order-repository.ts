@@ -21,6 +21,7 @@ import {
   type DiscountChangeInput,
   type NewOrder,
   type OrderFilter,
+  type QuoteChangeInput,
   type StatusChangeInput,
   type TechnicianChangeInput,
   type UnitsChangeInput,
@@ -28,6 +29,7 @@ import {
 } from '../application/order-repository.js';
 import { NO_CHARGE } from '../domain/order-price.js';
 import { describeWork, type Work } from '../domain/work-edit.js';
+import { startingAuthorization } from '../domain/quote.js';
 import type { OrderStatus } from '../domain/order-status.js';
 
 const withProcedures = {
@@ -43,6 +45,7 @@ const withProcedures = {
       unitPrice: true,
       toQuote: true,
       units: true,
+      quoted: true,
       editedAt: true,
       editSummary: true,
     },
@@ -77,14 +80,21 @@ const toRecord = (row: OrderRow): OrderRecord => ({
       ? { amount: row.discount, reason: row.discountReason }
       : null,
   procedures: row.procedures.map(
-    ({ editedAt, editSummary, unitPrice, toQuote, units, ...p }) => ({
+    ({ editedAt, editSummary, unitPrice, toQuote, units, quoted, ...p }) => ({
       ...p,
       edit:
         editedAt && editSummary ? { at: editedAt, summary: editSummary } : null,
-      charge: { unitPrice, toQuote, units },
+      charge: { unitPrice, toQuote, units, quoted },
     }),
   ),
 });
+
+/** Trabajo que espera valor o respuesta: lo mismo que calcula `hasPendingQuote`. */
+const WAITING_QUOTE = {
+  removedAt: null,
+  authorization: { not: 'REJECTED' },
+  OR: [{ toQuote: true }, { authorization: 'PENDING_QUOTE' }],
+} satisfies Prisma.OrderProcedureWhereInput;
 
 /** El estado de la orden en sus columnas. */
 const statusColumns = (status: OrderStatus) => ({
@@ -137,9 +147,22 @@ export class PrismaOrderRepository extends OrderRepository {
       id: filter.ids ? { in: filter.ids } : undefined,
       clientId: filter.clientId,
       receivedAt: { gte: filter.receivedFrom, lt: filter.receivedBefore },
-      procedures: filter.authorization
-        ? { some: { authorization: filter.authorization, removedAt: null } }
-        : undefined,
+      cancelledAt: filter.quote ? null : undefined,
+      AND: [
+        ...(filter.authorization
+          ? [
+              {
+                procedures: {
+                  some: {
+                    authorization: filter.authorization,
+                    removedAt: null,
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(filter.quote ? [{ procedures: { some: WAITING_QUOTE } }] : []),
+      ],
     };
     const [rows, total] = await Promise.all([
       this.prisma.order.findMany({
@@ -189,6 +212,7 @@ export class PrismaOrderRepository extends OrderRepository {
               create: order.procedures.map(({ charge, ...work }) => ({
                 ...work,
                 ...(charge ?? NO_CHARGE),
+                authorization: startingAuthorization(charge),
               })),
             },
           },
@@ -367,7 +391,14 @@ export class PrismaOrderRepository extends OrderRepository {
 
   addWork(orderId: string, work: Work, charge: Charge) {
     return this.logged(orderId, async (tx) => {
-      await tx.orderProcedure.create({ data: { orderId, ...work, ...charge } });
+      await tx.orderProcedure.create({
+        data: {
+          orderId,
+          ...work,
+          ...charge,
+          authorization: startingAuthorization(charge),
+        },
+      });
       return { action: 'ORDER_WORK_ADDED', after: logWork(work, charge) };
     });
   }
@@ -378,6 +409,7 @@ export class PrismaOrderRepository extends OrderRepository {
     before,
     after,
     charge,
+    authorization,
     notice,
   }: WorkEditInput) {
     return this.logged(orderId, async (tx) => {
@@ -387,6 +419,7 @@ export class PrismaOrderRepository extends OrderRepository {
         data: {
           ...after,
           ...charge.to,
+          authorization,
           ...(notice && { editedAt: notice.at, editSummary: notice.summary }),
         },
       });
@@ -426,6 +459,55 @@ export class PrismaOrderRepository extends OrderRepository {
         before: { work: log.work, units: log.before },
         after: { work: log.work, units: log.after },
       };
+    });
+  }
+
+  changeQuote({
+    orderId,
+    procedureId,
+    work,
+    from,
+    to,
+    answer,
+    reason,
+    changedById,
+    at,
+  }: QuoteChangeInput) {
+    return this.logged(orderId, async (tx) => {
+      const { count } = await tx.orderProcedure.updateMany({
+        where: {
+          id: procedureId,
+          orderId,
+          removedAt: null,
+          authorization: from.authorization,
+          ...from.charge,
+        },
+        data: { authorization: to.authorization, ...to.charge },
+      });
+      if (count === 0) throw workChanged();
+      if (from.authorization !== to.authorization) {
+        await tx.authorizationChange.create({
+          data: {
+            procedureId,
+            fromStatus: from.authorization,
+            toStatus: to.authorization,
+            changedById,
+            changedAt: at,
+          },
+        });
+      }
+      return answer
+        ? {
+            action: 'ORDER_QUOTE_ANSWERED',
+            after: { work, unitPrice: to.charge.unitPrice, answer },
+            reason: reason ?? undefined,
+          }
+        : {
+            action: 'ORDER_QUOTE_VALUED',
+            before: { work, unitPrice: from.charge.unitPrice },
+            after: { work, unitPrice: to.charge.unitPrice },
+            reason: reason ?? undefined,
+          };
     });
   }
 

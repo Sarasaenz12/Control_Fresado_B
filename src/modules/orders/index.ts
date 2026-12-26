@@ -2,6 +2,7 @@
 export { OrdersModule } from './orders.module.js';
 export { OrdersLookup } from './application/orders-lookup.js';
 export { OrderAssignment } from './application/order-assignment.js';
+export { OrderQuotes } from './application/order-quotes.js';
 export { OrderEditing } from './application/order-editing.js';
 export { OrderCancellation } from './application/order-cancellation.js';
 export type { OrderRecord } from './domain/order.js';
@@ -9,8 +10,12 @@ export type { OrderRecord } from './domain/order.js';
 export { dueDay } from './domain/due-date.js';
 export { OrderListing } from './application/order-listing.js';
 export {
+  answerQuoteSchema,
   listOrdersQuerySchema,
+  setQuoteSchema,
   workSchema,
+  type AnswerQuoteDto,
   type ListOrdersQueryDto,
+  type SetQuoteDto,
   type WorkDto,
 } from './dto/orders.dto.js';

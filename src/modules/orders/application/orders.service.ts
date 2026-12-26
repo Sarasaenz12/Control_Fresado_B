@@ -6,15 +6,11 @@ import { dayRange } from '../../../common/time/day-range.js';
 import type { ClientsLookup, ClientType } from '../../clients/index.js';
 import type { PriceList } from '../../products/index.js';
 import type { TechniciansLookup } from '../../users/index.js';
-import { dueDay } from '../domain/due-date.js';
 import {
   autoUnits,
   findDiscountProblem,
   NO_CHARGE,
-  priceOrder,
   workPrice,
-  type OrderPricing,
-  type WorkPrice,
 } from '../domain/order-price.js';
 import {
   clientTypeOf,
@@ -22,8 +18,6 @@ import {
   normalizeOrderNumber,
 } from '../domain/order-number.js';
 import {
-  countablePieces,
-  hasPendingQuote,
   type Authorization,
   type Charge,
   type Discount,
@@ -46,46 +40,14 @@ import {
   STATUS_EVENTS,
   type StatusAction,
 } from '../domain/order-status.js';
+import { startingAuthorization } from '../domain/quote.js';
+import { editableOrder, workOf } from './order-access.js';
+import { toView, type OrderView } from './order-view.js';
 import { OrderRepository, type OrderFilter } from './order-repository.js';
 import { defaultTechnician } from './default-technician.js';
 import type { OrderAssignment } from './order-assignment.js';
 import type { OrderEditing } from './order-editing.js';
 import type { OrderCancellation } from './order-cancellation.js';
-
-/** Un trabajo con su precio: sin los datos internos de cómo se guarda. */
-export type ProcedureView = Omit<ProcedureRecord, 'edit' | 'charge'> & {
-  price: WorkPrice;
-};
-
-/** Lo único que sale por la API de una orden. */
-export interface OrderView {
-  id: string;
-  number: string;
-  client: string;
-  /** Ficha del cliente; null = solo se conoce el nombre. */
-  clientId: string | null;
-  /** Técnico del laboratorio; null = sin asignar. Puede ser uno ya desactivado. */
-  technicianId: string | null;
-  area: OrderRecord['area'];
-  priority: OrderRecord['priority'];
-  /** Informativo; null = no informado. */
-  paymentStatus: OrderRecord['paymentStatus'];
-  /** Instante de recepción (ISO 8601, UTC). */
-  receivedAt: string;
-  /** Fecha comprometida (`AAAA-MM-DD`): Normal 3 días hábiles, Prime 1, desde el día de recepción. */
-  dueDate: string;
-  procedures: ProcedureView[];
-  /** Lo que se cobra: trabajos, recargo Prime, descuento y total, en pesos. */
-  pricing: OrderPricing;
-  /** Piezas que cuentan (sin los procedimientos rechazados). */
-  countablePieces: number;
-  /** Algún procedimiento espera cotización; los demás pueden avanzar. */
-  pendingQuote: boolean;
-  /** Qué le falta a la orden; null = nada. Solo avisa, no bloquea. */
-  missingInfo: string | null;
-  /** Cancelación (instante ISO 8601 y motivo); null = no está cancelada. */
-  cancellation: { at: string; reason: string } | null;
-}
 
 /** Lo que Camila escribe al crear una orden a mano. El área es obligatoria y no tiene valor por defecto. */
 export interface CreateOrderInput {
@@ -129,31 +91,6 @@ export interface OrderListView {
   total: number;
 }
 
-const toView = (o: OrderRecord, timeZone: string): OrderView => ({
-  id: o.id,
-  number: o.number,
-  client: o.client,
-  clientId: o.clientId,
-  technicianId: o.technicianId,
-  area: o.area,
-  priority: o.priority,
-  paymentStatus: o.paymentStatus,
-  receivedAt: o.receivedAt.toISOString(),
-  dueDate: dueDay(o.priority, o.receivedAt, timeZone),
-  procedures: o.procedures.map((p) => {
-    const { edit: _edit, charge: _charge, ...work } = p;
-    return { ...work, price: workPrice(p) };
-  }),
-  pricing: priceOrder(o.priority, o.procedures, o.discount ?? null),
-  countablePieces: countablePieces(o.procedures),
-  pendingQuote: hasPendingQuote(o.procedures),
-  missingInfo: o.missingInfo,
-  cancellation: o.cancellation && {
-    at: o.cancellation.at.toISOString(),
-    reason: o.cancellation.reason,
-  },
-});
-
 export class OrdersService
   implements OrderCancellation, OrderAssignment, OrderEditing
 {
@@ -173,8 +110,8 @@ export class OrdersService
   }
 
   /**
-   * Camila crea una orden a mano (p. ej. las de clínica). Número sin letra de 5 dígitos, único; todos los procedimientos
-   * nacen autorizados (la marca de cotización la decide Camila después). La unicidad la decide la base de datos.
+   * Camila crea una orden a mano (p. ej. las de clínica). Número sin letra de 5 dígitos, único; los procedimientos
+   * nacen autorizados, salvo los que hay que cotizar, que esperan. La unicidad la decide la base de datos.
    */
   async create(input: CreateOrderInput): Promise<OrderView> {
     const number = normalizeOrderNumber(input.number);
@@ -272,7 +209,7 @@ export class OrdersService
   }
 
   async addWork(orderId: string, input: WorkInput) {
-    const order = await this.editable(orderId);
+    const order = await editableOrder(this.orders, orderId);
     if (order.procedures.length >= MAX_WORKS) {
       throw new BusinessRuleViolation(
         `Una orden tiene máximo ${MAX_WORKS} trabajos.`,
@@ -293,8 +230,8 @@ export class OrdersService
     input: WorkInput,
     inProductionSince: Date | null,
   ) {
-    const order = await this.editable(orderId);
-    const current = this.workOf(order, procedureId);
+    const order = await editableOrder(this.orders, orderId);
+    const current = workOf(order, procedureId);
     const { edit } = current;
     const before = writtenWork(current);
     const after = toWork(input);
@@ -307,16 +244,22 @@ export class OrdersService
       edit && inProductionSince && edit.at > inProductionSince
         ? `${edit.summary}; `
         : '';
+    const charge = {
+      from: current.charge ?? NO_CHARGE,
+      to: await this.chargeAfterEdit(order, current, after),
+    };
     return this.view(
       await this.orders.editWork({
         orderId,
         procedureId,
         before,
         after,
-        charge: {
-          from: current.charge ?? NO_CHARGE,
-          to: await this.chargeAfterEdit(order, current, after),
-        },
+        charge,
+        authorization: this.authorizationAfterEdit(
+          current,
+          charge.to,
+          inProductionSince !== null,
+        ),
         notice: inProductionSince
           ? { at: this.now(), summary: previous + summary }
           : undefined,
@@ -325,7 +268,7 @@ export class OrdersService
   }
 
   async removeWork(orderId: string, procedureId: string) {
-    const work = this.workOf(await this.editable(orderId), procedureId);
+    const work = workOf(await editableOrder(this.orders, orderId), procedureId);
     return this.view(
       await this.orders.removeWork(
         orderId,
@@ -337,7 +280,7 @@ export class OrdersService
 
   /** Recepción o Camila corrigen la cantidad a cobrar, no el precio. `null` = volver a la que calcula Vantia. */
   async setUnits(orderId: string, procedureId: string, units: number | null) {
-    const work = this.workOf(await this.editable(orderId), procedureId);
+    const work = workOf(await editableOrder(this.orders, orderId), procedureId);
     const auto = autoUnits(work);
     const before = workPrice(work).units;
     const after = units ?? auto;
@@ -361,7 +304,7 @@ export class OrdersService
 
   /** Camila hace un descuento puntual sobre el total, con motivo. Los precios no se tocan. */
   async setDiscount(orderId: string, amount: number, rawReason: string) {
-    const order = await this.editable(orderId);
+    const order = await editableOrder(this.orders, orderId);
     const reason = normalizeStatusNote(rawReason);
     if (reason === null) {
       throw new BusinessRuleViolation(
@@ -375,7 +318,7 @@ export class OrdersService
   }
 
   async removeDiscount(orderId: string) {
-    const order = await this.editable(orderId);
+    const order = await editableOrder(this.orders, orderId);
     if (!order.discount) {
       throw new BusinessRuleViolation(
         'La orden no tiene descuento.',
@@ -402,7 +345,7 @@ export class OrdersService
   ): Promise<Charge> {
     if (list === null) return NO_CHARGE;
     const unitPrice = await this.prices.priceOf(list, workType);
-    return { unitPrice, toQuote: unitPrice === null, units: null };
+    return { ...NO_CHARGE, unitPrice, toQuote: unitPrice === null };
   }
 
   /** El precio solo cambia con el producto; la cantidad corregida deja de valer si cambian los dientes o las piezas. */
@@ -422,34 +365,28 @@ export class OrdersService
     };
   }
 
+  /** Al cambiar a un producto por cotizar, espera (si no se está haciendo); al salir de él, sigue. */
+  private authorizationAfterEdit(
+    { authorization, charge }: ProcedureRecord,
+    after: Charge,
+    started: boolean,
+  ): Authorization {
+    const wasToQuote = charge?.toQuote ?? false;
+    if (
+      started ||
+      authorization === 'REJECTED' ||
+      wasToQuote === after.toQuote
+    ) {
+      return authorization;
+    }
+    return startingAuthorization(after);
+  }
+
   /** La lista de precios la da la ficha del cliente; sin ella, la letra del número (`D` o `T`). */
   private async priceListOf(order: OrderRecord): Promise<ClientType | null> {
     const client =
       order.clientId && (await this.clients.findById(order.clientId));
     return client ? client.type : clientTypeOf(order.number);
-  }
-
-  private async editable(orderId: string): Promise<OrderRecord> {
-    const order = await this.orders.findById(orderId);
-    if (!order) throw new NotFound('La orden no existe.', 'ORDER_NOT_FOUND');
-    if (order.cancellation) {
-      throw new BusinessRuleViolation(
-        'La orden está cancelada: reábrela para cambiarla.',
-        'ORDER_CANCELLED',
-      );
-    }
-    return order;
-  }
-
-  private workOf(order: OrderRecord, procedureId: string): ProcedureRecord {
-    const work = order.procedures.find((p) => p.id === procedureId);
-    if (!work) {
-      throw new NotFound(
-        'El procedimiento no existe en esa orden.',
-        'PROCEDURE_NOT_FOUND',
-      );
-    }
-    return work;
   }
 
   /** El nombre se copia de la ficha: la orden muestra a quién se le hizo, aunque la ficha se corrija después. */
@@ -507,6 +444,12 @@ export class OrdersService
       throw new NotFound(
         'El procedimiento no existe en esa orden.',
         'PROCEDURE_NOT_FOUND',
+      );
+    }
+    if (to === 'AUTHORIZED' && procedure.charge?.toQuote) {
+      throw new BusinessRuleViolation(
+        'Ese trabajo está por cotizar: escribe el valor y anota la respuesta en su cotización.',
+        'QUOTE_NOT_ANSWERED',
       );
     }
     if (procedure.authorization === to) {

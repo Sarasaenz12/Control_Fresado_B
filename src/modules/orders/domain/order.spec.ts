@@ -1,8 +1,4 @@
-import {
-  countablePieces,
-  hasPendingQuote,
-  type ProcedureRecord,
-} from './order.js';
+import { countablePieces, type ProcedureRecord } from './order.js';
 
 const proc = (over: Partial<ProcedureRecord> = {}): ProcedureRecord => ({
   id: 'p',
@@ -30,16 +26,5 @@ describe('countablePieces', () => {
   });
   it('an order without procedures counts zero', () => {
     expect(countablePieces([])).toBe(0);
-  });
-});
-
-describe('hasPendingQuote', () => {
-  it('is true only while some procedure waits for a quote', () => {
-    expect(
-      hasPendingQuote([proc(), proc({ authorization: 'PENDING_QUOTE' })]),
-    ).toBe(true);
-    expect(hasPendingQuote([proc(), proc({ authorization: 'REJECTED' })])).toBe(
-      false,
-    );
   });
 });
