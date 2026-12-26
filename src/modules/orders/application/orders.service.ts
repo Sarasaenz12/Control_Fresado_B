@@ -302,6 +302,32 @@ export class OrdersService
     );
   }
 
+  /**
+   * Recepción o Camila ponen el precio de un trabajo que no lo tiene (las órdenes anteriores a los precios). El que ya
+   * está puesto no se cambia por aquí.
+   */
+  async setMissingPrice(
+    orderId: string,
+    procedureId: string,
+    unitPrice: number,
+  ) {
+    const work = workOf(await editableOrder(this.orders, orderId), procedureId);
+    if (workPrice(work).status !== 'NO_PRICE') {
+      throw new BusinessRuleViolation(
+        'Ese trabajo ya tiene precio o está por cotizar.',
+        'PRICE_ALREADY_SET',
+      );
+    }
+    return this.view(
+      await this.orders.setMissingPrice({
+        orderId,
+        procedureId,
+        unitPrice,
+        work: describeWork(work),
+      }),
+    );
+  }
+
   /** Camila hace un descuento puntual sobre el total, con motivo. Los precios no se tocan. */
   async setDiscount(orderId: string, amount: number, rawReason: string) {
     const order = await editableOrder(this.orders, orderId);
