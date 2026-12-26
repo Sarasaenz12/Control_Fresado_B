@@ -380,6 +380,7 @@ describe('Milling verification (e2e)', () => {
       valid: 4,
       difference: 1,
       discrepancy: 'EXCESS',
+      detectedAt: expect.any(String),
     });
     // la orden de clínica está completa: no aparece
     expect(
@@ -558,6 +559,7 @@ describe('Milling verification (e2e)', () => {
         area: 'LAB',
         workType: 'Corona',
         reason: 'Fresa rota en la pieza',
+        originalDiscId: expect.any(String),
       });
       expect(typeof res.body[0].orderNumber).toBe('string');
       await e2e.asTech(api().get('/api/reprocesses')).expect(403);
@@ -870,5 +872,19 @@ describe('Milling verification (e2e)', () => {
       after: { discrepancy: null, valid: 3 },
     });
     expect(changes[1].reason).toMatch(/automática/i);
+
+    const RESOLVED = '/api/discrepancies/resolved';
+    const resolved = (await e2e.asAdmin(api().get(RESOLVED)).expect(200))
+      .body as { procedureId: string }[];
+    expect(resolved.filter((d) => d.procedureId === proc)).toEqual([
+      expect.objectContaining({
+        orderNumber: '00090',
+        requested: 3,
+        valid: 2,
+        detectedAt: expect.any(String),
+        resolvedAt: expect.any(String),
+      }),
+    ]);
+    await e2e.asTech(api().get(RESOLVED)).expect(403);
   });
 });

@@ -12,6 +12,7 @@ import {
 import {
   VerificationRepository,
   type DiscrepancyAudit,
+  type DiscrepancyEvent,
   type NewVerification,
   type RevertInput,
   type VerificationRecord,
@@ -22,6 +23,25 @@ export class InMemoryVerifications extends VerificationRepository {
   readonly rows: VerificationRecord[] = [];
   /** Lo que iría al historial como cambio de discrepancia. */
   readonly discrepancyChanges: DiscrepancyAudit[] = [];
+
+  /** Un día por cambio, desde el 1 de diciembre. */
+  listDiscrepancyEvents(): Promise<DiscrepancyEvent[]> {
+    return Promise.resolve(
+      this.discrepancyChanges
+        .map((c, i) => ({ ...c, at: new Date(Date.UTC(2026, 11, i + 1)) }))
+        .reverse(),
+    );
+  }
+
+  findDiscIds(ids: string[]) {
+    return Promise.resolve(
+      new Map(
+        this.rows
+          .filter((r) => ids.includes(r.id))
+          .map((r) => [r.id, r.discId]),
+      ),
+    );
+  }
 
   createMany(inputs: NewVerification[], discrepancy?: DiscrepancyAudit | null) {
     const exists = (input: NewVerification) =>

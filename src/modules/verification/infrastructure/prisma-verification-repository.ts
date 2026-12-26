@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
-import { writeAudit } from '../../audit/index.js';
+import { readAudit, writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   VerificationRepository,
   type DiscrepancyAudit,
+  type DiscrepancyEvent,
   type NewVerification,
   type RevertInput,
   type VerificationRecord,
@@ -113,6 +114,32 @@ export class PrismaVerificationRepository extends VerificationRepository {
       where: { revertedAt: null },
       orderBy: { verifiedAt: 'asc' },
     });
+  }
+
+  async findDiscIds(ids: string[]) {
+    const rows = await this.prisma.verification.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, discId: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.discId]));
+  }
+
+  async listDiscrepancyEvents() {
+    const entries = await readAudit(this.prisma, [
+      'DISCREPANCY_DETECTED',
+      'DISCREPANCY_RESOLVED',
+    ]);
+    // Los escribe solo `auditDiscrepancy`, con esta misma forma.
+    return entries.map(
+      (e) =>
+        ({
+          action: e.action,
+          procedureId: e.entityId,
+          before: e.before,
+          after: e.after,
+          at: e.occurredAt,
+        }) as unknown as DiscrepancyEvent,
+    );
   }
 
   listByDisc(discId: string) {
