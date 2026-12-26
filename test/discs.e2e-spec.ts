@@ -741,4 +741,80 @@ describe('Discs and numbering (e2e)', () => {
       ).toBe(1);
     });
   });
+
+  describe('historical disc', () => {
+    let referenceId: string;
+    const register = (body: object) =>
+      asAdmin(api().post(`${DISCS}/historical`)).send({
+        referenceId,
+        area: 'LAB',
+        status: 'IN_USE',
+        ...body,
+      });
+    const available = async () =>
+      (await asAdmin(api().get('/api/inventory/stock')).expect(200)).body[0]
+        .available as number;
+
+    beforeAll(async () => {
+      referenceId = (await asAdmin(api().get(`${DISCS}/${ids[0]}`)).expect(200))
+        .body.referenceId;
+    });
+
+    it('is registered without intake, adds no stock and leaves its trace', async () => {
+      const before = await available();
+      const { body } = await register({
+        number: { series: 'NUMERIC', sequence: 160 },
+        deliveredOn: '2026-10-01',
+        notes: 'Estaba en la fresadora',
+      }).expect(201);
+      expect(body).toMatchObject({ number: '#160', status: 'IN_USE' });
+      expect(await available()).toBe(before);
+      const history = await asAdmin(
+        api().get(`${DISCS}/${body.id}/history`),
+      ).expect(200);
+      expect(history.body).toEqual({
+        intake: null,
+        historical: {
+          area: 'LAB',
+          deliveredOn: '2026-10-01',
+          endedOn: null,
+          notes: 'Estaba en la fresadora',
+        },
+        uses: [],
+      });
+      expect(
+        await e2e.prisma.auditEntry.count({
+          where: { entityId: body.id, action: 'DISC_HISTORICAL_REGISTERED' },
+        }),
+      ).toBe(1);
+
+      const giveBack = (endDate: string) =>
+        asAdmin(api().post(`${DISCS}/${body.id}/return`)).send({
+          endDate,
+          outcome: 'EXHAUSTED',
+        });
+      expect((await giveBack('2026-09-30').expect(422)).body.code).toBe(
+        'END_DATE_BEFORE_DELIVERY',
+      );
+      expect((await giveBack('2026-10-20').expect(201)).body.status).toBe(
+        'RETIRED',
+      );
+    });
+
+    it('rejects a repeated number or code, an unknown reference and technicians', async () => {
+      const number = { series: 'NUMERIC', sequence: 160 };
+      expect((await register({ number }).expect(409)).body.code).toBe(
+        'NUMBER_TAKEN',
+      );
+      await register({ code: 'ZR-00160', status: 'RETIRED' }).expect(201);
+      expect((await register({ code: 'zr-00160' }).expect(409)).body.code).toBe(
+        'HISTORICAL_CODE_TAKEN',
+      );
+      await register({
+        code: 'ZR-2',
+        referenceId: '00000000-0000-4000-8000-000000000000',
+      }).expect(404);
+      await e2e.asTech(api().post(`${DISCS}/historical`)).expect(403);
+    });
+  });
 });

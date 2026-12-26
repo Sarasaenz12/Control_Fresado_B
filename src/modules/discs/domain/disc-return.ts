@@ -20,10 +20,11 @@ export interface ReturnDateProblem {
  */
 export function findReturnDateProblem(
   endDate: string,
-  deliveredOn: string,
+  /** Nulo si no se conoce (disco histórico). */
+  deliveredOn: string | null,
   today: string,
 ): ReturnDateProblem | null {
-  if (endDate < deliveredOn) {
+  if (deliveredOn !== null && endDate < deliveredOn) {
     return {
       code: 'END_DATE_BEFORE_DELIVERY',
       message: 'La fecha final no puede ser anterior a la entrega.',

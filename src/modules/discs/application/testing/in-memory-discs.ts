@@ -8,9 +8,12 @@ import {
   type DeliveryInput,
   type DiscFilter,
   type DiscIntakeInfo,
+  type NewHistoricalDisc,
+  type OpenUse,
   type ReturnInput,
 } from '../disc-repository.js';
 import type { ReturnOutcome } from '../../domain/disc-return.js';
+import type { HistoricalInfo } from '../../domain/historical-disc.js';
 
 /** Repositorio en memoria para las pruebas: lo único que se simula es la base de datos. */
 export class InMemoryDiscs extends DiscRepository {
@@ -33,6 +36,8 @@ export class InMemoryDiscs extends DiscRepository {
 
   /** Ingreso de cada disco (por id); sin entrada, uno de ejemplo. */
   readonly intakes = new Map<string, DiscIntakeInfo>();
+
+  readonly historical = new Map<string, HistoricalInfo>();
 
   constructor(private readonly rows: DiscRecord[] = []) {
     super();
@@ -116,24 +121,54 @@ export class InMemoryDiscs extends DiscRepository {
     return Promise.resolve({ ...row });
   }
 
-  findOpenUse(discId: string) {
+  findOpenUse(discId: string): Promise<OpenUse | null> {
     const use = this.uses.find((u) => u.discId === discId && !u.endDate);
-    return Promise.resolve(use ? { deliveredAt: use.at } : null);
+    if (use) return Promise.resolve({ deliveredAt: use.at });
+    const old = this.historical.get(discId);
+    return Promise.resolve(
+      old?.endedOn === null ? { deliveredOn: old.deliveredOn } : null,
+    );
+  }
+
+  registerHistorical({
+    number,
+    code,
+    referenceId,
+    status,
+    ...info
+  }: NewHistoricalDisc) {
+    const refusal = number && this.refusalFor(number.series, number.sequence);
+    if (refusal) return Promise.reject(refusal);
+    const row: DiscRecord = {
+      id: `historical-${this.rows.length + 1}`,
+      referenceId,
+      referenceName: '98×18 A2',
+      status,
+      series: number?.series ?? null,
+      sequence: number?.sequence ?? null,
+      historicalCode: code,
+    };
+    this.rows.push(row);
+    this.historical.set(row.id, info);
+    return Promise.resolve({ ...row });
   }
 
   returnDisc(input: ReturnInput) {
     const row = this.rows.find((d) => d.id === input.discId)!;
     const use = this.uses.find((u) => u.discId === input.discId && !u.endDate);
-    if (row.status !== 'IN_USE' || !use) {
+    const old = this.historical.get(input.discId);
+    if (row.status !== 'IN_USE' || (!use && old?.endedOn !== null)) {
       return Promise.reject(
         new Conflict('El disco ya no está en uso.', 'DISC_NOT_IN_USE'),
       );
     }
-    Object.assign(use, {
-      endDate: input.endDate,
-      outcome: input.outcome,
-      returnedById: input.returnedById,
-    });
+    if (!use) old!.endedOn = input.endDate;
+    else
+      Object.assign(use, {
+        endDate: input.endDate,
+        outcome: input.outcome,
+        returnedById: input.returnedById,
+      });
     row.status = statusAfterReturn(input.outcome);
     return Promise.resolve({ ...row });
   }
@@ -160,13 +195,17 @@ export class InMemoryDiscs extends DiscRepository {
   }
 
   findHistory(discId: string) {
+    const historical = this.historical.get(discId) ?? null;
     return Promise.resolve({
-      intake: this.intakes.get(discId) ?? {
-        id: 'intake',
-        supplier: 'Proveedor',
-        invoiceNumber: 'F-1',
-        date: '2026-12-01',
-      },
+      historical,
+      intake: historical
+        ? null
+        : (this.intakes.get(discId) ?? {
+            id: 'intake',
+            supplier: 'Proveedor',
+            invoiceNumber: 'F-1',
+            date: '2026-12-01',
+          }),
       uses: this.uses
         .filter((u) => u.discId === discId)
         .reverse()

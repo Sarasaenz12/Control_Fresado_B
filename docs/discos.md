@@ -28,6 +28,7 @@ No hay un contador global: hay **un consecutivo por serie**, y Camila **elige la
 | `POST /api/discs/:id/return` | `{ endDate, outcome }` registra la devolución |
 | `PUT /api/discs/:id/number/correction` | `{ series, sequence, reason }` corrige el número |
 | `PUT /api/discs/:id/historical-code` | `{ code }` pone, cambia o quita (`null` o vacío) el código histórico |
+| `POST /api/discs/historical` | Registra un disco que ya existía antes de Vantia (ver «Disco histórico») |
 
 Vista de un disco (mínima): `{ id, number, historicalCode, status, referenceId, reference }`; `number` es `null` hasta que se asigna.
 
@@ -41,6 +42,16 @@ Etiqueta antigua de un disco que no encaja en ninguna serie (`#191JG`, `122 PMMA
 - **No participa en ningún contador:** ni la sugerencia ni la unicidad de las series lo miran. (Las etiquetas `PM01`–`PM09` sí son de la serie `PM` y se cargan como números de esa serie, no como históricos.)
 - **Único:** `409 HISTORICAL_CODE_TAKEN` si otro disco ya lo tiene. Se guarda normalizado (sin espacios sobrantes, en mayúscula): `#191jg` y `#191JG` son el mismo código.
 - Se puede quitar (`null`) o cambiar; no se toca en discos eliminados (`422 DISC_NOT_AVAILABLE`). Máximo 40 caracteres.
+
+## Disco histórico, sin ingreso (Sara, 26-dic-2026)
+
+`POST /api/discs/historical` `{ number | code, referenceId, area, status, deliveredOn?, endedOn?, notes? }` (solo `ADMIN`). Para los discos que ya estaban en la fresadora o retirados antes de usar Vantia.
+
+- **No suma existencias:** nace `IN_USE` o `RETIRED`, nunca disponible. `intakeId` queda nulo: su compra no está documentada.
+- **Número de una serie o código antiguo**, con la misma unicidad de siempre (`NUMBER_TAKEN`, `NUMBER_BURNED`, `HISTORICAL_CODE_TAKEN`). Un número mayor que el último de la serie adelanta la sugerencia.
+- **Nada se inventa:** las fechas son opcionales. Lo que se sabe se guarda en `HistoricalDisc`, no en un `DiscUse` (que exige instante y personas), así que su uso anterior no entra en el reporte de tiempos de uso.
+- Se verifica y se devuelve como cualquier otro; si no se conoce su entrega, la fecha final solo no puede ser futura.
+- `GET /api/discs/:id/history` trae `intake: null` y `historical: { area, deliveredOn, endedOn, notes }`.
 
 ## Entrega de un disco
 

@@ -16,6 +16,7 @@ export class PrismaDiscsLookup extends DiscsLookup {
         id: true,
         series: true,
         sequence: true,
+        historical: { select: { discId: true } },
         _count: { select: { uses: true } },
       },
     });
@@ -24,7 +25,7 @@ export class PrismaDiscsLookup extends DiscsLookup {
           id: disc.id,
           series: disc.series,
           sequence: disc.sequence,
-          everDelivered: disc._count.uses > 0,
+          everDelivered: disc._count.uses > 0 || disc.historical !== null,
         }
       : null;
   }
@@ -65,6 +66,7 @@ export class PrismaDiscsLookup extends DiscsLookup {
       select: {
         series: true,
         sequence: true,
+        historicalCode: true,
         reference: {
           select: {
             height: true,
@@ -79,7 +81,7 @@ export class PrismaDiscsLookup extends DiscsLookup {
           number:
             disc.series && disc.sequence
               ? formatDiscNumber(disc.series, disc.sequence)
-              : null,
+              : disc.historicalCode,
           brand: disc.reference.brand.name,
           discType: disc.reference.discType.name,
           height: disc.reference.height,

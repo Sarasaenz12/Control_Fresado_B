@@ -27,6 +27,8 @@ import {
   type HistoricalCodeDto,
   type ListDiscsQueryDto,
   type ReturnDiscDto,
+  registerHistoricalSchema,
+  type RegisterHistoricalDto,
   type NextNumberQueryDto,
   type NumberAvailabilityQueryDto,
 } from './dto/discs.dto.js';
@@ -88,6 +90,17 @@ export class DiscsController {
   })
   history(@Param('id', { schema: idSchema }) id: string) {
     return this.discs.history(id);
+  }
+
+  @Post('historical')
+  @ApiOperation({
+    summary:
+      'Registra un disco que ya estaba en uso o retirado antes de Vantia, sin ingreso; no suma existencias',
+  })
+  registerHistorical(
+    @Body({ schema: registerHistoricalSchema }) body: RegisterHistoricalDto,
+  ) {
+    return this.discs.registerHistorical(body);
   }
 
   @Put(':id/number')

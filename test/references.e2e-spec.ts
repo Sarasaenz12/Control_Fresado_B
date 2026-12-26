@@ -58,6 +58,7 @@ describe('References (e2e)', () => {
       'active',
       'brand',
       'code',
+      'color',
       'diameter',
       'discType',
       'height',
