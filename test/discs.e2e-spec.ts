@@ -1,4 +1,5 @@
 import type request from 'supertest';
+import { localDay } from '../src/common/time/day-range.js';
 import { keysOf, startE2eApp } from './helpers/e2e-app.js';
 
 const CATALOGS = '/api/inventory/catalogs';
@@ -327,7 +328,7 @@ describe('Discs and numbering (e2e)', () => {
   });
 
   describe('return', () => {
-    const today = () => new Date().toISOString().slice(0, 10);
+    const today = () => localDay(new Date(), 'America/Bogota');
     const giveBack = (id: string, body: object) =>
       asAdmin(api().post(`${DISCS}/${id}/return`)).send(body);
     const stockRow = async () =>

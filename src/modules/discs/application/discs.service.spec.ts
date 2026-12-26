@@ -27,13 +27,20 @@ const disc = (id: string, over: Partial<DiscRecord> = {}): DiscRecord => ({
   ...over,
 });
 
-function setup(...discs: DiscRecord[]) {
+function setupAt(now: Date, ...discs: DiscRecord[]) {
   const repo = new InMemoryDiscs(discs);
   return {
-    service: new DiscsService(repo, new InMemoryUsers(users), () => NOW),
+    service: new DiscsService(
+      repo,
+      new InMemoryUsers(users),
+      'America/Bogota',
+      () => now,
+    ),
     repo,
   };
 }
+
+const setup = (...discs: DiscRecord[]) => setupAt(NOW, ...discs);
 
 describe('DiscsService.suggestNumber', () => {
   it('suggests the first number of each series when it has no discs', async () => {
@@ -383,6 +390,38 @@ describe('DiscsService.returnDisc', () => {
     await expect(
       service.returnDisc('nope', '2026-12-11', 'REUSABLE', 'camila'),
     ).rejects.toBeInstanceOf(NotFound);
+  });
+
+  describe('delivered at 8 p.m. in Bogota (already the next day in UTC)', () => {
+    async function deliveredAtNight() {
+      const ctx = setupAt(
+        new Date('2026-12-12T01:00:00Z'),
+        disc('a', { series: 'NUMERIC', sequence: 228 }),
+      );
+      await ctx.service.deliver('a', 'edgar', 'camila');
+      return ctx.service;
+    }
+
+    it('can be returned that same day', async () => {
+      const service = await deliveredAtNight();
+      const view = await service.returnDisc(
+        'a',
+        '2026-12-11',
+        'REUSABLE',
+        'camila',
+      );
+      expect(view.endDate).toBe('2026-12-11');
+    });
+
+    it('rejects the day before and the day after', async () => {
+      const service = await deliveredAtNight();
+      await expect(
+        service.returnDisc('a', '2026-12-10', 'REUSABLE', 'camila'),
+      ).rejects.toMatchObject({ code: 'END_DATE_BEFORE_DELIVERY' });
+      await expect(
+        service.returnDisc('a', '2026-12-12', 'REUSABLE', 'camila'),
+      ).rejects.toMatchObject({ code: 'END_DATE_IN_FUTURE' });
+    });
   });
 
   it('rejects an end date before the delivery or in the future and changes nothing', async () => {
