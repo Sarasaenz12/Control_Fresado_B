@@ -244,15 +244,16 @@ describe('Milling verification (e2e)', () => {
     expect(again.body.code).toBe('VERIFICATION_EXISTS');
   });
 
-  it('refuses a procedure pending quote or rejected, and a disc never delivered', async () => {
-    expect(
-      (
-        await verify(order.id, procedureId('Apoyo'), {
-          discId: delivered.lab,
-          pieces: 1,
-        }).expect(422)
-      ).body.code,
-    ).toBe('PROCEDURE_NOT_VERIFIABLE');
+  it('accepts a procedure waiting for a quote; refuses a rejected one and a disc never delivered', async () => {
+    const { body } = await verify(order.id, procedureId('Apoyo'), {
+      discId: delivered.lab,
+      pieces: 1,
+    }).expect(201);
+    await e2e
+      .asAdmin(
+        api().post(`/api/orders/${order.id}/verifications/${body.id}/revert`),
+      )
+      .send({ reason: 'Solo era una prueba' });
     expect(
       (
         await verify(order.id, procedureId('Carilla'), {
@@ -341,7 +342,7 @@ describe('Milling verification (e2e)', () => {
       status: 'DISCREPANCY',
       discrepancy: 'EXCESS',
     });
-    // Apoyo (pendiente de cotización) y Carilla (rechazada) nunca generan discrepancia
+    // Apoyo (sin fresar) y Carilla (rechazada) no generan discrepancia
     expect(
       body.lines.filter(
         (l: { discrepancy: unknown }) => l.discrepancy !== null,
@@ -349,8 +350,8 @@ describe('Milling verification (e2e)', () => {
     ).toHaveLength(1);
     expect(body.status).toBe('DISCREPANCIES');
     expect(body.progress).toMatchObject({
-      pendingQuoteLines: 1,
-      totalLines: 1,
+      verifiedLines: 0,
+      totalLines: 2,
     });
 
     // el pedido exacto de la orden de clínica (3 piezas, 3 confirmadas) la deja completa

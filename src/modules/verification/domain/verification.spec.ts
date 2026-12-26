@@ -31,14 +31,14 @@ describe('findVerificationProblem', () => {
   it('accepts an authorized procedure and a disc that was delivered', () => {
     expect(findVerificationProblem(ok)).toBeNull();
   });
-  it.each(['PENDING_QUOTE', 'REJECTED'] as const)(
-    'refuses a %s procedure',
-    (authorization) => {
-      expect(findVerificationProblem({ ...ok, authorization })?.code).toBe(
-        'PROCEDURE_NOT_VERIFIABLE',
-      );
-    },
-  );
+  it('refuses a rejected procedure; one waiting for a quote can be milled', () => {
+    expect(
+      findVerificationProblem({ ...ok, authorization: 'REJECTED' })?.code,
+    ).toBe('PROCEDURE_NOT_VERIFIABLE');
+    expect(
+      findVerificationProblem({ ...ok, authorization: 'PENDING_QUOTE' }),
+    ).toBeNull();
+  });
   it('refuses a disc that was never delivered', () => {
     expect(findVerificationProblem({ ...ok, everDelivered: false })?.code).toBe(
       'DISC_NOT_DELIVERED',

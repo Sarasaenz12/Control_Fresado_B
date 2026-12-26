@@ -42,9 +42,8 @@ export interface BoardCard {
   color: string | null;
   /** Qué cambió desde que se está haciendo («color: A1 → A2»); null = nada. */
   changed: string | null;
+  /** Por cotizar se marca en la tarjeta, pero se mueve igual. */
   authorization: Authorization;
-  /** Pendiente de cotización: se ve en el tablero pero no se mueve. */
-  blocked: boolean;
   /** Qué le falta a la orden («Falta información»); null = nada. Solo avisa: la tarjeta se mueve igual. */
   missingInfo: string | null;
   /** Quién hace la orden; null = sin asignar, también si a su técnico lo desactivaron. */
@@ -95,7 +94,7 @@ export interface MoveResult {
 
 /**
  * Tablero de producción: una tarjeta por procedimiento, agrupada por estado y ordenada por prioridad. Un
- * procedimiento sin fila de estado está en Recibida. Pendiente de cotización o rechazado no avanza.
+ * procedimiento sin fila de estado está en Recibida. Lo rechazado no avanza; esperar una cotización no frena.
  */
 export class ProductionService {
   constructor(
@@ -153,7 +152,6 @@ export class ProductionService {
                 procedure.edit,
               ),
               authorization: procedure.authorization,
-              blocked: procedure.authorization !== 'AUTHORIZED',
               missingInfo: order.missingInfo,
               technician:
                 (order.technicianId &&

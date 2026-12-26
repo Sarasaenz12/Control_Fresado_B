@@ -11,7 +11,7 @@ Camila confirma, **por procedimiento y por disco**, cuántas piezas fresadas vá
 ## Reglas
 
 - **Enlaza por el id interno del disco** (`discId`), no por su número: el número se puede corregir y el fresado no se pierde.
-- **Solo se verifica lo autorizado:** un procedimiento *pendiente de cotización* o *rechazado* no se verifica (`PROCEDURE_NOT_VERIFIABLE`, 422).
+- **Lo rechazado no se verifica** (`PROCEDURE_NOT_VERIFIABLE`, 422). Lo que espera cotización sí: cotizar no frena el fresado (Sara, 25-dic-2026).
 - **El disco debe haber salido a producción** (tener al menos un periodo de uso, aunque ya lo hayan devuelto): `DISC_NOT_DELIVERED`.
 - **Un procedimiento se confirma una vez por disco** (`VERIFICATION_EXISTS`, 409): el doble clic no cuenta dos veces. Con varios discos para un mismo procedimiento hay una verificación por disco. La restricción única de la base es el candado ante peticiones simultáneas.
 - **Varios discos a la vez** (25-dic-2026, como en el prototipo): se guardan todos o ninguno, y la discrepancia se mide con todos juntos. Un disco va una sola vez (`DISC_REPEATED`, 422). `milledOn` es el día real de fresado, opcional y nunca posterior a hoy en la hora del laboratorio (`MILLED_IN_FUTURE`, 422); `notes`, hasta 500 caracteres. Los reportes siguen contando por el día en que se verificó.
@@ -32,14 +32,14 @@ Por procedimiento (`lines`): `requested`, `valid` (suma de los discos), `differe
 
 | `status` | Cuándo |
 |---|---|
-| `PENDING` | autorizado y sin ninguna verificación (no es discrepancia) |
+| `PENDING` | sin ninguna verificación (no es discrepancia) |
 | `VERIFIED` | las piezas válidas igualan las pedidas |
 | `DISCREPANCY` | no igualan: `discrepancy` = `SHORTAGE` (faltan) o `EXCESS` (sobran) |
-| `PENDING_QUOTE` / `REJECTED` | nunca generan discrepancia, aunque tengan verificaciones |
+| `REJECTED` | nunca genera discrepancia, aunque tenga verificaciones |
 
-Estado de la orden (`status`): `NOT_REQUIRED` (todo rechazado) · `DISCREPANCIES` (algún procedimiento con discrepancia) · `COMPLETE` (todos los autorizados verificados y sin pendientes de cotización) · `PARTIAL` (alguno verificado, o todo verificado pero queda un pendiente de cotización: los demás avanzan) · `PENDING`.
+Estado de la orden (`status`): `NOT_REQUIRED` (todo rechazado) · `DISCREPANCIES` (algún procedimiento con discrepancia) · `COMPLETE` (todos verificados, sin contar los rechazados) · `PARTIAL` (alguno verificado) · `PENDING`.
 
-`progress`: piezas pedidas (**sin contar los rechazados**, que no cuentan para el avance: la orden puede cerrarse sin ellos), piezas válidas, procedimientos verificados / autorizados y porcentaje. Los reprocesos (#34) no suman aquí.
+`progress`: piezas pedidas (**sin contar los rechazados**, que no cuentan para el avance: la orden puede cerrarse sin ellos), piezas válidas, procedimientos verificados / por fresar y porcentaje. Los reprocesos (#34) no suman aquí.
 
 ## Reprocesos (RF-012)
 

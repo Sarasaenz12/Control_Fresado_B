@@ -98,7 +98,7 @@ describe('ProductionService.board', () => {
     ).toEqual(['00031', '00030', '00027']);
   });
 
-  it('shows a pending-quote procedure as blocked, hides a rejected one, and each procedure is its own card', async () => {
+  it('marks a procedure waiting for a quote, hides a rejected one, and each procedure is its own card', async () => {
     const { service } = setup([
       order({
         id: 'a',
@@ -132,9 +132,9 @@ describe('ProductionService.board', () => {
       }),
     ]);
     const cards = (await service.board(camila)).RECEIVED;
-    expect(cards.map((c) => [c.workType, c.blocked])).toEqual([
-      ['Apoyo', true],
-      ['Corona', false],
+    expect(cards.map((c) => [c.workType, c.authorization])).toEqual([
+      ['Apoyo', 'PENDING_QUOTE'],
+      ['Corona', 'AUTHORIZED'],
     ]);
   });
 
@@ -170,7 +170,7 @@ describe('ProductionService.move', () => {
     );
   });
 
-  it('a pending-quote or rejected procedure does not advance, while the others do', async () => {
+  it('a rejected procedure does not advance; the others do, even waiting for a quote', async () => {
     const { service, repo } = setup([
       order({
         id: 'a',
@@ -203,14 +203,12 @@ describe('ProductionService.move', () => {
         ],
       }),
     ]);
-    await expect(
-      service.move('a', 'quote', 'IN_PRODUCTION', edgar),
-    ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_AUTHORIZED' });
+    await service.move('a', 'quote', 'IN_PRODUCTION', edgar);
     await expect(
       service.move('a', 'rej', 'IN_PRODUCTION', edgar),
     ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_AUTHORIZED' });
     await service.move('a', 'ok', 'IN_PRODUCTION', edgar);
-    expect([...repo.rows.keys()]).toEqual(['ok']);
+    expect([...repo.rows.keys()]).toEqual(['quote', 'ok']);
   });
 
   it('refuses the state it already has, and unknown order or procedure', async () => {
