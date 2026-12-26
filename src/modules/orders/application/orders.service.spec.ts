@@ -11,7 +11,10 @@ const clients = {
         ? {
             id,
             name: 'Dra. Prueba',
+            code: 'CD001',
             type: 'DOCTOR' as const,
+            clinic: null,
+            phone: null,
             active: id === 'active',
           }
         : null,

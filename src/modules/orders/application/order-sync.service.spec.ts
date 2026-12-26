@@ -49,7 +49,15 @@ const clients: ClientsLookup = {
   findByName: (name, type) =>
     Promise.resolve(
       name === 'Dra. Registrada' && type !== 'DENTAL_TECHNICIAN'
-        ? { id: 'c1', name, type: 'DOCTOR', active: true }
+        ? {
+            id: 'c1',
+            code: 'CD001',
+            name,
+            type: 'DOCTOR',
+            clinic: null,
+            phone: null,
+            active: true,
+          }
         : null,
     ),
 };

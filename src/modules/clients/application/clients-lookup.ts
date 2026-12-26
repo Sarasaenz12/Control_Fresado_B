@@ -3,9 +3,13 @@ import type { ClientType } from '../domain/client.js';
 /** Lo que otros módulos necesitan saber de un cliente. */
 export interface ClientSummary {
   id: string;
+  /** `CD001` / `CT001`: lo que ve el técnico en lugar del nombre. */
+  code: string;
   name: string;
   /** Decide su lista de precios. */
   type: ClientType;
+  clinic: string | null;
+  phone: string | null;
   active: boolean;
 }
 
