@@ -185,6 +185,7 @@ export function parseDetail(raw: string): SheetProcedure[] | null {
       charge: {
         unitPrice: total === undefined ? null : readUnitPrice(total, pieces),
         toQuote: total === undefined,
+        quoted: false,
         // La cantidad de la línea es la que cobró el script, aunque no coincida con los dientes.
         units:
           autoUnits({ pieces, teeth: technical.teeth }) === pieces

@@ -63,12 +63,14 @@ describe('parseDetail — precio que puso el script', () => {
       unitPrice: 100_000,
       toQuote: false,
       units: null,
+      quoted: false,
     });
   });
   it('keeps the quantity the script charged when the teeth say another one', () => {
     expect(charge('1 x Apoyos (T1 · dientes 23,24) — $ 90.000')).toMatchObject({
       unitPrice: 90_000,
       units: 1,
+      quoted: false,
     });
   });
   it('reads a line still to quote', () => {
@@ -76,6 +78,7 @@ describe('parseDetail — precio que puso el script', () => {
       unitPrice: null,
       toQuote: true,
       units: null,
+      quoted: false,
     });
   });
   it.each(['2 x Corona — $ 100.001', '1 x Corona — $ mil'])(

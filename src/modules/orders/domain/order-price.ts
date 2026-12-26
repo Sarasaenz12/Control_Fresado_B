@@ -13,6 +13,7 @@ export const NO_CHARGE: Charge = {
   unitPrice: null,
   toQuote: false,
   units: null,
+  quoted: false,
 };
 
 export interface WorkPrice {

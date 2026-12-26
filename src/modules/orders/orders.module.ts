@@ -20,6 +20,8 @@ import { UnconfiguredOrderSheetReader } from './application/unconfigured-order-s
 import { GoogleSheetsReader } from './infrastructure/google-sheets-reader.js';
 import { OrdersLookup } from './application/orders-lookup.js';
 import { OrderEditing } from './application/order-editing.js';
+import { OrderQuotes } from './application/order-quotes.js';
+import { OrderQuotesService } from './application/order-quotes.service.js';
 import { OrderListing } from './application/order-listing.js';
 import { OrderAssignment } from './application/order-assignment.js';
 import { OrderCancellation } from './application/order-cancellation.js';
@@ -37,6 +39,7 @@ import { OrdersController } from './orders.controller.js';
     OrderAssignment,
     OrderEditing,
     OrderListing,
+    OrderQuotes,
   ],
   providers: [
     { provide: OrderRepository, useClass: PrismaOrderRepository },
@@ -45,6 +48,12 @@ import { OrdersController } from './orders.controller.js';
     { provide: OrderAssignment, useExisting: OrdersService },
     { provide: OrderEditing, useExisting: OrdersService },
     { provide: OrderListing, useExisting: OrdersService },
+    {
+      provide: OrderQuotes,
+      inject: [OrderRepository, ConfigService],
+      useFactory: (orders: OrderRepository, config: ConfigService<Env, true>) =>
+        new OrderQuotesService(orders, config.get('LAB_TIMEZONE')),
+    },
     {
       provide: OrderDocumentRepository,
       useClass: PrismaOrderDocumentRepository,

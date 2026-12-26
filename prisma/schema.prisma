@@ -380,6 +380,8 @@ model OrderProcedure {
   toQuote       Boolean       @default(false)
   /// Cantidad a cobrar corregida a mano. Nulo = se cuenta de los dientes o, si no los dice, de las piezas.
   units         Int?
+  /// `unitPrice` se escribió en una cotización. Con `toQuote`, espera la respuesta del cliente; sin él, se aceptó.
+  quoted        Boolean       @default(false)
   /// Último cambio hecho mientras se producía: al técnico le sale marcado hasta que lo mueva de estado.
   editedAt      DateTime?
   editSummary   String?

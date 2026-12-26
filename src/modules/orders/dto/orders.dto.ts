@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { MAX_WORKS } from '../application/orders.service.js';
+import { QUOTE_FILTERS } from '../application/order-repository.js';
+import { QUOTE_ANSWERS } from '../domain/quote.js';
 import {
   AUTHORIZATIONS,
   ORDER_AREAS,
@@ -11,6 +13,8 @@ export const listOrdersQuerySchema = z.object({
   area: z.enum(ORDER_AREAS).optional(),
   priority: z.enum(ORDER_PRIORITIES).optional(),
   authorization: z.enum(AUTHORIZATIONS).optional(),
+  /** `WAITING`: con trabajos que esperan valor o respuesta de su cotización. */
+  quote: z.enum(QUOTE_FILTERS).optional(),
   number: z.string().trim().min(1).max(20).optional(),
   client: z.string().trim().min(1).max(100).optional(),
   /** Ficha del cliente: sus órdenes. */
@@ -69,6 +73,25 @@ export const setUnitsSchema = z.object({
   units: z.number().int().min(1).max(999).nullable(),
 });
 export type SetUnitsDto = z.infer<typeof setUnitsSchema>;
+
+/** Opcional; el dominio dice cuándo hace falta y exige de 3 a 200 caracteres. */
+const quoteReason = z.string().max(400).optional();
+
+export const setQuoteSchema = z.object({
+  /** Pesos por unidad, sin recargo Prime. */
+  unitPrice: z.number().int().min(1).max(1_000_000_000),
+  /** Obligatorio si la cotización ya se había aceptado. */
+  reason: quoteReason,
+});
+export type SetQuoteDto = z.infer<typeof setQuoteSchema>;
+
+export const answerQuoteSchema = z.object({
+  /** `ACCEPTED` o `REJECTED` por el cliente; `APPROVED` = VANTIA la aprueba sin preguntarle. */
+  answer: z.enum(QUOTE_ANSWERS),
+  /** Obligatorio en `APPROVED`. */
+  reason: quoteReason,
+});
+export type AnswerQuoteDto = z.infer<typeof answerQuoteSchema>;
 
 export const setDiscountSchema = z.object({
   /** Pesos, sobre el total de la orden. */

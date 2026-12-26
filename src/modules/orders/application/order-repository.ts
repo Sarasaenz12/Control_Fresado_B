@@ -8,6 +8,7 @@ import type {
   OrderRecord,
   OrderSort,
 } from '../domain/order.js';
+import type { QuoteAnswer, QuoteState } from '../domain/quote.js';
 import type { Work } from '../domain/work-edit.js';
 import type { OrderStatus, StatusEvent } from '../domain/order-status.js';
 
@@ -90,8 +91,24 @@ export interface WorkEditInput {
   after: Work;
   /** Lo que se cobraba (para la bitácora) y lo que se va a cobrar. */
   charge: { from: Charge; to: Charge };
+  authorization: Authorization;
   /** Aviso para el técnico, si ya lo estaba haciendo; sin él, el que hubiera se queda como está. */
   notice?: { at: Date; summary: string };
+}
+
+export interface QuoteChangeInput {
+  orderId: string;
+  procedureId: string;
+  /** El trabajo en palabras, para la bitácora. */
+  work: string;
+  /** Lo que el servicio leyó: el cambio solo se aplica si el trabajo sigue así. */
+  from: QuoteState;
+  to: QuoteState;
+  /** null = se escribió o corrigió el valor. */
+  answer: QuoteAnswer | null;
+  reason: string | null;
+  changedById: string;
+  at: Date;
 }
 
 export interface UnitsChangeInput {
@@ -111,11 +128,16 @@ export interface DiscountChangeInput {
   to: Discount | null;
 }
 
+export const QUOTE_FILTERS = ['WAITING'] as const;
+export type QuoteFilter = (typeof QUOTE_FILTERS)[number];
+
 export interface OrderFilter {
   area?: OrderArea;
   priority?: OrderPriority;
   /** Órdenes con al menos un procedimiento en esa autorización (p. ej. `PENDING_QUOTE`). */
   authorization?: Authorization;
+  /** `WAITING`: órdenes no canceladas con algún trabajo que espera valor o respuesta. */
+  quote?: QuoteFilter;
   /** Texto contenido en el número de orden. */
   number?: string;
   /** Texto contenido en el nombre del cliente (sin distinguir mayúsculas). */
@@ -147,7 +169,7 @@ export abstract class OrderRepository {
   /** Todas las órdenes con sus procedimientos (para el tablero de producción), las más antiguas primero. */
   abstract listAll(): Promise<OrderRecord[]>;
   /**
-   * Crea la orden con sus procedimientos (todos autorizados) en una transacción.
+   * Crea la orden con sus procedimientos (autorizados; los que hay que cotizar, en espera) en una transacción.
    * Lanza `Conflict` (`ORDER_NUMBER_TAKEN`) si el número ya existe: lo decide la base, no una lectura previa.
    */
   abstract create(order: NewOrder): Promise<OrderRecord>;
@@ -194,6 +216,8 @@ export abstract class OrderRepository {
   ): Promise<OrderRecord>;
   /** Corrige la cantidad a cobrar de un trabajo, con rastro. Si cambió antes lanza `Conflict` (`WORK_CHANGED`). */
   abstract changeUnits(input: UnitsChangeInput): Promise<OrderRecord>;
+  /** Cotiza un trabajo o anota la respuesta, con rastro. Si cambió antes lanza `Conflict` (`WORK_CHANGED`). */
+  abstract changeQuote(input: QuoteChangeInput): Promise<OrderRecord>;
   /** Pone, cambia o quita el descuento, con rastro. Si cambió antes lanza `Conflict` (`DISCOUNT_CHANGED`). */
   abstract changeDiscount(input: DiscountChangeInput): Promise<OrderRecord>;
   abstract findByNumber(number: string): Promise<OrderRecord | null>;

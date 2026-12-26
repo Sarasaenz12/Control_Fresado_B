@@ -17,7 +17,13 @@ const work = (
   teeth: null,
   color: null,
   authorization: 'AUTHORIZED',
-  charge: charge && { unitPrice: null, toQuote: false, units: null, ...charge },
+  charge: charge && {
+    unitPrice: null,
+    toQuote: false,
+    units: null,
+    quoted: false,
+    ...charge,
+  },
   ...over,
 });
 
