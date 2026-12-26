@@ -44,6 +44,8 @@ model User {
   refreshSessions       RefreshSession[]
   savedCharts           SavedChart[]
   assignedOrders        Order[]               @relation("OrderTechnician")
+  payments              Payment[]             @relation("PaymentCreator")
+  voidedPayments        Payment[]             @relation("PaymentVoider")
 }
 
 /// Sesión de refresco: el token lleva su id; borrarla la revoca (cerrar sesión, cambio de clave, rol o baja).
@@ -335,7 +337,7 @@ model Order {
   clientRecord   Client?        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   area           OrderArea
   priority       OrderPriority  @default(NORMAL)
-  /// Nulo = no informado. Informativo.
+  /// Lo que dice el formulario; nulo = no informado. Con abonos en Vantia manda el saldo.
   paymentStatus  PaymentStatus?
   receivedAt     DateTime       @default(now())
   createdAt      DateTime       @default(now())
@@ -356,12 +358,48 @@ model Order {
   reprocesses       Reprocess[]
   productionStates  ProcedureProduction[]
   productionChanges ProductionChange[]
+  payments          Payment[]
 
   @@index([area])
   @@index([clientId])
   @@index([technicianId])
   @@index([receivedAt])
   @@index([cancelledAt])
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+  OTHER
+}
+
+/// Abono de una orden. No se edita ni se borra: si quedó mal, se anula con motivo y deja de sumar.
+model Payment {
+  id          String        @id @default(uuid())
+  orderId     String
+  /// Pesos.
+  amount      Int
+  /// Día en que pagó el cliente (solo la fecha).
+  paidOn      DateTime      @db.Date
+  method      PaymentMethod
+  /// Nequi, banco o número del comprobante. Obligatoria en `OTHER`: dice cuál fue.
+  reference   String?
+  createdById String
+  createdAt   DateTime      @default(now())
+  voidedAt    DateTime?
+  voidedById  String?
+  voidReason  String?
+  /// Comprobante (opcional): el archivo vive en el almacenamiento; aquí solo su descripción.
+  receiptKey  String?       @unique
+  receiptName String?
+  receiptMime String?
+
+  order     Order @relation(fields: [orderId], references: [id])
+  createdBy User  @relation("PaymentCreator", fields: [createdById], references: [id])
+  voidedBy  User? @relation("PaymentVoider", fields: [voidedById], references: [id])
+
+  @@index([orderId])
 }
 
 /// Un trabajo de la orden (corona, puente…) con su cantidad de piezas (unidad de conteo = pieza, no diente).

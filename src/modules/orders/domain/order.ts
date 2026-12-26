@@ -71,7 +71,10 @@ export interface OrderRecord {
   technicianId: string | null;
   area: OrderArea;
   priority: OrderPriority;
+  /** Lo que dice el formulario; null = no informado. Con abonos en Vantia manda el saldo (`balanceOf`). */
   paymentStatus: PaymentStatus | null;
+  /** Suma de los abonos vigentes, en pesos; sin ella, no hay. */
+  paid?: number;
   receivedAt: Date;
   /** Qué le falta a la orden; null = nada. Solo avisa. */
   missingInfo: string | null;

@@ -6,6 +6,10 @@ export { OrderQuotes } from './application/order-quotes.js';
 export { OrderEditing } from './application/order-editing.js';
 export { OrderCancellation } from './application/order-cancellation.js';
 export type { OrderRecord } from './domain/order.js';
+// El saldo de una orden: lo usa Pagos para listar lo que se debe y para no cobrar de más.
+export { balanceOf, type OrderBalance } from './domain/order-balance.js';
+export { normalizeStatusNote } from './domain/order-status.js';
+export { editableOrder } from './application/order-access.js';
 // La fecha comprometida se calcula igual en la orden y en el tablero de producción.
 export { dueDay } from './domain/due-date.js';
 export { OrderListing } from './application/order-listing.js';

@@ -1,4 +1,5 @@
 import { dueDay } from '../domain/due-date.js';
+import { balanceOf, type OrderBalance } from '../domain/order-balance.js';
 import {
   priceOrder,
   workPrice,
@@ -34,8 +35,10 @@ export interface OrderView {
   technicianId: string | null;
   area: OrderRecord['area'];
   priority: OrderRecord['priority'];
-  /** Informativo; null = no informado. */
-  paymentStatus: OrderRecord['paymentStatus'];
+  /** Pendiente, parcial o pagada, según sus abonos o, si aún no hay, según el formulario. Nunca bloquea. */
+  paymentStatus: OrderBalance['status'];
+  /** Lo pagado, lo que falta y lo que habría que devolver, en pesos. */
+  balance: Omit<OrderBalance, 'status'>;
   /** Instante de recepción (ISO 8601, UTC). */
   receivedAt: string;
   /** Fecha comprometida (`AAAA-MM-DD`): Normal 3 días hábiles, Prime 1, desde el día de recepción. */
@@ -53,6 +56,11 @@ export interface OrderView {
   cancellation: { at: string; reason: string } | null;
 }
 
+const paymentView = (o: OrderRecord) => {
+  const { status, ...balance } = balanceOf(o);
+  return { paymentStatus: status, balance };
+};
+
 export const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   id: o.id,
   number: o.number,
@@ -61,7 +69,7 @@ export const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   technicianId: o.technicianId,
   area: o.area,
   priority: o.priority,
-  paymentStatus: o.paymentStatus,
+  ...paymentView(o),
   receivedAt: o.receivedAt.toISOString(),
   dueDate: dueDay(o.priority, o.receivedAt, timeZone),
   procedures: o.procedures.map((p) => {
