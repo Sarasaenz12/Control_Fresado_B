@@ -23,29 +23,29 @@ export class InMemoryVerifications extends VerificationRepository {
   /** Lo que iría al historial como cambio de discrepancia. */
   readonly discrepancyChanges: DiscrepancyAudit[] = [];
 
-  create(input: NewVerification, discrepancy?: DiscrepancyAudit | null) {
-    if (
+  createMany(inputs: NewVerification[], discrepancy?: DiscrepancyAudit | null) {
+    const exists = (input: NewVerification) =>
       this.rows.some(
         (r) =>
           r.procedureId === input.procedureId &&
           r.discId === input.discId &&
           r.revertedAt === null,
-      )
-    ) {
+      );
+    if (inputs.some(exists)) {
       return Promise.reject(
         new Conflict('Ya se confirmó.', 'VERIFICATION_EXISTS'),
       );
     }
-    const row = {
-      id: `ver-${this.rows.length + 1}`,
+    const created = inputs.map((input, i) => ({
+      id: `ver-${this.rows.length + i + 1}`,
       ...input,
       revertedAt: null,
       revertedById: null,
       revertReason: null,
-    };
-    this.rows.push(row);
+    }));
+    this.rows.push(...created);
     if (discrepancy) this.discrepancyChanges.push(discrepancy);
-    return Promise.resolve({ ...row });
+    return Promise.resolve(created.map((r) => ({ ...r })));
   }
 
   findById(id: string) {
@@ -152,16 +152,16 @@ export class InMemoryDiscDirectory extends DiscDirectory {
 export class InMemoryReprocesses extends ReprocessRepository {
   readonly rows: ReprocessRecord[] = [];
 
-  create(input: NewReprocess) {
-    const row = {
-      id: `rep-${this.rows.length + 1}`,
+  createMany(inputs: NewReprocess[]) {
+    const created = inputs.map((input, i) => ({
+      id: `rep-${this.rows.length + i + 1}`,
       ...input,
       revertedAt: null,
       revertedById: null,
       revertReason: null,
-    };
-    this.rows.push(row);
-    return Promise.resolve({ ...row });
+    }));
+    this.rows.push(...created);
+    return Promise.resolve(created.map((r) => ({ ...r })));
   }
 
   listByOrder(orderId: string) {

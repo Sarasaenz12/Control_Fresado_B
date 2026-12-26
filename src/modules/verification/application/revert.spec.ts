@@ -35,6 +35,7 @@ const setup = async () => {
     reprocesses,
     orders,
     discs,
+    'America/Bogota',
     () => NOW,
   );
   const reprocess = new ReprocessService(

@@ -489,6 +489,9 @@ model Verification {
   areaWarning  Boolean
   verifiedById String
   verifiedAt   DateTime   @default(now())
+  /// Día real de fresado (solo la fecha) y observaciones; nulos si no se saben. Los reportes cuentan por `verifiedAt`.
+  milledOn     DateTime?  @db.Date
+  notes        String?
   /// Si se revirtió: cuándo, quién y por qué. El registro se conserva; solo deja de contar.
   revertedAt   DateTime?
   revertedById String?

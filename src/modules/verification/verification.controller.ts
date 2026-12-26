@@ -13,10 +13,14 @@ import { Roles } from '../../common/security/access-control.js';
 import type { AuthenticatedRequest } from '../auth/index.js';
 import { VerificationService } from './application/verification.service.js';
 import {
+  millingSchema,
+  reprocessMillingSchema,
   reprocessSchema,
   revertSchema,
   verifySchema,
+  type MillingDto,
   type ReprocessDto,
+  type ReprocessMillingDto,
   type RevertDto,
   type VerifyDto,
 } from './dto/verification.dto.js';
@@ -46,6 +50,44 @@ export class VerificationController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.verification.verify(
+      orderId,
+      procedureId,
+      body,
+      req.user!.userId,
+    );
+  }
+
+  @Post('procedures/:procedureId/milling')
+  @ApiOperation({
+    summary:
+      'Confirma de una vez todos los discos con que se fresó un procedimiento, con la fecha de fresado y las observaciones (todos o ninguno)',
+  })
+  verifyMany(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Param('procedureId', { schema: idSchema }) procedureId: string,
+    @Body({ schema: millingSchema }) body: MillingDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.verification.verifyMany(
+      orderId,
+      procedureId,
+      body,
+      req.user!.userId,
+    );
+  }
+
+  @Post('procedures/:procedureId/reprocess-milling')
+  @ApiOperation({
+    summary:
+      'Registra de una vez un reproceso hecho con uno o varios discos (todos o ninguno)',
+  })
+  registerReprocessMilling(
+    @Param('orderId', { schema: idSchema }) orderId: string,
+    @Param('procedureId', { schema: idSchema }) procedureId: string,
+    @Body({ schema: reprocessMillingSchema }) body: ReprocessMillingDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.reprocess.registerMany(
       orderId,
       procedureId,
       body,

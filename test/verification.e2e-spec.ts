@@ -150,6 +150,8 @@ describe('Milling verification (e2e)', () => {
       'discArea',
       'discId',
       'id',
+      'milledOn',
+      'notes',
       'orderArea',
       'orderId',
       'pieces',
@@ -201,6 +203,45 @@ describe('Milling verification (e2e)', () => {
       discArea: 'LAB',
       areaWarning: true,
     });
+  });
+
+  it('confirms several discs at once with the milling day and notes, all or none', async () => {
+    const { id, procedures } = await createOrder('00042', 'LAB', [
+      { workType: 'Corona', pieces: 4 },
+    ]);
+    const url = `/api/orders/${id}/procedures/${procedures[0].id}/milling`;
+    const send = (body: object) => e2e.asAdmin(api().post(url)).send(body);
+    const entries = [
+      { discId: delivered.lab, pieces: 3 },
+      { discId: delivered.clinic, pieces: 1 },
+    ];
+    await e2e.asTech(api().post(url)).send({ entries }).expect(403);
+    await send({ entries: [] }).expect(400);
+    await send({ entries, milledOn: '2026-02-30' }).expect(400);
+    const failed = await send({
+      entries: [entries[0], { discId: unsent, pieces: 1 }],
+    }).expect(422);
+    expect(failed.body.code).toBe('DISC_NOT_DELIVERED');
+    expect(
+      await e2e.prisma.verification.count({ where: { orderId: id } }),
+    ).toBe(0);
+
+    const saved = await send({
+      entries,
+      milledOn: '2026-12-10',
+      notes: 'Dos discos',
+    }).expect(201);
+    expect(saved.body).toMatchObject([
+      { pieces: 3, milledOn: '2026-12-10', notes: 'Dos discos' },
+      { pieces: 1, milledOn: '2026-12-10', areaWarning: true },
+    ]);
+    const status = await e2e
+      .asAdmin(api().get(`/api/orders/${id}/verification-status`))
+      .expect(200);
+    expect(status.body.status).toBe('COMPLETE');
+    // Uno de los dos ya estaba confirmado: el otro tampoco se guarda dos veces.
+    const again = await send({ entries }).expect(409);
+    expect(again.body.code).toBe('VERIFICATION_EXISTS');
   });
 
   it('refuses a procedure pending quote or rejected, and a disc never delivered', async () => {
@@ -426,6 +467,33 @@ describe('Milling verification (e2e)', () => {
       ).id;
     });
 
+    it('records a reprocess done with several discs, all or none', async () => {
+      const { id, procedures } = await createOrder('00043', 'LAB', [
+        { workType: 'Corona', pieces: 2 },
+      ]);
+      const url = `/api/orders/${id}/procedures/${procedures[0].id}`;
+      const [milled] = (
+        await e2e
+          .asAdmin(api().post(`${url}/milling`))
+          .send({ entries: [{ discId: delivered.lab, pieces: 2 }] })
+          .expect(201)
+      ).body;
+      const send = (discIds: string[]) =>
+        e2e.asAdmin(api().post(`${url}/reprocess-milling`)).send({
+          originalVerificationId: milled.id,
+          reason: 'Se fracturaron',
+          entries: discIds.map((discId) => ({ discId, pieces: 1 })),
+        });
+      await e2e.asTech(api().post(`${url}/reprocess-milling`)).expect(403);
+      await send([delivered.lab, unsent]).expect(422);
+      const list = () =>
+        e2e.asAdmin(api().get(`/api/orders/${id}/reprocesses`)).expect(200);
+      expect((await list()).body).toEqual([]);
+      const saved = await send([delivered.lab, delivered.clinic]).expect(201);
+      expect(saved.body).toHaveLength(2);
+      expect((await list()).body).toHaveLength(2);
+    });
+
     it('records the reprocess with its reason, leaves the original milling untouched and does not add valid pieces', async () => {
       const before = await e2e
         .asAdmin(api().get(`/api/orders/${order.id}/verification-status`))
@@ -529,7 +597,9 @@ describe('Milling verification (e2e)', () => {
         (await reprocess(order.id, procedureId('Apoyo'), ok).expect(404)).body
           .code,
       ).toBe('VERIFICATION_NOT_FOUND');
-      expect(await e2e.prisma.reprocess.count()).toBe(1);
+      expect(
+        await e2e.prisma.reprocess.count({ where: { orderId: order.id } }),
+      ).toBe(1);
     });
 
     it('is closed to technicians and anonymous, and 404 for an unknown order', async () => {

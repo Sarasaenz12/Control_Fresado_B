@@ -5,7 +5,12 @@ import {
 import { normalizeReprocessReason } from '../domain/reprocess.js';
 import { normalizeReason } from '../domain/reason.js';
 import { reasonRequired } from './reason-required.js';
-import { findVerificationProblem } from '../domain/verification.js';
+import {
+  refuse,
+  verifiableDisc,
+  type MillingEntry,
+} from './verifiable-disc.js';
+import { findRepeatedDisc } from '../domain/verification.js';
 import { DiscDirectory, OrderDirectory } from './directories.js';
 import {
   ReprocessRepository,
@@ -31,7 +36,13 @@ export interface ReprocessView {
   revertReason: string | null;
 }
 
-/** Un reproceso con su orden y su procedimiento: la lista de todos los reprocesos. */
+/** Qué fresado se rehízo, por qué, y con qué discos. */
+export interface ReprocessInput {
+  originalVerificationId: string;
+  reason: string;
+  entries: MillingEntry[];
+}
+
 /** Un reproceso con su orden y su procedimiento, para las listas de varias órdenes. */
 export type ReprocessListItem = ReprocessView & OrderLabels;
 
@@ -63,17 +74,33 @@ export class ReprocessService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /** Con un solo disco. */
   async register(
     orderId: string,
     procedureId: string,
-    input: {
-      originalVerificationId: string;
-      discId: string;
-      pieces: number;
-      reason: string;
-    },
+    {
+      discId,
+      pieces,
+      ...input
+    }: Omit<ReprocessInput, 'entries'> & MillingEntry,
     createdById: string,
   ): Promise<ReprocessView> {
+    const [view] = await this.registerMany(
+      orderId,
+      procedureId,
+      { ...input, entries: [{ discId, pieces }] },
+      createdById,
+    );
+    return view;
+  }
+
+  /** Con uno o varios discos, de una vez: se guardan todos o ninguno. */
+  async registerMany(
+    orderId: string,
+    procedureId: string,
+    input: ReprocessInput,
+    createdById: string,
+  ): Promise<ReprocessView[]> {
     const reason = normalizeReprocessReason(input.reason);
     if (reason === null) {
       throw new BusinessRuleViolation(
@@ -104,27 +131,26 @@ export class ReprocessService {
         'VERIFICATION_REVERTED',
       );
     }
-    const disc = await this.discs.find(input.discId);
-    if (!disc) throw new NotFound('El disco no existe.', 'DISC_NOT_FOUND');
-
-    const problem = findVerificationProblem({
-      authorization: target.procedure.authorization,
-      everDelivered: disc.everDelivered,
-    });
-    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
-
-    return toView(
-      await this.reprocesses.create({
+    const { entries } = input;
+    refuse(findRepeatedDisc(entries.map((e) => e.discId)));
+    const { authorization } = target.procedure;
+    await Promise.all(
+      entries.map((e) => verifiableDisc(this.discs, e.discId, authorization)),
+    );
+    const createdAt = this.now();
+    const created = await this.reprocesses.createMany(
+      entries.map(({ discId, pieces }) => ({
         orderId,
         procedureId,
         originalVerificationId: original.id,
-        discId: disc.id,
-        pieces: input.pieces,
+        discId,
+        pieces,
         reason,
         createdById,
-        createdAt: this.now(),
-      }),
+        createdAt,
+      })),
     );
+    return created.map(toView);
   }
 
   /** Revierte un reproceso (RF-036): se conserva con quién, cuándo y por qué, y deja de contar. Nunca se borra. */

@@ -60,6 +60,7 @@ const setup = () => {
       new InMemoryReprocesses(),
       orders,
       discs,
+      'America/Bogota',
       () => NOW,
     ),
     repo,
@@ -197,6 +198,86 @@ describe('VerificationService.verify', () => {
     expect((await service.list('lab-order')).map((v) => v.pieces)).toEqual([
       1, 2,
     ]);
+  });
+});
+
+describe('VerificationService.verifyMany', () => {
+  const two = [
+    { discId: 'zr-228', pieces: 2 },
+    { discId: 'j-01', pieces: 1 },
+  ];
+
+  it('confirms at once every disc of a procedure, with the milling day and the notes', async () => {
+    const { service, repo } = setup();
+    const views = await service.verifyMany(
+      'lab-order',
+      'crown',
+      { entries: two, milledOn: '2026-12-10', notes: '  Dos discos ' },
+      'camila',
+    );
+    expect(views).toMatchObject([
+      { discId: 'zr-228', pieces: 2, areaWarning: false },
+      { discId: 'j-01', pieces: 1, areaWarning: true },
+    ]);
+    expect(
+      views.every(
+        (v) => v.milledOn === '2026-12-10' && v.notes === 'Dos discos',
+      ),
+    ).toBe(true);
+    // El faltante se mide con todos los discos juntos: quedó completo, sin discrepancia intermedia.
+    expect(repo.discrepancyChanges).toEqual([]);
+    expect((await service.status('lab-order')).lines[0]).toMatchObject({
+      status: 'VERIFIED',
+      valid: 3,
+    });
+  });
+
+  it('the milling day and the notes may be unknown', async () => {
+    const [view] = await setup().service.verifyMany(
+      'lab-order',
+      'crown',
+      { entries: [two[0]], notes: '   ' },
+      'camila',
+    );
+    expect(view).toMatchObject({ milledOn: null, notes: null });
+  });
+
+  it('saves all the discs or none', async () => {
+    const { service, repo } = setup();
+    await expect(
+      service.verifyMany(
+        'lab-order',
+        'crown',
+        { entries: [two[0], { discId: 'fresh', pieces: 1 }] },
+        'c',
+      ),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_DELIVERED' });
+    await service.verify('lab-order', 'crown', two[1], 'c');
+    await expect(
+      service.verifyMany('lab-order', 'crown', { entries: two }, 'c'),
+    ).rejects.toMatchObject({ code: 'VERIFICATION_EXISTS' });
+    expect(repo.rows).toHaveLength(1);
+  });
+
+  it('refuses the same disc twice and a day that has not come', async () => {
+    const { service, repo } = setup();
+    await expect(
+      service.verifyMany(
+        'lab-order',
+        'crown',
+        { entries: [two[0], two[0]] },
+        'c',
+      ),
+    ).rejects.toMatchObject({ code: 'DISC_REPEATED' });
+    await expect(
+      service.verifyMany(
+        'lab-order',
+        'crown',
+        { entries: two, milledOn: '2026-12-12' },
+        'c',
+      ),
+    ).rejects.toMatchObject({ code: 'MILLED_IN_FUTURE' });
+    expect(repo.rows).toHaveLength(0);
   });
 });
 

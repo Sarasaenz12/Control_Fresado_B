@@ -4,6 +4,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   ReprocessRepository,
   type NewReprocess,
+  type ReprocessRecord,
 } from '../application/reprocess-repository.js';
 import type { RevertInput } from '../application/verification-repository.js';
 import { Conflict } from '../../../common/errors/domain-error.js';
@@ -14,23 +15,27 @@ export class PrismaReprocessRepository extends ReprocessRepository {
     super();
   }
 
-  create(input: NewReprocess) {
+  createMany(inputs: NewReprocess[]) {
     return this.prisma.$transaction(async (tx) => {
-      const created = await tx.reprocess.create({ data: input });
-      await writeAudit(tx, {
-        action: 'REPROCESS_CREATED',
-        entity: 'Reprocess',
-        entityId: created.id,
-        after: {
-          orderId: created.orderId,
-          procedureId: created.procedureId,
-          originalVerificationId: created.originalVerificationId,
-          discId: created.discId,
-          pieces: created.pieces,
-        },
-        reason: created.reason,
-      });
-      return created;
+      const rows: ReprocessRecord[] = [];
+      for (const data of inputs) {
+        const created = await tx.reprocess.create({ data });
+        await writeAudit(tx, {
+          action: 'REPROCESS_CREATED',
+          entity: 'Reprocess',
+          entityId: created.id,
+          after: {
+            orderId: created.orderId,
+            procedureId: created.procedureId,
+            originalVerificationId: created.originalVerificationId,
+            discId: created.discId,
+            pieces: created.pieces,
+          },
+          reason: created.reason,
+        });
+        rows.push(created);
+      }
+      return rows;
     });
   }
 
