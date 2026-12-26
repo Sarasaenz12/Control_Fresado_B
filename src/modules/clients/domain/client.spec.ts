@@ -1,4 +1,8 @@
-import { findClientProblem, normalizeClient } from './client.js';
+import {
+  findClientProblem,
+  nextClientCode,
+  normalizeClient,
+} from './client.js';
 
 const doctor = {
   name: ' Dra.  Ana   Prueba ',
@@ -52,5 +56,17 @@ describe('findClientProblem', () => {
       'CLIENT_RETHUS_NOT_ALLOWED',
     );
     expect(problem({ type: 'DENTAL_TECHNICIAN', rethus: null })).toBeNull();
+  });
+});
+
+describe('nextClientCode', () => {
+  it('counts each type apart', () => {
+    expect(nextClientCode('DOCTOR', [])).toBe('CD001');
+    expect(nextClientCode('DENTAL_TECHNICIAN', ['CD007'])).toBe('CT001');
+  });
+
+  it('follows the highest one, also past 999, without filling gaps', () => {
+    expect(nextClientCode('DOCTOR', ['CD001', 'CD010', 'CT050'])).toBe('CD011');
+    expect(nextClientCode('DOCTOR', ['CD999', 'CD1000'])).toBe('CD1001');
   });
 });

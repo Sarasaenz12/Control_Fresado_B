@@ -41,6 +41,7 @@ describe('Clients (e2e)', () => {
     expect(keysOf(res.body)).toEqual([
       'active',
       'clinic',
+      'code',
       'email',
       'id',
       'name',
@@ -67,9 +68,15 @@ describe('Clients (e2e)', () => {
       type: 'DENTAL_TECHNICIAN',
       rethus: '1234567',
     }).expect(422);
-    // Sin correo caben varios.
-    await add({ name: 'Uno', type: 'DENTAL_TECHNICIAN' }).expect(201);
-    await add({ name: 'Dos', type: 'DENTAL_TECHNICIAN' }).expect(201);
+    // Sin correo caben varios, y las altas al tiempo no repiten código.
+    const pair = await Promise.all([
+      add({ name: 'Uno', type: 'DENTAL_TECHNICIAN' }).expect(201),
+      add({ name: 'Dos', type: 'DENTAL_TECHNICIAN' }).expect(201),
+    ]);
+    expect(pair.map((r) => r.body.code as string).sort()).toEqual([
+      'CT001',
+      'CT002',
+    ]);
     const { body } = await asAdmin(api().get(CLIENTS)).expect(200);
     expect(body.map((c: { name: string }) => c.name)).toEqual([
       'Dos',

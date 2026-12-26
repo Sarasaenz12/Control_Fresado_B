@@ -15,8 +15,24 @@ export interface ClientData {
 /** Ficha guardada. */
 export interface ClientRecord extends ClientData {
   id: string;
+  /** Lo asigna Vantia al crear la ficha y no cambia, ni al reclasificar al cliente. Es lo que ve el técnico. */
+  code: string;
   /** Apagado: no se puede elegir en órdenes nuevas; las que ya tiene se conservan. */
   active: boolean;
+}
+
+const CODE_PREFIX: Record<ClientType, string> = {
+  DOCTOR: 'CD',
+  DENTAL_TECHNICIAN: 'CT',
+};
+
+/** El código que sigue en la cuenta de ese tipo (`CD001`, `CT001`). No llena huecos: un código no se reutiliza. */
+export function nextClientCode(type: ClientType, codes: string[]): string {
+  const prefix = CODE_PREFIX[type];
+  const last = codes
+    .filter((code) => code.startsWith(prefix))
+    .reduce((max, code) => Math.max(max, Number(code.slice(2))), 0);
+  return prefix + String(last + 1).padStart(3, '0');
 }
 
 /** Mínimo de dígitos del ReTHUS: el mismo que pide la página de acceso actual. No se comprueba contra el registro. */

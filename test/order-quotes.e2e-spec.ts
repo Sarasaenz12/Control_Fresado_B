@@ -43,7 +43,7 @@ describe('Quotes (e2e)', () => {
     });
     reception = (await e2e.login('leidy@test.lab')).body.accessToken;
     const client = await e2e.prisma.client.create({
-      data: { name: 'Dra. Demo', type: 'DOCTOR' },
+      data: { code: 'CD001', name: 'Dra. Demo', type: 'DOCTOR' },
     });
     order = (
       await leidy(api().post('/api/orders'))

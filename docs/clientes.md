@@ -6,6 +6,7 @@ Módulo `clients` (paso 3 del portal de pedidos, primera parte). Quién pide a V
 
 | Campo | Qué es |
 |---|---|
+| `code` | `CD001` doctores, `CT001` técnicos-clientes, cada uno con su cuenta. Lo asigna Vantia al crear la ficha; no se edita, no se reutiliza y no cambia si se reclasifica al cliente. Es lo que identifica al cliente en la orden de trabajo del técnico |
 | `name` | Nombre de la persona. Hay una ficha por persona, no por clínica |
 | `type` | `DOCTOR` o `DENTAL_TECHNICIAN` (técnico-cliente, que compra; no es el técnico del laboratorio) |
 | `rethus` | Solo doctores, al menos 7 dígitos. Se guardan solo los dígitos. No se comprueba contra el registro nacional |
