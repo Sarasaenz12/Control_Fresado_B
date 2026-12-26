@@ -23,6 +23,7 @@ import {
   setAuthorizationSchema,
   setClientSchema,
   setDiscountSchema,
+  setPriceSchema,
   setUnitsSchema,
   statusNoteSchema,
   type ChangeAreaDto,
@@ -31,6 +32,7 @@ import {
   type SetAuthorizationDto,
   type SetClientDto,
   type SetDiscountDto,
+  type SetPriceDto,
   type SetUnitsDto,
   type StatusNoteDto,
 } from './dto/orders.dto.js';
@@ -114,6 +116,19 @@ export class OrdersController {
     @Body({ schema: setUnitsSchema }) body: SetUnitsDto,
   ) {
     return this.orders.setUnits(id, procedureId, body.units);
+  }
+
+  @Put(':id/procedures/:procedureId/price')
+  @ApiOperation({
+    summary:
+      'Pone el precio de un trabajo que no lo tiene, con rastro; el ya puesto no se cambia por aquí',
+  })
+  setMissingPrice(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('procedureId', { schema: idSchema }) procedureId: string,
+    @Body({ schema: setPriceSchema }) body: SetPriceDto,
+  ) {
+    return this.orders.setMissingPrice(id, procedureId, body.unitPrice);
   }
 
   @Put(':id/discount')

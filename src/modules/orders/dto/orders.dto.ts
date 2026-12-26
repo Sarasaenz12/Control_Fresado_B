@@ -74,6 +74,12 @@ export const setUnitsSchema = z.object({
 });
 export type SetUnitsDto = z.infer<typeof setUnitsSchema>;
 
+export const setPriceSchema = z.object({
+  /** Pesos por unidad, sin recargo Prime. */
+  unitPrice: z.number().int().min(1).max(1_000_000_000),
+});
+export type SetPriceDto = z.infer<typeof setPriceSchema>;
+
 /** Opcional; el dominio dice cuándo hace falta y exige de 3 a 200 caracteres. */
 const quoteReason = z.string().max(400).optional();
 
