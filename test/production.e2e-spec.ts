@@ -86,7 +86,7 @@ describe('Production board (e2e)', () => {
     await board(false);
   });
 
-  it('groups by state, Prime first; shows pending quote as blocked and hides the rejected one', async () => {
+  it('groups by state, Prime first; marks the pending quote and hides the rejected one', async () => {
     const b = await board();
     expect(Object.keys(b)).toEqual([
       'RECEIVED',
@@ -102,11 +102,10 @@ describe('Production board (e2e)', () => {
     ).toEqual(['00051 Puente', '00050 Apoyo', '00050 Corona']);
     expect(
       b.RECEIVED.find((c: { workType: string }) => c.workType === 'Apoyo'),
-    ).toMatchObject({ blocked: true, authorization: 'PENDING_QUOTE' });
+    ).toMatchObject({ authorization: 'PENDING_QUOTE' });
     expect(keysOf(b.RECEIVED[0])).toEqual([
       'area',
       'authorization',
-      'blocked',
       'changed',
       'client',
       'color',
@@ -143,11 +142,9 @@ describe('Production board (e2e)', () => {
     expect(await e2e.prisma.procedureProduction.count()).toBe(1); // una fila por procedimiento, se actualiza
   });
 
-  it('a pending-quote procedure does not move; the rest of its order does', async () => {
-    expect(
-      (await move(true, normal.id, quoteProcedure, 'IN_PRODUCTION').expect(422))
-        .body.code,
-    ).toBe('PROCEDURE_NOT_AUTHORIZED');
+  it('a procedure waiting for a quote moves like the others', async () => {
+    await move(true, normal.id, quoteProcedure, 'IN_PRODUCTION').expect(200);
+    await move(true, normal.id, quoteProcedure, 'RECEIVED').expect(200);
     const puente = (
       await e2e.prisma.orderProcedure.findFirstOrThrow({
         where: { orderId: primeId },

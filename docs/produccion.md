@@ -1,6 +1,6 @@
 # Producción: tablero y estados (M7)
 
-**Una tarjeta por procedimiento** (decisión de Sara, 11-dic-2026: así un procedimiento pendiente de cotización o rechazado no avanza mientras los demás de su orden sí). Estados: **Recibida → En producción → Lista → Entregada**.
+**Una tarjeta por procedimiento** (decisión de Sara, 11-dic-2026: así cada uno avanza por su lado). Estados: **Recibida → En producción → Lista → Entregada**.
 
 | Ruta | Quién | Qué hace |
 |---|---|---|
@@ -12,10 +12,10 @@
 
 ## Tablero
 
-- Respuesta: `{ RECEIVED: [...], IN_PRODUCTION: [...], READY: [...], DELIVERED: [...] }`. Cada tarjeta trae orden (número, cliente, área, prioridad, fecha de recepción), procedimiento (tipo, piezas, autorización) y `blocked`.
+- Respuesta: `{ RECEIVED: [...], IN_PRODUCTION: [...], READY: [...], DELIVERED: [...] }`. Cada tarjeta trae orden (número, cliente, área, prioridad, fecha de recepción), procedimiento (tipo, piezas, autorización).
 - **Orden de cada columna:** Prime primero; dentro de cada prioridad, la orden más antigua primero (luego número y tipo).
 - Un procedimiento sin movimientos está en **Recibida** (no hay fila hasta que se mueve por primera vez).
-- **Pendiente de cotización** se ve (`blocked: true`) pero **no se mueve**. **Rechazado** no sale en el tablero ni se mueve.
+- **Pendiente de cotización** se ve marcado (`authorization`) y **se mueve igual** (Sara, 25-dic-2026). **Rechazado** no sale en el tablero ni se mueve.
 - **Orden entregada:** cuando todos sus trabajos (sin los rechazados) están en Entregada, la orden sale del tablero y pasa a «Por revisar» (`docs/ordenes.md`). Mientras falte alguno, los entregados siguen a la vista. Si Camila devuelve un trabajo a Lista, la orden vuelve al tablero.
 - **Falta información:** cada tarjeta trae `missingInfo` (qué le falta a su orden, o `null`). Solo avisa: la tarjeta se mueve igual.
 - **Orden cancelada:** sus tarjetas salen del tablero y no se mueven (`ORDER_CANCELLED`, 422). Sus estados se conservan: si Camila la reabre (`POST /api/orders/:id/reopen`), vuelven donde estaban.
@@ -33,7 +33,7 @@ Decidido por Sara el 23-dic-2026. La orden **completa** va para un solo técnico
 
 ## Mover
 
-- Pendiente de cotización o rechazado: `PROCEDURE_NOT_AUTHORIZED` (422). Mismo estado: `STATE_UNCHANGED` (422).
+- Rechazado: `PROCEDURE_NOT_AUTHORIZED` (422). Mismo estado: `STATE_UNCHANGED` (422).
 - La base es el candado: con dos movimientos simultáneos desde el mismo estado solo uno se aplica (`PRODUCTION_STATE_CHANGED`, 409).
 - Moverse **no toca el pago ni borra fresados**.
 

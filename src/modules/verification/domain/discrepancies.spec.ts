@@ -53,15 +53,18 @@ describe('assessOrder — line status', () => {
     });
   });
 
-  it('pending quote and rejected procedures never generate a discrepancy, even if they have verifications', () => {
-    const r = assessOrder(
-      [proc('q', 2, 'PENDING_QUOTE'), proc('x', 2, 'REJECTED')],
-      [done('q', 1), done('x', 5)],
+  it('a rejected procedure never generates a discrepancy, even if it has verifications', () => {
+    const r = assessOrder([proc('x', 2, 'REJECTED')], [done('x', 5)]);
+    expect(r.lines[0]).toMatchObject({ status: 'REJECTED', discrepancy: null });
+  });
+
+  it('waiting for a quote does not change the milling: it is compared like the others', () => {
+    const q = proc('q', 2, 'PENDING_QUOTE');
+    expect(assessOrder([q], []).lines[0].status).toBe('PENDING');
+    expect(assessOrder([q], [done('q', 1)]).lines[0].discrepancy).toBe(
+      'SHORTAGE',
     );
-    expect(r.lines.map((l) => [l.status, l.discrepancy])).toEqual([
-      ['PENDING_QUOTE', null],
-      ['REJECTED', null],
-    ]);
+    expect(assessOrder([q], [done('q', 2)]).status).toBe('COMPLETE');
   });
 
   it('ignores verifications of procedures that are not in the order', () => {
@@ -94,7 +97,7 @@ describe('assessOrder — order status (RF-013)', () => {
         .status,
     ).toBe('COMPLETE');
   });
-  it('a pending quote keeps the order from being complete, but the others advance', () => {
+  it('a work waiting for a quote still has to be milled', () => {
     expect(
       assessOrder([proc('a', 1), proc('q', 1, 'PENDING_QUOTE')], [done('a', 1)])
         .status,
@@ -129,9 +132,8 @@ describe('assessOrder — progress', () => {
       requested: 6,
       valid: 2,
       verifiedLines: 1,
-      totalLines: 2,
-      pendingQuoteLines: 1,
-      percent: 50,
+      totalLines: 3,
+      percent: 33,
     });
   });
   it('100 % when there is nothing to mill', () => {

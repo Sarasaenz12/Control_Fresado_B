@@ -83,12 +83,11 @@ export function findMoveProblem(input: {
       'La orden está cancelada: reábrela para mover sus trabajos.',
     );
   }
-  if (input.authorization !== 'AUTHORIZED') {
+  // Esperar una cotización no frena el trabajo (Sara, 25-dic-2026); lo rechazado sí se detiene.
+  if (input.authorization === 'REJECTED') {
     return rule(
       'PROCEDURE_NOT_AUTHORIZED',
-      input.authorization === 'PENDING_QUOTE'
-        ? 'El procedimiento está pendiente de cotización: no se puede mover.'
-        : 'El procedimiento está rechazado: no se puede mover.',
+      'El procedimiento está rechazado: no se puede mover.',
     );
   }
   if (input.from === input.to) {

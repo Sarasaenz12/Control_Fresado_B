@@ -17,7 +17,7 @@ Una **orden** es el trabajo que llega al laboratorio: cliente, área, prioridad,
 
 `teeth` (dientes, como los dice la orden: `22,23`, `11-22`) y `color` (`VITA B3`) son **opcionales**: vienen del resto técnico del Sheet (`(T1 · … · dientes 11-22 · color VITA B3)`, en cualquier orden) o los escribe Camila al crear la orden a mano. Si la orden no los dice quedan en `null`: **nunca se completan ni se adivinan**. Salen en la hoja de salida (#31).
 
-`authorization` de un procedimiento: `AUTHORIZED` (valor inicial: la orden llega siempre autorizada), `PENDING_QUOTE` (espera cotización; los demás procedimientos avanzan) o `REJECTED` (sale del conteo y de las discrepancias).
+`authorization` de un procedimiento: `AUTHORIZED` (valor inicial: la orden llega siempre autorizada), `PENDING_QUOTE` (espera cotización, pero avanza como los demás) o `REJECTED` (sale del conteo y de las discrepancias).
 
 La respuesta añade dos datos calculados: `countablePieces` (piezas sin los rechazados) y `pendingQuote` (algún procedimiento espera cotización).
 
@@ -129,7 +129,7 @@ Cada orden trae `pricing` (`subtotal`, `prime`, `discount`, `total`, `toQuote`, 
 
 ## Cotizaciones
 
-Decididas por Sara el 25-dic-2026. Las llevan `ADMIN` y `RECEPTION`; el técnico solo ve que el trabajo espera. Las reglas están en `orders/domain/quote.ts`; las rutas, en `order-tracking`, que sabe si el trabajo ya se empezó.
+Decididas por Sara el 25-dic-2026. Las llevan `ADMIN` y `RECEPTION`; el técnico solo ve que el trabajo está por cotizar. Las reglas están en `orders/domain/quote.ts`; las rutas, en `order-tracking`, que sabe si el trabajo ya se empezó.
 
 Cada trabajo trae `quote`: `NEEDS_VALUE` (falta el valor), `AWAITING_ANSWER` (falta la respuesta), `ACCEPTED` o `null` (no se cotiza o se rechazó).
 
@@ -139,9 +139,9 @@ Cada trabajo trae `quote`: `NEEDS_VALUE` (falta el valor), `AWAITING_ANSWER` (fa
 | `POST …/quote/answer` `{ answer, reason? }` | `ACCEPTED` o `REJECTED` (lo dijo el cliente) o `APPROVED` (VANTIA la aprueba sin preguntarle, con motivo) |
 | `GET /api/orders?quote=WAITING` | Órdenes no canceladas con algo que espera valor o respuesta; sirve también en las etapas |
 
-- **Espera desde que nace:** un trabajo fuera del catálogo o sin precio fijo queda `PENDING_QUOTE` y no se mueve en producción; los demás de la orden siguen. Lo mismo al agregarlo, al cambiar a ese producto o al llegar de la hoja.
+- **No frena el fresado** (Sara, 25-dic-2026; cambia la regla anterior): un trabajo fuera del catálogo o sin precio fijo nace `PENDING_QUOTE`, y aun así avanza en producción y se verifica. Lo que espera es el precio. Lo mismo al agregarlo, al cambiar a ese producto o al llegar de la hoja.
 - **Aceptada o aprobada:** queda autorizado y se suma al total. **No aceptada:** queda rechazado y no se cobra. Es el único rechazo que puede hacer recepción.
-- **Cambiar el valor:** libre antes de la respuesta; después pide motivo (`422 QUOTE_REASON_REQUIRED`) y vuelve a esperar. Si el trabajo ya se empezó **no se detiene**: sigue autorizado, con el aviso de que falta la respuesta.
+- **Cambiar el valor:** libre antes de la respuesta; después pide motivo (`422 QUOTE_REASON_REQUIRED`) y vuelve a esperar. Si el trabajo ya se empezó conserva su autorización, con el aviso de que falta la respuesta.
 - **Lo empezado no se rechaza por aquí** (`422 QUOTE_ALREADY_STARTED`): se cambia el valor o Camila lo rechaza desde la orden.
 - **Órdenes de la hoja:** se cotizan en el script, que es el que manda el correo. La sincronización no trae la respuesta: se anota aquí a mano.
 - **Vantia no le escribe al cliente** en esta etapa.

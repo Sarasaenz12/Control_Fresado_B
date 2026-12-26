@@ -20,8 +20,7 @@ export interface ReprocessInput {
   pieces: number;
 }
 
-export type LineStatus =
-  'PENDING' | 'VERIFIED' | 'DISCREPANCY' | 'PENDING_QUOTE' | 'REJECTED';
+export type LineStatus = 'PENDING' | 'VERIFIED' | 'DISCREPANCY' | 'REJECTED';
 
 export type OrderVerificationStatus =
   'PENDING' | 'PARTIAL' | 'DISCREPANCIES' | 'COMPLETE' | 'NOT_REQUIRED';
@@ -50,9 +49,8 @@ export interface OrderAssessment {
     /** Piezas fabricadas en total: válidas + reprocesadas (de los procedimientos que cuentan). */
     physical: number;
     verifiedLines: number;
-    /** Procedimientos autorizados (los que se pueden verificar). */
+    /** Procedimientos que se fresan: todos menos los rechazados. */
     totalLines: number;
-    pendingQuoteLines: number;
     percent: number;
   };
 }
@@ -79,11 +77,9 @@ function assessLine(
     difference,
   };
 
-  // Pendiente de cotización y rechazado no se verifican ni generan discrepancia (RF-011).
+  // Lo rechazado no se verifica ni genera discrepancia (RF-011). Esperar cotización no cambia nada aquí.
   if (procedure.authorization === 'REJECTED')
     return { ...base, status: 'REJECTED', discrepancy: null };
-  if (procedure.authorization === 'PENDING_QUOTE')
-    return { ...base, status: 'PENDING_QUOTE', discrepancy: null };
   if (!hasVerification)
     return { ...base, status: 'PENDING', discrepancy: null };
   if (difference === 0)
@@ -111,13 +107,11 @@ export function assessOrder(
 
   const verifiedLines = count('VERIFIED');
   const toMill = count('PENDING') + verifiedLines + count('DISCREPANCY');
-  const pendingQuoteLines = count('PENDING_QUOTE');
 
   let status: OrderVerificationStatus;
   if (lines.every((l) => l.status === 'REJECTED')) status = 'NOT_REQUIRED';
   else if (count('DISCREPANCY') > 0) status = 'DISCREPANCIES';
-  else if (pendingQuoteLines === 0 && toMill > 0 && verifiedLines === toMill)
-    status = 'COMPLETE';
+  else if (verifiedLines === toMill) status = 'COMPLETE';
   else if (verifiedLines > 0) status = 'PARTIAL';
   else status = 'PENDING';
 
@@ -127,15 +121,13 @@ export function assessOrder(
     lines,
     progress: {
       requested: counted.reduce((total, l) => total + l.requested, 0),
-      valid: counted
-        .filter((l) => l.status !== 'PENDING_QUOTE')
-        .reduce((total, l) => total + l.valid, 0),
-      physical: counted
-        .filter((l) => l.status !== 'PENDING_QUOTE')
-        .reduce((total, l) => total + l.valid + l.reprocessed, 0),
+      valid: counted.reduce((total, l) => total + l.valid, 0),
+      physical: counted.reduce(
+        (total, l) => total + l.valid + l.reprocessed,
+        0,
+      ),
       verifiedLines,
       totalLines: toMill,
-      pendingQuoteLines,
       percent: toMill === 0 ? 100 : Math.round((verifiedLines / toMill) * 100),
     },
   };

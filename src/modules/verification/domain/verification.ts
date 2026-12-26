@@ -26,20 +26,17 @@ export interface VerificationProblem {
 }
 
 /**
- * ¿Se puede confirmar este fresado? Un procedimiento pendiente de cotización o rechazado no se verifica, y el disco
- * debe haber salido a producción (un disco que nunca se entregó no pudo fresar nada). El dominio no lanza errores HTTP.
+ * ¿Se puede confirmar este fresado? Un procedimiento rechazado no se verifica (uno por cotizar sí: cotizar no frena
+ * el fresado, Sara 25-dic-2026), y el disco debe haber salido a producción (un disco que nunca se entregó no pudo fresar nada). El dominio no lanza errores HTTP.
  */
 export function findVerificationProblem(input: {
   authorization: Authorization;
   everDelivered: boolean;
 }): VerificationProblem | null {
-  if (input.authorization !== 'AUTHORIZED') {
+  if (input.authorization === 'REJECTED') {
     return {
       code: 'PROCEDURE_NOT_VERIFIABLE',
-      message:
-        input.authorization === 'PENDING_QUOTE'
-          ? 'El procedimiento está pendiente de cotización: no se puede verificar.'
-          : 'El procedimiento está rechazado: no se puede verificar.',
+      message: 'El procedimiento está rechazado: no se puede verificar.',
     };
   }
   if (!input.everDelivered) {

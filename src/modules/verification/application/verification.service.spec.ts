@@ -117,23 +117,21 @@ describe('VerificationService.verify', () => {
     expect(view.areaWarning).toBe(true);
   });
 
-  it.each(['quote', 'rejected'])(
-    'refuses to verify a %s procedure',
-    async (procedureId) => {
-      const { service, repo } = setup();
-      await expect(
-        service.verify(
-          'lab-order',
-          procedureId,
-          { discId: 'zr-228', pieces: 1 },
-          'c',
-        ),
-      ).rejects.toMatchObject({
-        code: 'PROCEDURE_NOT_VERIFIABLE',
-      });
-      expect(repo.rows).toHaveLength(0);
-    },
-  );
+  it('refuses to verify a rejected procedure, but not one waiting for a quote', async () => {
+    const { service, repo } = setup();
+    const verify = (procedureId: string) =>
+      service.verify(
+        'lab-order',
+        procedureId,
+        { discId: 'zr-228', pieces: 1 },
+        'c',
+      );
+    await expect(verify('rejected')).rejects.toMatchObject({
+      code: 'PROCEDURE_NOT_VERIFIABLE',
+    });
+    await verify('quote');
+    expect(repo.rows.map((r) => r.procedureId)).toEqual(['quote']);
+  });
 
   it('refuses a disc that never left for production', async () => {
     const { service } = setup();
@@ -315,7 +313,7 @@ describe('VerificationService.status', () => {
       'c',
     ); // la pieza que faltaba
     const full = await service.status('lab-order');
-    expect(full.status).toBe('PARTIAL'); // queda el pendiente de cotización: las demás avanzan
+    expect(full.status).toBe('PARTIAL'); // falta fresar el que se está cotizando
     expect(
       full.lines.find((l) => l.procedureId === 'crown')?.discrepancy,
     ).toBeNull();
