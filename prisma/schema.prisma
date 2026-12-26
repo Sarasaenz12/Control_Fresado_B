@@ -46,6 +46,7 @@ model User {
   assignedOrders        Order[]               @relation("OrderTechnician")
   payments              Payment[]             @relation("PaymentCreator")
   voidedPayments        Payment[]             @relation("PaymentVoider")
+  issuedInvoices        Invoice[]             @relation("InvoiceIssuer")
 }
 
 /// Sesión de refresco: el token lleva su id; borrarla la revoca (cerrar sesión, cambio de clave, rol o baja).
@@ -383,6 +384,7 @@ model Order {
   productionStates  ProcedureProduction[]
   productionChanges ProductionChange[]
   payments          Payment[]
+  invoices          Invoice[]
 
   @@index([area])
   @@index([clientId])
@@ -424,6 +426,40 @@ model Payment {
   voidedBy  User? @relation("PaymentVoider", fields: [voidedById], references: [id])
 
   @@index([orderId])
+}
+
+/// Factura no fiscal que se le dio al cliente. Se guarda tal como salió; si algo cambia se saca otra versión.
+model Invoice {
+  id         String   @id @default(uuid())
+  orderId    String
+  /// 1, 2, 3… dentro de la orden.
+  version    Int
+  /// Pesos.
+  total      Int
+  /// Salió con trabajos sin precio.
+  mayChange  Boolean
+  issuedById String
+  issuedAt   DateTime
+  /// Clave del PDF en el almacenamiento.
+  fileKey    String   @unique
+
+  order    Order @relation(fields: [orderId], references: [id])
+  issuedBy User  @relation("InvoiceIssuer", fields: [issuedById], references: [id])
+
+  @@unique([orderId, version])
+}
+
+/// Datos de VANTIA que salen en los papeles. Una sola fila.
+model LabProfile {
+  id         Int     @id @default(1)
+  name       String
+  phone      String?
+  email      String?
+  address    String?
+  /// Nota al pie de la factura del cliente.
+  footerNote String?
+  /// Clave del logo en el almacenamiento.
+  logoKey    String?
 }
 
 /// Un trabajo de la orden (corona, puente…) con su cantidad de piezas (unidad de conteo = pieza, no diente).

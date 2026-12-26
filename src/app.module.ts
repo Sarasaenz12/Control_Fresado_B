@@ -16,6 +16,7 @@ import { ChartsModule } from './modules/charts/index.js';
 import { FormLogModule } from './modules/form-log/form-log.module.js';
 import { OrdersModule } from './modules/orders/index.js';
 import { OrderTrackingModule } from './modules/order-tracking/index.js';
+import { BillingModule } from './modules/billing/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
 import { ProductionModule } from './modules/production/index.js';
 import { ClientsModule } from './modules/clients/index.js';
@@ -50,6 +51,7 @@ import { VerificationModule } from './modules/verification/index.js';
     ProductionModule,
     OrderTrackingModule,
     PaymentsModule,
+    BillingModule,
     FormLogModule,
     ClientsModule,
     ClientAccountsModule,

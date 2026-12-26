@@ -8,6 +8,13 @@ export { OrderCancellation } from './application/order-cancellation.js';
 export type { OrderRecord } from './domain/order.js';
 // El saldo de una orden: lo usa Pagos para listar lo que se debe y para no cobrar de más.
 export { balanceOf, type OrderBalance } from './domain/order-balance.js';
+export {
+  PRIME_PERCENT,
+  priceOrder,
+  workPrice,
+  type OrderPricing,
+  type WorkPrice,
+} from './domain/order-price.js';
 export { normalizeStatusNote } from './domain/order-status.js';
 export { editableOrder } from './application/order-access.js';
 // La fecha comprometida se calcula igual en la orden y en el tablero de producción.

@@ -6,7 +6,7 @@ import type {
 } from './order.js';
 
 /** Recargo Prime sobre todos los trabajos, el mismo del Apps Script. */
-const PRIME_PERCENT = 30;
+export const PRIME_PERCENT = 30;
 
 /** Sin precio registrado: las órdenes anteriores a los precios. No se inventa ninguno. */
 export const NO_CHARGE: Charge = {

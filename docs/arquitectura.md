@@ -29,6 +29,7 @@ src/
     ├── products/           catálogo de productos y precios
     ├── order-tracking/     etapa de cada orden: pendiente, por revisar o cerrada
     ├── payments/           abonos, comprobantes y órdenes por cobrar (ver pagos.md)
+    ├── billing/            factura no fiscal, ticket de precios y orden de trabajo (ver facturas.md)
     ├── audit/              bitácora transversal                     (M8)
     ├── reports/            consolidado, reportes, exportación       (M9)
     └── health/             /api/health
@@ -73,6 +74,7 @@ production → orders, discs, audit
 reports → inventory, discs, orders, verification, production
 order-tracking → orders, production, verification
 payments → orders
+billing → orders, clients
 ```
 
 Los casos de uso que cruzan módulos (p. ej. entregar un disco) viven en el módulo que los inicia y llaman a los demás por su API pública.
