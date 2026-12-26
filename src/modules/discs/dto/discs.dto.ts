@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DISC_STATUSES } from '../domain/disc.js';
 import { DISC_SERIES } from '../domain/disc-number.js';
+import { DISC_AREAS, HISTORICAL_STATUSES } from '../domain/historical-disc.js';
 import { RETURN_OUTCOMES } from '../domain/disc-return.js';
 
 const series = z.enum(DISC_SERIES);
@@ -36,6 +37,21 @@ export const historicalCodeSchema = z.object({
   code: z.string().trim().max(40).nullable(),
 });
 export type HistoricalCodeDto = z.infer<typeof historicalCodeSchema>;
+
+/** Lo que no se conoce no se envía: queda vacío. */
+export const registerHistoricalSchema = z.object({
+  /** Número de una serie, o el código antiguo si no encaja en ninguna. */
+  number: assignNumberSchema.nullable().default(null),
+  code: historicalCodeSchema.shape.code.default(null),
+  referenceId: z.string().uuid(),
+  area: z.enum(DISC_AREAS),
+  status: z.enum(HISTORICAL_STATUSES),
+  deliveredOn: z.iso.date().nullable().default(null),
+  /** Solo si está retirado. */
+  endedOn: z.iso.date().nullable().default(null),
+  notes: z.string().trim().min(1).max(500).nullable().default(null),
+});
+export type RegisterHistoricalDto = z.infer<typeof registerHistoricalSchema>;
 
 export const deliverSchema = z.object({
   /** Quien recibe el disco (Edgar). */

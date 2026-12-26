@@ -919,6 +919,26 @@ describe('OrdersService prices', () => {
     });
   });
 
+  it('sets the price of a work that has none, only once', async () => {
+    const service = new OrdersService(
+      new InMemoryOrders([order('00026')]),
+      clients,
+      technicians,
+      prices,
+    );
+    const old = await service.get('id-00026');
+    const { id } = old.procedures[0]!;
+    expect(first(old)).toMatchObject({ status: 'NO_PRICE' });
+    const priced = await service.setMissingPrice(old.id, id, 90_000);
+    expect(first(priced)).toMatchObject({
+      status: 'PRICED',
+      unitPrice: 90_000,
+    });
+    await expect(
+      service.setMissingPrice(old.id, id, 80_000),
+    ).rejects.toMatchObject({ code: 'PRICE_ALREADY_SET' });
+  });
+
   it('takes a discount with its reason, and removes it', async () => {
     const { service, view } = await setup({ priority: 'PRIME' });
     const off = await service.setDiscount(view.id, 30_000, '  Hubo  demora ');

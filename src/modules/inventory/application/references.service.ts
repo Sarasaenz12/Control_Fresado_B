@@ -23,6 +23,7 @@ export interface ReferenceView {
   material: string;
   brand: string;
   discType: string;
+  color: string;
   minStock: number | null;
   code: string | null;
   active: boolean;
@@ -145,6 +146,7 @@ export class ReferencesService {
       material: name(row.materialId),
       brand: name(row.brandId),
       discType: name(row.discTypeId),
+      color: name(row.colorId),
       minStock: row.minStock,
       code: row.code,
       active: row.active,

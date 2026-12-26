@@ -1,6 +1,10 @@
 import type { DiscRecord, DiscStatus } from '../domain/disc.js';
 import type { DiscSeries } from '../domain/disc-number.js';
 import type { ReturnOutcome } from '../domain/disc-return.js';
+import type {
+  HistoricalInfo,
+  HistoricalStatus,
+} from '../domain/historical-disc.js';
 
 export interface DeliveryInput {
   discId: string;
@@ -50,6 +54,17 @@ export interface DiscUseRecord {
   returnedById: string | null;
 }
 
+/** Un disco que ya existía antes de Vantia, con su número de serie o su código antiguo. */
+export interface NewHistoricalDisc extends HistoricalInfo {
+  number: { series: DiscSeries; sequence: number } | null;
+  code: string | null;
+  referenceId: string;
+  status: HistoricalStatus;
+}
+
+/** Desde cuándo está en uso: el instante de su entrega o, si es histórico, el día (nulo si no se sabe). */
+export type OpenUse = { deliveredAt: Date } | { deliveredOn: string | null };
+
 export interface DiscFilter {
   status?: DiscStatus;
   referenceId?: string;
@@ -96,7 +111,7 @@ export abstract class DiscRepository {
   abstract deliver(input: DeliveryInput): Promise<DiscRecord>;
 
   /** El periodo de uso abierto del disco (el que está en manos de Edgar), si lo hay. */
-  abstract findOpenUse(discId: string): Promise<{ deliveredAt: Date } | null>;
+  abstract findOpenUse(discId: string): Promise<OpenUse | null>;
   /**
    * Devolución atómica: cierra el periodo abierto (fecha final, resultado, quién) y cambia el estado del disco
    * (agotado → retirado; reutilizable → disponible, mismo número). Solo si el disco sigue en uso: si otra petición
@@ -113,7 +128,16 @@ export abstract class DiscRepository {
   abstract correctNumber(input: CorrectionInput): Promise<DiscRecord>;
 
   /** El ingreso del disco y sus periodos de uso, los más recientes primero. El disco debe existir. */
-  abstract findHistory(
-    discId: string,
-  ): Promise<{ intake: DiscIntakeInfo; uses: DiscUseRecord[] }>;
+  abstract findHistory(discId: string): Promise<{
+    /** Nulo en un disco histórico. */
+    intake: DiscIntakeInfo | null;
+    historical: HistoricalInfo | null;
+    uses: DiscUseRecord[];
+  }>;
+
+  /**
+   * Registra un disco histórico, sin ingreso. Lanza `Conflict` (`NUMBER_TAKEN`, `NUMBER_BURNED`,
+   * `HISTORICAL_CODE_TAKEN`) o `NotFound` si la referencia no existe.
+   */
+  abstract registerHistorical(input: NewHistoricalDisc): Promise<DiscRecord>;
 }

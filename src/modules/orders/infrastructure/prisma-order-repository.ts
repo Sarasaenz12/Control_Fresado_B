@@ -24,6 +24,7 @@ import {
   type QuoteChangeInput,
   type StatusChangeInput,
   type TechnicianChangeInput,
+  type MissingPriceInput,
   type UnitsChangeInput,
   type WorkEditInput,
 } from '../application/order-repository.js';
@@ -460,6 +461,32 @@ export class PrismaOrderRepository extends OrderRepository {
         action: 'ORDER_UNITS_CHANGED',
         before: { work: log.work, units: log.before },
         after: { work: log.work, units: log.after },
+      };
+    });
+  }
+
+  setMissingPrice({
+    orderId,
+    procedureId,
+    unitPrice,
+    work,
+  }: MissingPriceInput) {
+    return this.logged(orderId, async (tx) => {
+      const { count } = await tx.orderProcedure.updateMany({
+        where: {
+          id: procedureId,
+          orderId,
+          removedAt: null,
+          unitPrice: null,
+          toQuote: false,
+        },
+        data: { unitPrice },
+      });
+      if (count === 0) throw workChanged();
+      return {
+        action: 'ORDER_PRICE_SET',
+        before: { work, price: null },
+        after: { work, price: unitPrice },
       };
     });
   }

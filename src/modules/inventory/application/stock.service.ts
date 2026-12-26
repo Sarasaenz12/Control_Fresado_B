@@ -1,6 +1,6 @@
 import type { CatalogKind } from '../domain/catalog.js';
 import { formatSize } from '../domain/size.js';
-import { isLowStock } from '../domain/stock.js';
+import { effectiveMinStock, isLowStock } from '../domain/stock.js';
 import { CatalogRepository } from './catalog-repository.js';
 import { ReferenceRepository } from './reference-repository.js';
 import { StockRepository } from './stock-repository.js';
@@ -25,7 +25,10 @@ export interface StockRow {
   available: number;
   inUse: number;
   retired: number;
+  /** El que vale: el propio de la referencia o el general; nulo si no hay ninguno. */
   minStock: number | null;
+  /** El mínimo es el general, no uno propio. */
+  usesGeneralMin: boolean;
   lowStock: boolean;
 }
 
@@ -38,13 +41,14 @@ export class StockService {
   ) {}
 
   async list(filter: StockFilter): Promise<StockRow[]> {
-    const [refs, counts, names] = await Promise.all([
+    const [refs, counts, names, general] = await Promise.all([
       this.references.list({
         materialId: filter.materialId,
         colorId: filter.colorId,
       }),
       this.stock.countByReference(),
       this.loadNames(),
+      this.stock.getGeneralMinStock(),
     ]);
     const name = (id: string) => names.get(id) ?? '';
 
@@ -60,6 +64,7 @@ export class StockService {
           inUse: 0,
           retired: 0,
         };
+        const minStock = effectiveMinStock(r.minStock, general);
         return {
           referenceId: r.id,
           name: formatSize(r.diameter, r.height, name(r.colorId)),
@@ -69,8 +74,9 @@ export class StockService {
           available,
           inUse,
           retired,
-          minStock: r.minStock,
-          lowStock: isLowStock(available, r.minStock),
+          minStock,
+          usesGeneralMin: r.minStock === null && general !== null,
+          lowStock: isLowStock(available, minStock),
         };
       })
       .filter((row) => !filter.onlyLow || row.lowStock)
@@ -81,6 +87,15 @@ export class StockService {
           a.discType.localeCompare(b.discType) ||
           a.name.localeCompare(b.name, undefined, { numeric: true }),
       );
+  }
+
+  async generalMinimum() {
+    return { minStock: await this.stock.getGeneralMinStock() };
+  }
+
+  async setGeneralMinimum(minStock: number | null) {
+    await this.stock.setGeneralMinStock(minStock);
+    return { minStock };
   }
 
   private async loadNames() {

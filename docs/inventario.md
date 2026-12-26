@@ -50,7 +50,7 @@ Reglas:
 - Diámetro (1–300) y altura (1–100) son enteros en milímetros.
 - **La identidad no se edita:** cambiarla alteraría los discos que ya usan la referencia. Solo se editan `minStock`, `code` y `active`.
 - **No hay DELETE:** se desactiva. Así nunca se pierde una referencia que ya tiene discos.
-- `minStock` es opcional (`null` = sin mínimo). El aviso de stock bajo vive solo en la app (#14).
+- `minStock` es opcional (`null` = usa el general, si hay). El aviso de stock bajo vive solo en la app (#14).
 - Normalización de medidas: `formatSize` y `parseSize` (`domain/size.ts`) entienden `98X18A2`, `98x18 a2` y `98×18 A2`. `parseSize` lo usará la importación de Excel (#16); lo que no se entiende devuelve `null`, no se inventa.
 
 ## Ingresos
@@ -79,11 +79,12 @@ Reglas:
 
 ```json
 { "referenceId": "…", "name": "98×18 A2", "material": "Zirconio", "brand": "Aidite", "discType": "Multicapa",
-  "available": 2, "inUse": 1, "retired": 4, "minStock": 3, "lowStock": true }
+  "available": 2, "inUse": 1, "retired": 4, "minStock": 3, "usesGeneralMin": false, "lowStock": true }
 ```
 
 - **Se cuenta en una sola consulta agrupada** sobre `Disc` (referencia + estado); los discos `DELETED` no cuentan. Una referencia sin discos aparece en ceros.
 - **`lowStock`** = hay stock mínimo definido **y** `available < minStock` (regla pura en `domain/stock.ts`). Sin mínimo nunca avisa. El aviso vive solo en la app: no hay notificaciones externas en V1.
+- **Mínimo general (26-dic-2026):** `GET`/`PUT /api/inventory/stock/minimum` `{ minStock }` (`null` lo quita). Vale para las referencias sin mínimo propio; el propio manda, y un `0` propio deja esa referencia sin aviso. `minStock` trae el que vale y `usesGeneralMin` dice si es el general. Nace sin definir: no se inventa un valor.
 - **Filtros:** `materialId`, `colorId`, `diameter`, `height` (tamaño) y `onlyLow=true` para ver solo las que están bajas.
 - Ruta en inglés y bajo `inventory`, como el resto (el issue decía `/api/inventario/existencias`).
 

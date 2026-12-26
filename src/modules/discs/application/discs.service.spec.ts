@@ -608,3 +608,71 @@ describe('DiscsService.history', () => {
     await expect(service.history('nope')).rejects.toBeInstanceOf(NotFound);
   });
 });
+
+describe('DiscsService.registerHistorical', () => {
+  const old = {
+    number: { series: 'NUMERIC' as const, sequence: 160 },
+    code: null,
+    referenceId: 'r1',
+    area: 'LAB' as const,
+    status: 'IN_USE' as const,
+    deliveredOn: null,
+    endedOn: null,
+    notes: null,
+  };
+
+  it('keeps what is known, without intake, and never makes it available', async () => {
+    const { service } = setup();
+    const view = await service.registerHistorical(old);
+    expect(view).toMatchObject({ number: '#160', status: 'IN_USE' });
+    expect(await service.history(view.id)).toEqual({
+      intake: null,
+      historical: {
+        area: 'LAB',
+        deliveredOn: null,
+        endedOn: null,
+        notes: null,
+      },
+      uses: [],
+    });
+  });
+
+  it('takes an old code instead of a number, and needs one of the two', async () => {
+    const { service } = setup();
+    const view = await service.registerHistorical({
+      ...old,
+      number: null,
+      code: ' zr-00160 ',
+    });
+    expect(view).toMatchObject({ number: null, historicalCode: 'ZR-00160' });
+    await expect(
+      service.registerHistorical({ ...old, number: null, code: ' ' }),
+    ).rejects.toMatchObject({ code: 'DISC_NUMBER_REQUIRED' });
+  });
+
+  it('rejects a taken number and dates that make no sense', async () => {
+    const { service } = setup(disc('a', { series: 'NUMERIC', sequence: 160 }));
+    await expect(service.registerHistorical(old)).rejects.toMatchObject({
+      code: 'NUMBER_TAKEN',
+    });
+    await expect(
+      service.registerHistorical({ ...old, deliveredOn: '2026-12-12' }),
+    ).rejects.toMatchObject({ code: 'DATE_IN_FUTURE' });
+  });
+
+  it('can be returned even with only a code and without knowing its delivery', async () => {
+    const { service } = setup();
+    const { id } = await service.registerHistorical({
+      ...old,
+      number: null,
+      code: 'ZR-1',
+    });
+    expect(
+      await service.returnDisc(id, '2026-12-10', 'EXHAUSTED', 'camila'),
+    ).toMatchObject({ number: 'ZR-1', status: 'RETIRED' });
+    expect((await service.history(id)).historical?.endedOn).toBe('2026-12-10');
+    await expect(
+      service.returnDisc(id, '2026-12-10', 'EXHAUSTED', 'camila'),
+    ).rejects.toMatchObject({ code: 'DISC_NOT_IN_USE' });
+  });
+});

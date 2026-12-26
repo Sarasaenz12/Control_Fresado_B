@@ -917,6 +917,55 @@
         ]
       }
     },
+    "/api/inventory/stock/minimum": {
+      "get": {
+        "operationId": "StockController_minimum",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mínimo general: el de las referencias sin uno propio",
+        "tags": [
+          "inventory"
+        ]
+      },
+      "put": {
+        "operationId": "StockController_setMinimum",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "minStock": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  }
+                },
+                "required": [
+                  "minStock"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Cambia el mínimo general (null lo quita)",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
     "/api/inventory/import/preview": {
       "post": {
         "operationId": "InventoryImportController_preview",
@@ -1169,6 +1218,108 @@
           }
         },
         "summary": "Ficha del disco: el ingreso del que salió (proveedor, factura, fecha) y sus periodos de uso, los más recientes primero",
+        "tags": [
+          "discs"
+        ]
+      }
+    },
+    "/api/discs/historical": {
+      "post": {
+        "operationId": "DiscsController_registerHistorical",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "series": {
+                        "type": "string",
+                        "enum": [
+                          "NUMERIC",
+                          "PM",
+                          "J"
+                        ]
+                      },
+                      "sequence": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999
+                      }
+                    },
+                    "required": [
+                      "series",
+                      "sequence"
+                    ]
+                  },
+                  "code": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "referenceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "area": {
+                    "type": "string",
+                    "enum": [
+                      "LAB",
+                      "CLINIC"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "IN_USE",
+                      "RETIRED"
+                    ]
+                  },
+                  "deliveredOn": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "endedOn": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "notes": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "referenceId",
+                  "area",
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Registra un disco que ya estaba en uso o retirado antes de Vantia, sin ingreso; no suma existencias",
         "tags": [
           "discs"
         ]
@@ -1830,6 +1981,62 @@
           }
         },
         "summary": "Corrige la cantidad que se cobra de un trabajo (no el precio), con rastro; null vuelve a la calculada",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{id}/procedures/{procedureId}/price": {
+      "put": {
+        "operationId": "OrdersController_setMissingPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "procedureId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "unitPrice": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000
+                  }
+                },
+                "required": [
+                  "unitPrice"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Pone el precio de un trabajo que no lo tiene, con rastro; el ya puesto no se cambia por aquí",
         "tags": [
           "orders"
         ]

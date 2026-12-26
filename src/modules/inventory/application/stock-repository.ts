@@ -4,7 +4,12 @@ export interface StockCount {
   retired: number;
 }
 
-/** Puerto de lectura de existencias: discos contados por referencia y estado (los eliminados no cuentan). */
+/** Puerto de existencias: discos contados por referencia y estado (los eliminados no cuentan), y el mínimo general. */
 export abstract class StockRepository {
   abstract countByReference(): Promise<Map<string, StockCount>>;
+
+  /** Mínimo general; nulo si no se ha definido. */
+  abstract getGeneralMinStock(): Promise<number | null>;
+  /** Lo cambia (nulo lo quita) y deja su rastro en la misma transacción. */
+  abstract setGeneralMinStock(minStock: number | null): Promise<void>;
 }

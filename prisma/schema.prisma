@@ -121,6 +121,13 @@ enum DiscStatus {
 }
 
 /// Compra de discos: proveedor + factura + fecha. La misma factura del mismo proveedor no se repite.
+model InventorySettings {
+  /// Una sola fila.
+  id       Int  @id @default(1)
+  /// Mínimo general: vale para las referencias sin uno propio. Nulo hasta que Camila lo escriba.
+  minStock Int?
+}
+
 model Intake {
   id            String   @id @default(uuid())
   supplierId    String
@@ -167,7 +174,8 @@ enum DiscSeries {
 model Disc {
   id             String      @id @default(uuid())
   referenceId    String
-  intakeId       String
+  /// Nulo solo en un disco histórico: su compra no está documentada.
+  intakeId       String?
   status         DiscStatus  @default(AVAILABLE)
   /// Número visible = serie + secuencia; Camila lo asigna antes de entregar. Nulo hasta entonces.
   series         DiscSeries?
@@ -176,8 +184,9 @@ model Disc {
   historicalCode String?     @unique
   createdAt      DateTime    @default(now())
 
-  reference     DiscReference  @relation(fields: [referenceId], references: [id])
-  intake        Intake         @relation(fields: [intakeId], references: [id])
+  reference     DiscReference   @relation(fields: [referenceId], references: [id])
+  intake        Intake?         @relation(fields: [intakeId], references: [id], onDelete: Restrict)
+  historical    HistoricalDisc?
   uses          DiscUse[]
   verifications Verification[]
   reprocesses   Reprocess[]
@@ -217,6 +226,19 @@ model DiscUse {
 
   @@index([discId])
   @@index([recipientId, endedAt])
+}
+
+/// Lo que se sabe de un disco que ya estaba en uso o retirado antes de Vantia (26-dic-2026). No se inventa nada: lo que
+/// no se conoce queda nulo, y por eso no abre un `DiscUse` (que exige instante y personas).
+model HistoricalDisc {
+  discId      String    @id
+  area        OrderArea
+  /// Solo el día.
+  deliveredOn DateTime? @db.Date
+  endedOn     DateTime? @db.Date
+  notes       String?
+
+  disc Disc @relation(fields: [discId], references: [id])
 }
 
 /// Número abandonado por una corrección: queda quemado y no se reutiliza jamás (como el de un retirado).

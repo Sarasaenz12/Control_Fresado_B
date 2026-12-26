@@ -1,3 +1,4 @@
+import { NO_CHARGE } from '../../domain/order-price.js';
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { Work } from '../../domain/work-edit.js';
 import { hasPendingQuote, startingAuthorization } from '../../domain/quote.js';
@@ -13,6 +14,7 @@ import {
   type QuoteChangeInput,
   type StatusChangeInput,
   type TechnicianChangeInput,
+  type MissingPriceInput,
   type UnitsChangeInput,
   type WorkEditInput,
 } from '../order-repository.js';
@@ -203,6 +205,13 @@ export class InMemoryOrders extends OrderRepository {
     const order = this.rows.find((o) => o.id === orderId)!;
     const work = order.procedures.find((p) => p.id === procedureId)!;
     work.charge = { ...work.charge!, units: to };
+    return Promise.resolve({ ...order });
+  }
+
+  setMissingPrice({ orderId, procedureId, unitPrice }: MissingPriceInput) {
+    const order = this.rows.find((o) => o.id === orderId)!;
+    const work = order.procedures.find((p) => p.id === procedureId)!;
+    work.charge = { ...(work.charge ?? NO_CHARGE), unitPrice };
     return Promise.resolve({ ...order });
   }
 

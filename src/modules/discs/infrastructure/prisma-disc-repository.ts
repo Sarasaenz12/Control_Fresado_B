@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { Conflict } from '../../../common/errors/domain-error.js';
+import { Conflict, NotFound } from '../../../common/errors/domain-error.js';
 import { formatSize } from '../../inventory/index.js';
 import { writeAudit } from '../../audit/index.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
@@ -9,6 +9,8 @@ import {
   type CorrectionInput,
   type DeliveryInput,
   type DiscFilter,
+  type NewHistoricalDisc,
+  type OpenUse,
   type ReturnInput,
 } from '../application/disc-repository.js';
 import type { DiscRecord } from '../domain/disc.js';
@@ -35,6 +37,15 @@ const toRecord = (row: DiscRow): DiscRecord => ({
   sequence: row.sequence,
   historicalCode: row.historicalCode,
 });
+
+const historicalCodeTaken = () =>
+  new Conflict(
+    'Ese código histórico ya es de otro disco.',
+    'HISTORICAL_CODE_TAKEN',
+  );
+
+/** Columna de solo día → `AAAA-MM-DD`. */
+const toDay = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 
 @Injectable()
 export class PrismaDiscRepository extends DiscRepository {
@@ -246,10 +257,7 @@ export class PrismaDiscRepository extends DiscRepository {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new Conflict(
-          'Ese código histórico ya es de otro disco.',
-          'HISTORICAL_CODE_TAKEN',
-        );
+        throw historicalCodeTaken();
       }
       throw error;
     }
@@ -288,10 +296,78 @@ export class PrismaDiscRepository extends DiscRepository {
     });
   }
 
-  async findOpenUse(discId: string) {
-    return this.prisma.discUse.findFirst({
+  async findOpenUse(discId: string): Promise<OpenUse | null> {
+    const use = await this.prisma.discUse.findFirst({
       where: { discId, endedAt: null },
       select: { deliveredAt: true },
+    });
+    if (use) return use;
+    const old = await this.prisma.historicalDisc.findFirst({
+      where: { discId, endedOn: null },
+      select: { deliveredOn: true },
+    });
+    return old && { deliveredOn: toDay(old.deliveredOn) };
+  }
+
+  registerHistorical({
+    number,
+    code,
+    referenceId,
+    status,
+    area,
+    deliveredOn,
+    endedOn,
+    notes,
+  }: NewHistoricalDisc) {
+    return this.inFreeNumberTransaction(async (tx) => {
+      const reference = await tx.discReference.findUnique({
+        where: { id: referenceId },
+        select: { id: true },
+      });
+      if (!reference) {
+        throw new NotFound('La referencia no existe.', 'REFERENCE_NOT_FOUND');
+      }
+      if (number)
+        await this.requireNotBurned(tx, number.series, number.sequence);
+      if (
+        code !== null &&
+        (await tx.disc.findUnique({ where: { historicalCode: code } }))
+      ) {
+        throw historicalCodeTaken();
+      }
+      const row = await tx.disc.create({
+        data: {
+          ...number,
+          referenceId,
+          status,
+          historicalCode: code,
+          historical: {
+            create: {
+              area,
+              deliveredOn: deliveredOn && new Date(deliveredOn),
+              endedOn: endedOn && new Date(endedOn),
+              notes,
+            },
+          },
+        },
+        include: withReference,
+      });
+      await writeAudit(tx, {
+        action: 'DISC_HISTORICAL_REGISTERED',
+        entity: 'Disc',
+        entityId: row.id,
+        after: {
+          series: row.series,
+          sequence: row.sequence,
+          historicalCode: code,
+          status,
+          area,
+          deliveredOn,
+          endedOn,
+          notes,
+        },
+      });
+      return toRecord(row);
     });
   }
 
@@ -306,7 +382,15 @@ export class PrismaDiscRepository extends DiscRepository {
         where: { discId, endedAt: null },
         data: { endedAt: new Date(endDate), outcome, returnedById },
       });
-      if (moved.count === 0 || closed.count === 0) {
+      // Sin periodo abierto puede ser un disco histórico: su fecha final va en su ficha.
+      const closedOld =
+        closed.count === 0
+          ? await tx.historicalDisc.updateMany({
+              where: { discId, endedOn: null },
+              data: { endedOn: new Date(endDate) },
+            })
+          : closed;
+      if (moved.count === 0 || closedOld.count === 0) {
         // Al lanzar se deshace la transacción completa: no queda el estado cambiado sin cerrar el periodo.
         throw new Conflict('El disco ya no está en uso.', 'DISC_NOT_IN_USE');
       }
@@ -338,21 +422,28 @@ export class PrismaDiscRepository extends DiscRepository {
             supplier: { select: { name: true } },
           },
         },
+        historical: true,
         uses: { orderBy: [{ deliveredAt: 'desc' }, { id: 'desc' }] },
       },
     });
     return {
-      intake: {
+      intake: disc.intake && {
         id: disc.intake.id,
         supplier: disc.intake.supplier.name,
         invoiceNumber: disc.intake.invoiceNumber,
         date: disc.intake.date.toISOString().slice(0, 10),
       },
+      historical: disc.historical && {
+        area: disc.historical.area,
+        deliveredOn: toDay(disc.historical.deliveredOn),
+        endedOn: toDay(disc.historical.endedOn),
+        notes: disc.historical.notes,
+      },
       uses: disc.uses.map((u) => ({
         deliveredAt: u.deliveredAt,
         recipientId: u.recipientId,
         deliveredById: u.deliveredById,
-        endedOn: u.endedAt?.toISOString().slice(0, 10) ?? null,
+        endedOn: toDay(u.endedAt),
         outcome: u.outcome,
         returnedById: u.returnedById,
       })),
