@@ -129,23 +129,23 @@ describe('Quotes (e2e)', () => {
     const bar = 'Barra · 1 pieza';
     expect(log.slice(0, 4)).toEqual([
       {
-        before: { work: bar, unitPrice: null },
-        after: { work: bar, unitPrice: 900_000 },
+        before: { work: bar, quote: null },
+        after: { work: bar, quote: 900_000 },
         reason: null,
       },
       {
         before: null,
-        after: { work: bar, unitPrice: 900_000, answer: 'ACCEPTED' },
+        after: { work: bar, quote: 900_000, answer: 'ACCEPTED' },
         reason: null,
       },
       {
-        before: { work: bar, unitPrice: 900_000 },
-        after: { work: bar, unitPrice: 1_100_000 },
+        before: { work: bar, quote: 900_000 },
+        after: { work: bar, quote: 1_100_000 },
         reason: 'Una pieza más',
       },
       {
         before: null,
-        after: { work: bar, unitPrice: 1_100_000, answer: 'APPROVED' },
+        after: { work: bar, quote: 1_100_000, answer: 'APPROVED' },
         reason: 'Lo confirmó por teléfono',
       },
     ]);
