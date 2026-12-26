@@ -129,6 +129,41 @@ describe('Price of an order (e2e)', () => {
     expect((after as Order).pricing.discount).toBeNull();
   });
 
+  it('reception prices an old work that has none, once and with its trace', async () => {
+    const old = await e2e.prisma.order.create({
+      data: {
+        number: '00026',
+        client: 'Cliente Demo',
+        area: 'LAB',
+        procedures: { create: { workType: 'Corona vieja', pieces: 2 } },
+      },
+      include: { procedures: true },
+    });
+    const price = `/api/orders/${old.id}/procedures/${old.procedures[0]!.id}/price`;
+    await leidy(api().put(price)).send({ unitPrice: 0 }).expect(400);
+    const { body } = await leidy(api().put(price))
+      .send({ unitPrice: 90_000 })
+      .expect(200);
+    expect((body as Order).pricing).toMatchObject({
+      total: 180_000,
+      unpriced: 0,
+    });
+    const again = await leidy(api().put(price))
+      .send({ unitPrice: 80_000 })
+      .expect(422);
+    expect(again.body.code).toBe('PRICE_ALREADY_SET');
+    expect(
+      await e2e.prisma.auditEntry.findFirst({
+        where: { entityId: old.id, action: 'ORDER_PRICE_SET' },
+        select: { before: true, after: true },
+      }),
+    ).toEqual({
+      before: { work: 'Corona vieja · 2 piezas', price: null },
+      after: { work: 'Corona vieja · 2 piezas', price: 90_000 },
+    });
+    await e2e.asTech(api().put(price)).send({ unitPrice: 70_000 }).expect(403);
+  });
+
   it('the laboratory technician never receives prices', async () => {
     const asTech = (req: request.Test) =>
       req.set('Authorization', `Bearer ${e2e.techToken}`);

@@ -121,6 +121,14 @@ export interface UnitsChangeInput {
   log: { work: string; before: number; after: number };
 }
 
+export interface MissingPriceInput {
+  orderId: string;
+  procedureId: string;
+  unitPrice: number;
+  /** Para la bitácora: el trabajo en palabras. */
+  work: string;
+}
+
 export interface DiscountChangeInput {
   orderId: string;
   /** Descuento que el servicio leyó: el cambio solo se aplica si sigue así. */
@@ -216,6 +224,8 @@ export abstract class OrderRepository {
   ): Promise<OrderRecord>;
   /** Corrige la cantidad a cobrar de un trabajo, con rastro. Si cambió antes lanza `Conflict` (`WORK_CHANGED`). */
   abstract changeUnits(input: UnitsChangeInput): Promise<OrderRecord>;
+  /** Pone el precio, con rastro. Si ya lo tenía lanza `Conflict` (`WORK_CHANGED`). */
+  abstract setMissingPrice(input: MissingPriceInput): Promise<OrderRecord>;
   /** Cotiza un trabajo o anota la respuesta, con rastro. Si cambió antes lanza `Conflict` (`WORK_CHANGED`). */
   abstract changeQuote(input: QuoteChangeInput): Promise<OrderRecord>;
   /** Pone, cambia o quita el descuento, con rastro. Si cambió antes lanza `Conflict` (`DISCOUNT_CHANGED`). */

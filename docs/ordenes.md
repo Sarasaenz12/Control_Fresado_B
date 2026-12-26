@@ -119,14 +119,15 @@ Cada orden trae `dueDate` (`AAAA-MM-DD`), **calculada** a partir de `receivedAt`
 Cada orden trae `pricing` (`subtotal`, `prime`, `discount`, `total`, `toQuote`, `unpriced`) y cada trabajo `price` (`status`, `units`, `unitPrice`, `amount`), en pesos enteros. Lo ven `ADMIN` y `RECEPTION`; el técnico del laboratorio no recibe precios en ninguna respuesta. Las reglas están en `orders/domain/order-price.ts`.
 
 - **De dónde sale:** de la lista del cliente (doctor o técnico-cliente) en el catálogo, por el nombre del producto encendido, el día en que se pide. Queda guardado en el trabajo: cambiar el catálogo no toca las órdenes hechas. Sin ficha de cliente decide la letra del número (`D`/`T`); sin letra, el trabajo queda sin precio.
-- **Cantidad:** una unidad por cada diente distinto escrito; si la orden no los dice, las piezas. Un rango no se completa: «11-13» son 2, igual que en el script. `PUT /api/orders/:id/procedures/:procedureId/units` la corrige (`null` = volver a la calculada); el precio no se puede escribir.
+- **Cantidad:** una unidad por cada diente distinto escrito; si la orden no los dice, las piezas. Un rango no se completa: «11-13» son 2, igual que en el script. `PUT /api/orders/:id/procedures/:procedureId/units` la corrige (`null` = volver a la calculada); el precio no se cambia.
+- **Trabajo sin precio** (`NO_PRICE`, Sara 26-dic-2026): `PUT /api/orders/:id/procedures/:procedureId/price` `{ unitPrice }`, `ADMIN` y `RECEPTION`, se lo pone una sola vez: el del catálogo de hoy, que propone la pantalla, o el que se cobró. Con precio ya puesto o por cotizar responde `PRICE_ALREADY_SET` (422).
 - **`status`:** `PRICED`; `TO_QUOTE` = no está en el catálogo, no tiene precio fijo o Camila lo dejó pendiente de cotización; `NO_PRICE` = no hay precio registrado (órdenes anteriores). Los dos últimos no suman. Lo que hay que cotizar espera su respuesta (ver «Cotizaciones»).
 - **Total** = trabajos (sin los rechazados) + 30 % si es Prime − descuento; nunca baja de cero.
 - **Descuento:** `PUT /api/orders/:id/discount` `{ amount, reason }` y `DELETE`, solo `ADMIN`. No puede pasar del valor de la orden.
 - **Al editar un trabajo:** cambiar dientes, piezas o color conserva el precio (y con otros dientes o piezas se vuelve a calcular la cantidad); cambiar el producto toma el precio de ese día.
 - **Órdenes de la hoja:** conservan el precio y la cantidad que cobró el script. Una edición hecha en Vantia no llega a la hoja.
 - **Unir la orden con otro cliente no recalcula precios**, aunque sea del otro tipo.
-- **Bitácora:** `ORDER_UNITS_CHANGED` y `ORDER_DISCOUNT_CHANGED` (con motivo); al agregar o cambiar un trabajo queda también su `unitPrice`.
+- **Bitácora:** `ORDER_UNITS_CHANGED`, `ORDER_PRICE_SET` y `ORDER_DISCOUNT_CHANGED` (con motivo); al agregar o cambiar un trabajo queda también su `unitPrice`.
 
 ## Cotizaciones
 
