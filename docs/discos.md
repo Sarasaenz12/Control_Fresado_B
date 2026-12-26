@@ -57,7 +57,8 @@ Etiqueta antigua de un disco que no encaja en ninguna serie (`#191JG`, `122 PMMA
 
 `POST /api/discs/:id/return` `{ endDate, outcome }` (solo `ADMIN`) → `201 { discId, number, status, outcome, endDate }`.
 
-- **Fecha final obligatoria** (`AAAA-MM-DD`; sin ella `400`). No puede ser anterior al día de la entrega (`422 END_DATE_BEFORE_DELIVERY`) ni posterior a hoy (`422 END_DATE_IN_FUTURE`; se tolera un día por la zona horaria).
+- **Fecha final obligatoria** (`AAAA-MM-DD`; sin ella `400`). No puede ser anterior al día de la entrega (`422 END_DATE_BEFORE_DELIVERY`) ni posterior a hoy (`422 END_DATE_IN_FUTURE`).
+  Los días son los de la zona horaria del laboratorio (`LAB_TIMEZONE`, por defecto `America/Bogota`), no los de UTC: un disco entregado a las 8 p. m. en Bogotá se puede devolver ese mismo día.
 - **Resultado** que elige Camila:
   - `EXHAUSTED` («agotado, retirar») → el disco pasa a **retirado**: no vuelve a existencias y su número queda ocupado para siempre.
   - `REUSABLE` («reutilizable, volver a disponible») → vuelve a **disponible con el mismo número** (no se crea otro; el stock sube en uno). La siguiente entrega abre **otro periodo de uso**, así que un disco acumula varios ciclos.

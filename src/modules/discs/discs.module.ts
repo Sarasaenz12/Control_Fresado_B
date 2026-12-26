@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env.js';
 import { DiscRepository } from './application/disc-repository.js';
 import { DiscsService } from './application/discs.service.js';
 import { UsersModule } from '../users/index.js';
@@ -20,9 +22,17 @@ import { PrismaDiscRepository } from './infrastructure/prisma-disc-repository.js
     { provide: DiscsLookup, useClass: PrismaDiscsLookup },
     {
       provide: DiscsService,
-      inject: [DiscRepository, UserDirectory],
-      useFactory: (discs: DiscRepository, users: UserDirectory) =>
-        new DiscsService(discs, users),
+      inject: [DiscRepository, UserDirectory, ConfigService],
+      useFactory: (
+        discs: DiscRepository,
+        users: UserDirectory,
+        config: ConfigService<Env, true>,
+      ) =>
+        new DiscsService(
+          discs,
+          users,
+          config.get('LAB_TIMEZONE', { infer: true }),
+        ),
     },
   ],
 })
