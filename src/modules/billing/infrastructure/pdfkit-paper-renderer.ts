@@ -291,10 +291,13 @@ function drawInvoice(
   if (paper.mayChange) write(doc, MAY_CHANGE, { x: left, width, bold: true });
 
   // Nota y contacto al final de lo escrito, sin forzar una hoja casi vacía.
-  const contact = [header.name, header.address, header.phone, header.email]
+  const contact = [header.address, header.phone, header.email]
     .filter(Boolean)
     .join(' · ');
-  const closing = [header.footerNote, contact].filter((t) => t !== null);
+  const closing = [
+    header.footerNote,
+    contact && `${header.name} · ${contact}`,
+  ].filter((t) => !!t) as string[];
   doc.font(REGULAR).fontSize(8);
   room(
     closing.reduce(
