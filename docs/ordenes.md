@@ -158,11 +158,34 @@ Lee la pestaña **«Órdenes»** del Sheet (la del formulario y los pagos; las d
 - **Columnas** (se buscan por nombre de encabezado, sin importar mayúsculas, acentos ni el orden): `N° orden`, `Fecha` (`dd/mm/aaaa hh:mm`, hora del laboratorio), `Prioridad` (`Normal` / `⚡ PRIME`), `Estado de pago` (`Pendiente` / `Pago parcial` / `Pagada`), `Nombre del doctor / responsable` y `Detalle de la orden` (una línea por procedimiento: `2 x Carilla … — $ total` o `— a cotizar`). El precio por unidad es el total de la línea entre su cantidad; si no se reparte exacto, el trabajo queda «Sin precio» (no se redondea). Si falta una columna obligatoria responde `422 SHEET_HEADERS_MISSING` con la lista.
 - **Fecha de corte** (`ORDERS_SYNC_FROM`, `AAAA-MM-DD`, hora del laboratorio): solo se importan órdenes de ese día en adelante. Sin ella `422 SYNC_NOT_CONFIGURED`. **Se importan sin importar el estado de pago**; el área es siempre laboratorio.
 - **Cliente:** al crear la orden se une a la ficha del cliente activo que se llama igual (sin contar tildes, mayúsculas ni «Dr./Dra.») y cuyo tipo coincide con la letra (`D` doctor, `T` técnico-cliente). Si no hay ninguno o hay varios, **no se adivina**: queda con el nombre escrito y Camila la une con `PUT /api/orders/:id/client`.
+- **Trabajo sin cantidad** (`Por definir: Apoyos …`): la orden entra con los demás trabajos y ese queda escrito en las observaciones («Por definir (sin cantidad): …»). No se le inventa una cantidad; si la orden no trae nada más, se salta.
+- **Lo que pide el cliente** (columnas opcionales): paciente, observaciones, medio de pago y enlaces de archivos. Se escriben **una sola vez**, también en las órdenes que ya existían; lo que haya en Vantia no se pisa. Ver «Lo que pide el cliente».
 - **Idempotente por número de orden:** correr la sincronización otra vez no duplica nada, así que **reintentar tras cualquier fallo es seguro** (Google caído → `502 SHEET_UNAVAILABLE`, sin escribir nada). Un fallo al guardar una orden no detiene las demás: queda en `skipped` (`SAVE_FAILED`) y la siguiente corrida la completa.
 - **Reenviar una orden existente la actualiza** solo en el **estado de pago** (el Sheet es su fuente). El área, la autorización y los procedimientos son de Camila y **no se pisan**.
 - **Lo inventado nunca entra:** una fila que no se entiende (número ausente o inválido, fecha, prioridad o pago desconocidos, sin cliente, detalle ilegible) **se salta con su motivo** en `skipped`; nunca se completa ni se adivina. La cola de revisión persistente y la columna «A cotizar» llegan con #30.
 - **Credenciales solo por variables de entorno** (nunca en el repo): `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL` y `GOOGLE_PRIVATE_KEY` (cuenta de servicio con acceso **de solo lectura**; hay que compartirle el Sheet), y opcional `ORDERS_SHEET_TAB` (por defecto `Órdenes`). Sin ellas, la sincronización avisa qué falta.
 - Hoy se dispara a mano con el endpoint; programarla cada cierto tiempo es un paso aparte.
+
+## Lo que pide el cliente: observaciones, medio de pago, paciente y archivos
+
+Decidido por Sara el 26-dic-2026. Va en tablas aparte (`OrderRequest`, `OrderFile`) para que los datos del paciente, que son de salud, no viajen con cada consulta de órdenes. Las reglas están en `orders/domain/order-request.ts`.
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /api/orders/:id/request` | `ADMIN`, `RECEPTION` | Observaciones, medio de pago, paciente y quién declaró la autorización |
+| `PUT /api/orders/:id/request` `{ observations, paymentMethod, patient, consent }` | `ADMIN`, `RECEPTION` | Lo reemplaza completo |
+| `GET /api/orders/:id/brief` | los tres | Observaciones y archivos; el técnico, solo de **sus** órdenes (`404` en las demás) |
+| `POST /api/orders/:id/files` (campo `file`) | `ADMIN`, `RECEPTION` | Sube un archivo |
+| `GET /api/orders/:id/files/:fileId/file` | los tres | Lo descarga |
+| `POST /api/orders/:id/files/:fileId/remove` `{ reason }` | `ADMIN`, `RECEPTION` | Lo quita |
+
+- **Paciente:** nombre e identificación, opcionales. Escribirlo o cambiarlo exige `consent: true`, que el doctor confirmó tener su autorización (`422 PATIENT_CONSENT_REQUIRED`); queda quién lo declaró y cuándo. El que llega de la hoja no trae esa declaración (`consent: null`).
+- **Nunca sale** en el tablero, los papeles, los reportes, el Excel ni la bitácora, que solo dice que cambió.
+- **El técnico no ve quién es:** el archivo le llega como «Archivo 1» y se descarga como `D001-archivo-1.stl`. Los enlaces abren Drive, donde sí se ve el nombre original, igual que con el script.
+- **Medio de pago:** `TRANSFER` o `CASH`, lo que eligió el cliente al pedir. No es un abono.
+- **Archivos:** STL, PLY, OBJ, ZIP, PDF y fotos (JPG, PNG, WEBP, HEIC), hasta `MAX_ORDER_FILE_BYTES` cada uno (100 MB) y 20 por orden (`409 ORDER_FILES_FULL`). Un STL cortado a mitad de subida se rechaza (`422 ORDER_FILE_DAMAGED`). Viven en `UPLOADS_DIR/order-files` y siempre salen como descarga.
+- **Quitar un archivo lo borra de verdad**, con su nombre; quedan el motivo en la bitácora y su número, que no se repite. De un enlace solo se borra el enlace: el archivo sigue en Drive. Se puede también en una orden cancelada.
+- **Si hay un proxy delante** (nginx, Cloudflare), debe dejar pasar ese tamaño.
 
 ## PDF de la orden y ticket de precios
 

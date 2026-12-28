@@ -24,7 +24,7 @@ reintento no duplica). La columna S guarda esa clave y se puede ocultar.
 | B | Fecha | El día (`dd/mm/aaaa`) |
 | C | Número de Disco | `#228`, `PM10`, `J01` |
 | D | Número de Orden | `00026` o `D001` |
-| E | Nombre del Cliente/Paciente | El **doctor / responsable** de la orden (Vantia no guarda pacientes) |
+| E | Nombre del Cliente/Paciente | El **doctor / responsable** de la orden, nunca el paciente |
 | F | Cantidad de Unidades | Piezas verificadas |
 | G | Observaciones | Vacío; en un reproceso, `Reproceso: <motivo>` |
 | H | Tipo de trabajo | El procedimiento |

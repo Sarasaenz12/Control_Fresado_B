@@ -8,6 +8,7 @@ import type { OrderRecord } from '../domain/order.js';
 import { type NewOrder } from './order-repository.js';
 import { OrderSheetReader } from './order-sheet-reader.js';
 import { OrderSyncService } from './order-sync.service.js';
+import { InMemoryOrderRequests } from './testing/in-memory-order-requests.js';
 import { InMemoryOrders } from './testing/in-memory-orders.js';
 
 const HEADER = [
@@ -69,10 +70,12 @@ const setup = (
   technicians = [{ id: 'edgar', name: 'Edgar' }],
 ) => {
   const reader = new FakeReader(table);
+  const requests = new InMemoryOrderRequests();
   return {
     service: new OrderSyncService(
       reader,
       repo,
+      requests,
       clients,
       {
         activeTechnicians: () => Promise.resolve(technicians),
@@ -83,10 +86,25 @@ const setup = (
     ),
     reader,
     repo,
+    requests,
   };
 };
 
 describe('OrderSyncService', () => {
+  it('keeps what the client asked for, and never overwrites what is already saved', async () => {
+    const observed = (text: string) => [
+      [...HEADER, 'Observaciones clínicas o técnicas'],
+      [...row('D001'), text],
+    ];
+    const { service, repo, requests, reader } = setup(observed('Primera'));
+    await service.sync();
+    const { id } = (await repo.findByNumber('D001'))!;
+    expect((await requests.find(id))?.observations).toBe('Primera');
+    reader.table = observed('Segunda');
+    await service.sync();
+    expect((await requests.find(id))?.observations).toBe('Primera');
+  });
+
   it('assigns new orders to the only technician; with two they wait for reception', async () => {
     const edgar = { id: 'edgar', name: 'Edgar' };
     const assigned = async (technicians: (typeof edgar)[]) => {

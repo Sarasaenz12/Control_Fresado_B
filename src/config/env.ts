@@ -32,6 +32,7 @@ const schema = z.object({
   // Carpeta de los adjuntos (fuera del repo) y tamaño máximo por archivo.
   UPLOADS_DIR: z.string().min(1).default('./uploads'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5_242_880), // 5 MB
+  MAX_ORDER_FILE_BYTES: z.coerce.number().int().positive().default(104_857_600), // 100 MB por escaneo o foto
   MAX_IMPORT_BYTES: z.coerce.number().int().positive().default(10_485_760), // 10 MB por Excel
   // Zona horaria del laboratorio (IANA): define el «día» de recepción de una orden y su fecha comprometida.
   LAB_TIMEZONE: z
