@@ -131,6 +131,7 @@ describe('Orders (e2e)', () => {
       'clientId',
       'countablePieces',
       'dueDate',
+      'fromCatalog',
       'id',
       'missingInfo',
       'number',

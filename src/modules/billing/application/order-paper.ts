@@ -13,6 +13,8 @@ export interface PaperWork {
   name: string;
   teeth: string | null;
   color: string | null;
+  /** Lo que el cliente respondió en el catálogo; solo sale en la orden de trabajo. */
+  details?: string | null;
   pieces: number;
   price: WorkPrice;
 }
@@ -64,6 +66,7 @@ export function orderPaper(
         name: p.workType,
         teeth: p.teeth,
         color: p.color,
+        details: p.details,
         pieces: p.pieces,
         price: workPrice(p),
       })),

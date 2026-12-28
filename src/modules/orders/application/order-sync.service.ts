@@ -25,7 +25,10 @@ export interface SyncSummary {
   /** Filas anteriores a la fecha de corte (no se importan). */
   beforeCutoff: number;
   /** Filas que no se pudieron leer o guardar, con el motivo: quedan para revisión y se reintentan en la próxima corrida. */
-  skipped: { number: string | null; reason: SkipReason | 'SAVE_FAILED' }[];
+  skipped: {
+    number: string | null;
+    reason: SkipReason | 'SAVE_FAILED' | 'NUMBER_TAKEN_BY_CATALOG';
+  }[];
 }
 
 /**
@@ -89,6 +92,14 @@ export class OrderSyncService {
   private async apply(draft: OrderDraft, summary: SyncSummary) {
     try {
       const existing = await this.orders.findByNumber(draft.number);
+      // Su número lo puso Vantia: la fila de la hoja es de otra persona y no puede escribir en esta orden.
+      if (existing?.fromCatalog) {
+        summary.skipped.push({
+          number: draft.number,
+          reason: 'NUMBER_TAKEN_BY_CATALOG',
+        });
+        return;
+      }
       if (existing)
         return await this.refresh(
           existing.id,

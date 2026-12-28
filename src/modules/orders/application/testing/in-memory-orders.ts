@@ -1,3 +1,4 @@
+import { nextOrderNumber } from '../../domain/order-number.js';
 import { NO_CHARGE } from '../../domain/order-price.js';
 import { Conflict } from '../../../../common/errors/domain-error.js';
 import type { Work } from '../../domain/work-edit.js';
@@ -10,6 +11,7 @@ import {
   type ClientChangeInput,
   type DiscountChangeInput,
   type NewOrder,
+  type NewPlacedOrder,
   type OrderFilter,
   type QuoteChangeInput,
   type StatusChangeInput,
@@ -107,6 +109,23 @@ export class InMemoryOrders extends OrderRepository {
     };
     this.rows.push(created);
     return Promise.resolve({ ...created });
+  }
+
+  readonly placed = new Map<string, NewPlacedOrder & { id: string }>();
+
+  async place(order: NewPlacedOrder) {
+    const sent = this.placed.get(order.requestKey);
+    if (sent) return { order: (await this.findById(sent.id))!, isNew: false };
+    const last = this.rows
+      .filter((o) => o.number.startsWith(order.letter))
+      .map((o) => Number(o.number.slice(1)));
+    const created = await this.create({
+      ...order,
+      number: nextOrderNumber(order.letter, Math.max(0, ...last)),
+    });
+    this.placed.set(order.requestKey, { ...order, id: created.id });
+    this.rows.find((o) => o.id === created.id)!.fromCatalog = true;
+    return { order: { ...created, fromCatalog: true }, isNew: true };
   }
 
   changeAuthorization(input: AuthorizationChangeInput) {

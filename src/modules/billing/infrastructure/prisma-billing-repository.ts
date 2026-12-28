@@ -8,7 +8,11 @@ import {
   type InvoiceRecord,
   type NewInvoice,
 } from '../application/billing-repository.js';
-import { DEFAULT_LAB_PROFILE, type LabProfile } from '../domain/lab-profile.js';
+import {
+  DEFAULT_LAB_PROFILE,
+  type LabImage,
+  type LabProfile,
+} from '../domain/lab-profile.js';
 
 const withIssuer = {
   issuedBy: { select: { name: true } },
@@ -30,7 +34,14 @@ const profileFields = {
   email: true,
   address: true,
   footerNote: true,
+  transferKey: true,
 } satisfies Prisma.LabProfileSelect;
+
+/** Columna y acción de la bitácora de cada imagen. */
+const IMAGES = {
+  logo: { column: 'logoKey', action: 'LAB_LOGO_CHANGED' },
+  transferQr: { column: 'transferQrKey', action: 'LAB_TRANSFER_QR_CHANGED' },
+} as const;
 
 @Injectable()
 export class PrismaBillingRepository extends BillingRepository {
@@ -104,23 +115,27 @@ export class PrismaBillingRepository extends BillingRepository {
     return profile;
   }
 
-  async getLogoKey() {
+  async getImageKeys() {
     const row = await this.prisma.labProfile.findUnique({
       where: { id: PROFILE_ID },
-      select: { logoKey: true },
+      select: { logoKey: true, transferQrKey: true },
     });
-    return row?.logoKey ?? null;
+    return {
+      logo: row?.logoKey ?? null,
+      transferQr: row?.transferQrKey ?? null,
+    };
   }
 
-  async setLogoKey(logoKey: string) {
+  async setImageKey(image: LabImage, key: string) {
+    const { column, action } = IMAGES[image];
     await this.prisma.$transaction(async (tx) => {
       await tx.labProfile.upsert({
         where: { id: PROFILE_ID },
-        create: { id: PROFILE_ID, ...DEFAULT_LAB_PROFILE, logoKey },
-        update: { logoKey },
+        create: { id: PROFILE_ID, ...DEFAULT_LAB_PROFILE, [column]: key },
+        update: { [column]: key },
       });
       await writeAudit(tx, {
-        action: 'LAB_LOGO_CHANGED',
+        action,
         entity: 'LabProfile',
         entityId: String(PROFILE_ID),
       });

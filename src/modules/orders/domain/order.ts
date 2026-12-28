@@ -52,6 +52,8 @@ export interface ProcedureRecord {
   teeth: string | null;
   /** Color tal como lo dice la orden (`VITA B3`); nulo si no lo dice. */
   color: string | null;
+  /** Lo que el cliente respondió y no cabe en dientes ni color; sin él, nada. */
+  details?: string | null;
   authorization: Authorization;
   /** Último cambio hecho mientras se producía; sin él, no lo hubo. */
   edit?: { at: Date; summary: string } | null;
@@ -76,6 +78,8 @@ export interface OrderRecord {
   /** Suma de los abonos vigentes, en pesos; sin ella, no hay. */
   paid?: number;
   receivedAt: Date;
+  /** La envió el cliente desde el catálogo. */
+  fromCatalog?: boolean;
   /** Qué le falta a la orden; null = nada. Solo avisa. */
   missingInfo: string | null;
   /** null = no está cancelada. */

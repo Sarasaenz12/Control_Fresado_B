@@ -123,7 +123,8 @@ export class OrderRequestService {
   async addFile(
     orderId: string,
     file: { name: string; bytes: Buffer },
-    userId: string,
+    /** null = el cliente, desde el catálogo. */
+    userId: string | null,
   ): Promise<OrderFileView> {
     await editableOrder(this.orders, orderId);
     const name = safeFileName(file.name);

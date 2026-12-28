@@ -1,4 +1,4 @@
-import type { LabProfile } from '../domain/lab-profile.js';
+import type { LabImage, LabProfile } from '../domain/lab-profile.js';
 
 export interface InvoiceRecord {
   id: string;
@@ -31,7 +31,7 @@ export abstract class BillingRepository {
   abstract addInvoice(invoice: NewInvoice): Promise<InvoiceRecord>;
   abstract getProfile(): Promise<LabProfile>;
   abstract saveProfile(profile: LabProfile): Promise<LabProfile>;
-  /** Clave del logo; null = no hay. */
-  abstract getLogoKey(): Promise<string | null>;
-  abstract setLogoKey(key: string): Promise<void>;
+  /** Claves de las imágenes; null = no hay. */
+  abstract getImageKeys(): Promise<Record<LabImage, string | null>>;
+  abstract setImageKey(image: LabImage, key: string): Promise<void>;
 }

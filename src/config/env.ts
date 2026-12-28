@@ -87,6 +87,8 @@ const schema = z.object({
     .default(7_776_000), // 90 días
   /** Dirección del catálogo de pedidos: a ella llevan los enlaces de los correos. */
   PORTAL_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:5176'),
+  /** Dirección pública de este servidor: de ella toman los correos el código QR. */
+  API_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
   /** Fuera de producción los correos no se envían: quedan como páginas en esta carpeta. */
   MAIL_OUTBOX_DIR: z.string().min(1).default('./outbox'),
 });

@@ -20,6 +20,7 @@ import {
   type ClientChangeInput,
   type DiscountChangeInput,
   type NewOrder,
+  type NewPlacedOrder,
   type OrderFilter,
   type QuoteChangeInput,
   type StatusChangeInput,
@@ -28,10 +29,15 @@ import {
   type UnitsChangeInput,
   type WorkEditInput,
 } from '../application/order-repository.js';
+import { nextOrderNumber } from '../domain/order-number.js';
 import { NO_CHARGE } from '../domain/order-price.js';
 import { describeWork, type Work } from '../domain/work-edit.js';
 import { startingAuthorization } from '../domain/quote.js';
 import type { OrderStatus } from '../domain/order-status.js';
+import { requestColumns } from './prisma-order-request-repository.js';
+
+/** Turno para numerar pedidos del catálogo. */
+const PLACING_LOCK = 7301;
 
 const withProcedures = {
   procedures: {
@@ -42,6 +48,7 @@ const withProcedures = {
       pieces: true,
       teeth: true,
       color: true,
+      details: true,
       authorization: true,
       unitPrice: true,
       toQuote: true,
@@ -68,6 +75,7 @@ const toRecord = (row: OrderRow): OrderRecord => ({
   paymentStatus: row.paymentStatus,
   paid: row.payments.reduce((sum, p) => sum + p.amount, 0),
   receivedAt: row.receivedAt,
+  fromCatalog: row.placedById !== null,
   missingInfo: row.missingInfo,
   // Las tres columnas de la cancelación se escriben juntas: basta mirar la fecha.
   cancellation:
@@ -200,41 +208,9 @@ export class PrismaOrderRepository extends OrderRepository {
     try {
       // Orden y procedimientos en una sola escritura anidada: o se crean todos o ninguno.
       // Con su rastro en la bitácora en la misma transacción (las que trae la sincronización quedan a nombre del sistema).
-      const row = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.order.create({
-          data: {
-            number: order.number,
-            client: order.client,
-            clientId: order.clientId ?? null,
-            technicianId: order.technicianId ?? null,
-            area: order.area,
-            priority: order.priority,
-            paymentStatus: order.paymentStatus ?? null,
-            receivedAt: order.receivedAt,
-            procedures: {
-              create: order.procedures.map(({ charge, ...work }) => ({
-                ...work,
-                ...(charge ?? NO_CHARGE),
-                authorization: startingAuthorization(charge),
-              })),
-            },
-          },
-          include: withProcedures,
-        });
-        await writeAudit(tx, {
-          action: 'ORDER_CREATED',
-          entity: 'Order',
-          entityId: created.id,
-          after: {
-            number: created.number,
-            area: created.area,
-            priority: created.priority,
-            procedures: created.procedures.length,
-          },
-        });
-        return created;
-      });
-      return toRecord(row);
+      return toRecord(
+        await this.prisma.$transaction((tx) => this.insert(tx, order)),
+      );
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -247,6 +223,86 @@ export class PrismaOrderRepository extends OrderRepository {
       }
       throw error;
     }
+  }
+
+  place({ letter, request, requestKey, placedById, ...order }: NewPlacedOrder) {
+    return this.prisma.$transaction(async (tx) => {
+      // Un pedido a la vez: así dos clientes no reciben el mismo número ni un doble envío crea dos órdenes.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${PLACING_LOCK})`;
+      const sent = await tx.order.findUnique({
+        where: { requestKey },
+        include: withProcedures,
+      });
+      if (sent) return { order: toRecord(sent), isNew: false };
+      const [{ last }] = await tx.$queryRaw<{ last: number }[]>`
+        SELECT COALESCE(MAX(SUBSTRING("number" FROM 2)::int), 0) AS "last"
+        FROM "Order" WHERE "number" ~ ${`^${letter}[0-9]+$`}`;
+      const row = await this.insert(
+        tx,
+        { ...order, number: nextOrderNumber(letter, last) },
+        {
+          requestKey,
+          placedBy: { connect: { id: placedById } },
+          request: {
+            create: {
+              ...requestColumns(request),
+              consentAt: request.patient && order.receivedAt,
+            },
+          },
+        },
+      );
+      return { order: toRecord(row), isNew: true };
+    });
+  }
+
+  /** Orden, trabajos y rastro en la misma transacción: o queda todo o nada. */
+  private async insert(
+    tx: Prisma.TransactionClient,
+    order: NewOrder,
+    /** Lo propio de un pedido del catálogo. */
+    placed?: Pick<
+      Prisma.OrderCreateInput,
+      'requestKey' | 'placedBy' | 'request'
+    >,
+  ) {
+    const created = await tx.order.create({
+      data: {
+        number: order.number,
+        client: order.client,
+        ...(order.clientId && {
+          clientRecord: { connect: { id: order.clientId } },
+        }),
+        ...(order.technicianId && {
+          technician: { connect: { id: order.technicianId } },
+        }),
+        area: order.area,
+        priority: order.priority,
+        paymentStatus: order.paymentStatus ?? null,
+        receivedAt: order.receivedAt,
+        procedures: {
+          create: order.procedures.map(({ charge, ...work }) => ({
+            ...work,
+            ...(charge ?? NO_CHARGE),
+            authorization: startingAuthorization(charge),
+          })),
+        },
+        ...placed,
+      },
+      include: withProcedures,
+    });
+    await writeAudit(tx, {
+      action: 'ORDER_CREATED',
+      entity: 'Order',
+      entityId: created.id,
+      after: {
+        number: created.number,
+        area: created.area,
+        priority: created.priority,
+        procedures: created.procedures.length,
+        ...(placed && { origin: 'CATALOG' }),
+      },
+    });
+    return created;
   }
 
   async changeAuthorization({

@@ -337,6 +337,7 @@ model ClientAccount {
 
   sessions ClientSession[]
   links    ClientEmailLink[]
+  orders   Order[]
 }
 
 enum EmailLinkPurpose {
@@ -389,6 +390,11 @@ model Order {
   paymentStatus  PaymentStatus?
   receivedAt     DateTime       @default(now())
   createdAt      DateTime       @default(now())
+  /// Cuenta del cliente que la envió desde el catálogo. Nulo = llegó de la hoja o la creó VANTIA.
+  placedById     String?
+  placedBy       ClientAccount? @relation(fields: [placedById], references: [id], onDelete: Restrict)
+  /// Identifica el envío: repetirlo (sin señal, doble toque) no crea otra orden.
+  requestKey     String?        @unique
   /// «Falta información»: qué le falta a la orden completa. Nulo = nada. Solo avisa, no bloquea.
   missingInfo    String?
   /// «Cancelada»: cuándo, por qué y quién. Nulos = no está cancelada. Conserva su número; se puede reabrir.
@@ -463,7 +469,8 @@ model OrderRequest {
   paymentMethod         PaymentMethod?
   patientName           String?
   patientIdentification String?
-  /// Quién declaró que hay autorización del paciente, y cuándo. Nulos si no hay paciente o vino del formulario.
+  /// Quién declaró que hay autorización del paciente, y cuándo. Nulos si no hay paciente o vino del formulario. Con fecha
+  /// y sin `consentById`, la declaró el cliente al pedir (`Order.placedById`).
   consentAt             DateTime?
   consentById           String?
 
@@ -525,6 +532,10 @@ model LabProfile {
   footerNote String?
   /// Clave del logo en el almacenamiento.
   logoKey    String?
+  /// Llave o cuenta a la que transfieren los clientes.
+  transferKey   String?
+  /// Clave de la imagen de su código QR en el almacenamiento.
+  transferQrKey String?
 }
 
 /// Un trabajo de la orden (corona, puente…) con su cantidad de piezas (unidad de conteo = pieza, no diente).
@@ -537,6 +548,8 @@ model OrderProcedure {
   teeth         String?
   /// Color tal como lo dice la orden (`VITA B3`). Nulo = no informado.
   color         String?
+  /// Lo que el cliente respondió en el catálogo y no cabe en dientes ni color («Sobre implante: 12»).
+  details       String?
   authorization Authorization @default(AUTHORIZED)
   /// Pesos por unidad, fijados el día en que se pidió. Nulo = a cotizar (`toQuote`) o sin precio registrado.
   unitPrice     Int?

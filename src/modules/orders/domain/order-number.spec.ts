@@ -1,4 +1,9 @@
-import { hasClientLetter, normalizeOrderNumber } from './order-number.js';
+import {
+  hasClientLetter,
+  letterOf,
+  nextOrderNumber,
+  normalizeOrderNumber,
+} from './order-number.js';
 
 describe('normalizeOrderNumber', () => {
   it.each([
@@ -57,5 +62,13 @@ describe('hasClientLetter', () => {
     expect(hasClientLetter('D001')).toBe(true);
     expect(hasClientLetter('T045')).toBe(true);
     expect(hasClientLetter('00026')).toBe(false);
+  });
+});
+
+describe('nextOrderNumber', () => {
+  it('follows the last number of each client type, with at least 3 digits', () => {
+    expect(nextOrderNumber(letterOf('DOCTOR'), 0)).toBe('D001');
+    expect(nextOrderNumber(letterOf('DENTAL_TECHNICIAN'), 44)).toBe('T045');
+    expect(nextOrderNumber('D', 999)).toBe('D1000');
   });
 });

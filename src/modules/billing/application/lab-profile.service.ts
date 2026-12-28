@@ -9,15 +9,30 @@ import {
   findAttachmentProblem,
   type FileType,
 } from '../../../common/storage/file-type.js';
-import { normalizeLabProfile, type LabProfile } from '../domain/lab-profile.js';
+import {
+  normalizeLabProfile,
+  type LabImage,
+  type LabProfile,
+} from '../domain/lab-profile.js';
 import type { BillingRepository } from './billing-repository.js';
 import type { PaperHeader, PaperRenderer } from './paper-renderer.js';
 
 export interface LabProfileView extends LabProfile {
   hasLogo: boolean;
+  hasTransferQr: boolean;
 }
 
-/** Nombre, logo y contacto de VANTIA. Un cambio vale para los papeles que se saquen después. */
+/** Cómo se llama cada imagen en sus avisos. */
+const IMAGE_TEXT = {
+  logo: { name: 'El logo', missing: 'Todavía no hay logo.', code: 'LOGO' },
+  transferQr: {
+    name: 'El código QR',
+    missing: 'Todavía no hay código QR.',
+    code: 'TRANSFER_QR',
+  },
+} satisfies Record<LabImage, object>;
+
+/** Nombre, logo, contacto y datos para transferir de VANTIA. Un cambio vale para los papeles que se saquen después. */
 export class LabProfileService {
   constructor(
     private readonly repository: BillingRepository,
@@ -27,11 +42,15 @@ export class LabProfileService {
   ) {}
 
   async get(): Promise<LabProfileView> {
-    const [profile, logoKey] = await Promise.all([
+    const [profile, keys] = await Promise.all([
       this.repository.getProfile(),
-      this.repository.getLogoKey(),
+      this.repository.getImageKeys(),
     ]);
-    return { ...profile, hasLogo: logoKey !== null };
+    return {
+      ...profile,
+      hasLogo: keys.logo !== null,
+      hasTransferQr: keys.transferQr !== null,
+    };
   }
 
   async save(profile: LabProfile): Promise<LabProfileView> {
@@ -39,7 +58,7 @@ export class LabProfileService {
     return this.get();
   }
 
-  async setLogo(bytes: Buffer): Promise<LabProfileView> {
+  async setImage(image: LabImage, bytes: Buffer): Promise<LabProfileView> {
     const problem = findAttachmentProblem(bytes, this.maxBytes);
     if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
     if (
@@ -47,15 +66,15 @@ export class LabProfileService {
       !this.renderer.canDraw(bytes)
     ) {
       throw new BusinessRuleViolation(
-        'El logo debe ser una imagen PNG o JPEG que abra bien.',
-        'LOGO_INVALID',
+        `${IMAGE_TEXT[image].name} debe ser una imagen PNG o JPEG que abra bien.`,
+        `${IMAGE_TEXT[image].code}_INVALID`,
       );
     }
-    const previous = await this.repository.getLogoKey();
+    const previous = (await this.repository.getImageKeys())[image];
     const key = randomUUID();
     await this.storage.save(key, bytes);
     try {
-      await this.repository.setLogoKey(key);
+      await this.repository.setImageKey(image, key);
     } catch (error) {
       await this.storage.remove(key); // no dejar un archivo huérfano
       throw error;
@@ -64,11 +83,12 @@ export class LabProfileService {
     return this.get();
   }
 
-  async logo(): Promise<{ bytes: Buffer; mimeType: FileType }> {
-    const bytes = await this.readLogo();
+  async image(image: LabImage): Promise<{ bytes: Buffer; mimeType: FileType }> {
+    const bytes = await this.read(image);
     const mimeType = bytes && detectFileType(bytes);
     if (!bytes || !mimeType) {
-      throw new NotFound('Todavía no hay logo.', 'LOGO_NOT_FOUND');
+      const { missing, code } = IMAGE_TEXT[image];
+      throw new NotFound(missing, `${code}_NOT_FOUND`);
     }
     return { bytes, mimeType };
   }
@@ -77,12 +97,12 @@ export class LabProfileService {
   async header(): Promise<PaperHeader> {
     return {
       ...(await this.repository.getProfile()),
-      logo: await this.readLogo(),
+      logo: await this.read('logo'),
     };
   }
 
-  private async readLogo(): Promise<Buffer | null> {
-    const key = await this.repository.getLogoKey();
+  private async read(image: LabImage): Promise<Buffer | null> {
+    const key = (await this.repository.getImageKeys())[image];
     return key ? this.storage.read(key) : null;
   }
 }

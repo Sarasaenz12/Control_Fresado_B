@@ -163,6 +163,7 @@ describe('Order papers (e2e)', () => {
     expect(saved.body).toMatchObject({
       phone: '300 000 0000',
       footerNote: null,
+      transferKey: null,
     });
     expect(await pdf(`/api/orders/${orderId}/price-ticket`)).toContain(
       'Tel. 300 000 0000',

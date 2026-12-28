@@ -8,6 +8,7 @@ import type {
   OrderRecord,
   OrderSort,
 } from '../domain/order.js';
+import type { RequestDetails } from '../domain/order-request.js';
 import type { QuoteAnswer, QuoteState } from '../domain/quote.js';
 import type { Work } from '../domain/work-edit.js';
 import type { OrderStatus, StatusEvent } from '../domain/order-status.js';
@@ -30,9 +31,18 @@ export interface NewOrder {
     pieces: number;
     teeth?: string | null;
     color?: string | null;
+    details?: string | null;
     /** Sin él, el trabajo queda sin precio registrado. */
     charge?: Charge;
   }[];
+}
+
+/** Pedido del catálogo: el número lo pone la base al guardarlo. */
+export interface NewPlacedOrder extends Omit<NewOrder, 'number'> {
+  letter: 'D' | 'T';
+  requestKey: string;
+  placedById: string;
+  request: RequestDetails;
 }
 
 export interface AuthorizationChangeInput {
@@ -181,6 +191,13 @@ export abstract class OrderRepository {
    * Lanza `Conflict` (`ORDER_NUMBER_TAKEN`) si el número ya existe: lo decide la base, no una lectura previa.
    */
   abstract create(order: NewOrder): Promise<OrderRecord>;
+  /**
+   * Crea la orden con el siguiente número de su letra y lo que pidió el cliente, en una transacción. Si ese envío
+   * (`requestKey`) ya entró, devuelve la misma orden.
+   */
+  abstract place(
+    order: NewPlacedOrder,
+  ): Promise<{ order: OrderRecord; isNew: boolean }>;
   /**
    * Cambia la autorización de un procedimiento y deja el rastro (de qué a qué, quién, cuándo) en una transacción.
    * Solo si sigue en `from`: si otra petición lo cambió antes lanza `Conflict` (`AUTHORIZATION_CHANGED`) y no

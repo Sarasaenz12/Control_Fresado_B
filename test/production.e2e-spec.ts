@@ -109,6 +109,7 @@ describe('Production board (e2e)', () => {
       'changed',
       'client',
       'color',
+      'details',
       'dueDate',
       'missingInfo',
       'orderId',
