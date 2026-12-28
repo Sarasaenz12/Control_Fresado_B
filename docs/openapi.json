@@ -2951,6 +2951,8 @@
                       "VENEER",
                       "INLAY",
                       "PROVISIONAL",
+                      "TITANIUM",
+                      "DIAGNOSTIC",
                       "SERVICE"
                     ]
                   },
@@ -2968,6 +2970,13 @@
                     "minimum": 1,
                     "maximum": 5
                   },
+                  "position": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
                   "versions": {
                     "type": "object",
                     "properties": {
@@ -2978,6 +2987,11 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 120
+                          },
+                          "summary": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 160
                           },
                           "description": {
                             "default": "",
@@ -3022,6 +3036,11 @@
                             "minLength": 1,
                             "maxLength": 120
                           },
+                          "summary": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 160
+                          },
                           "description": {
                             "default": "",
                             "type": "string",
@@ -3064,6 +3083,11 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 120
+                          },
+                          "summary": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 160
                           },
                           "description": {
                             "default": "",
@@ -3175,6 +3199,8 @@
                       "VENEER",
                       "INLAY",
                       "PROVISIONAL",
+                      "TITANIUM",
+                      "DIAGNOSTIC",
                       "SERVICE"
                     ]
                   },
@@ -3189,6 +3215,12 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5
+                  },
+                  "position": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
                   }
                 }
               }
@@ -3245,6 +3277,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "summary": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 160
                   },
                   "description": {
                     "default": "",

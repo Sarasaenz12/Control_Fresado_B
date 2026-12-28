@@ -48,6 +48,7 @@ const toView = (product: ProductRecord): ProductView => ({
   category: product.category,
   material: product.material,
   aestheticLevel: product.aestheticLevel,
+  position: product.position,
   hasPhoto: product.photo !== null,
   versions: {
     DOCTOR: toVersionView('DOCTOR', product.versions.DOCTOR),
@@ -107,10 +108,10 @@ export class ProductsService implements ProductShelf {
         'PRODUCT_WITHOUT_VERSIONS',
       );
     }
-    const { category, material, aestheticLevel } = input;
+    const { category, material, aestheticLevel, position } = input;
     return toView(
       await this.products.create(
-        { category, material, aestheticLevel },
+        { category, material, aestheticLevel, position },
         versions,
       ),
     );

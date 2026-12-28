@@ -9,17 +9,24 @@ const crown = {
   versions: {
     DOCTOR: { name: 'Corona doctor', price: 255000 },
     DENTAL_TECHNICIAN: { name: 'Corona técnico', price: null },
+    PUBLIC: { name: 'Corona pacientes' },
   },
 };
-const onlyPatients = {
+const veneer = {
+  category: 'VENEER',
+  versions: {
+    PUBLIC: { name: 'Carilla', summary: 'Para tu sonrisa' },
+  },
+};
+const switchedOff = {
   category: 'CROWN',
-  versions: { PUBLIC: { name: 'Solo pacientes' } },
+  versions: { PUBLIC: { name: 'Ya no se ofrece', active: false } },
 };
 
 describe('Client catalog (e2e)', () => {
   let e2e: Awaited<ReturnType<typeof startE2eApp>>;
   let crownId: string;
-  let patientsId: string;
+  let offId: string;
   const api = () => e2e.api();
 
   /** Crea la cuenta de un cliente y devuelve su token. */
@@ -62,14 +69,17 @@ describe('Client catalog (e2e)', () => {
       return id;
     };
     crownId = await create(crown);
-    patientsId = await create(onlyPatients);
+    await create(veneer);
+    offId = await create(switchedOff);
   });
   afterAll(() => e2e.close());
 
   it('shows a visitor the products and nothing about prices', async () => {
     const res = await api().get(`${PORTAL}/products`).expect(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toMatchObject({ id: crownId, name: 'Corona doctor' });
+    expect(res.body).toMatchObject([
+      { name: 'Carilla', summary: 'Para tu sonrisa' },
+      { id: crownId, name: 'Corona pacientes' },
+    ]);
     expect(res.text).not.toMatch(/price|quote|255000/i);
   });
 
@@ -96,7 +106,7 @@ describe('Client catalog (e2e)', () => {
     expect(res.body).toEqual(png);
     expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
     expect(res.headers['cache-control']).toBe('public, max-age=300');
-    await api().get(`${PORTAL}/products/${patientsId}/photo`).expect(404);
+    await api().get(`${PORTAL}/products/${offId}/photo`).expect(404);
     await api().get(`${PORTAL}/products/no-es-un-id/photo`).expect(400);
   });
 });

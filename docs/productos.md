@@ -12,9 +12,11 @@ Un **producto** tiene una sola ficha (categoría, material, nivel estético y fo
 | `DENTAL_TECHNICIAN` | `dental-technician` | Técnico-cliente, que compra con su lista. No es el técnico del laboratorio (`TECHNICIAN`) | Sí, o «A cotizar» |
 | `PUBLIC` | `public` | Pacientes | Nunca |
 
-Cada versión tiene `name`, `description`, `note`, `facts` (detalles cortos) y `active`. Un producto puede tener solo algunas versiones; la que falta sale como `null`.
+Cada versión tiene `name`, `summary` (la frase corta de la tarjeta), `description`, `note`, `facts` (detalles cortos) y `active`. Un producto puede tener solo algunas versiones; la que falta sale como `null`.
 
-Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `PROVISIONAL` (provisionales), `SERVICE` (servicios).
+Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `PROVISIONAL` (provisionales), `TITANIUM` (componentes de titanio), `DIAGNOSTIC` (diagnóstico digital), `SERVICE` (los demás servicios). Doctores y técnicos ven las tres últimas juntas como «Servicios».
+
+`position` es el lugar del producto dentro de su categoría en el catálogo; sin él va al final, por nombre.
 
 ## Endpoints
 

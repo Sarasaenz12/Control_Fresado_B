@@ -847,6 +847,11 @@ enum ProductCategory {
   VENEER
   INLAY
   PROVISIONAL
+  /// Componentes de titanio.
+  TITANIUM
+  /// Diagnóstico digital: escáner y modelos.
+  DIAGNOSTIC
+  /// Los demás servicios.
   SERVICE
 }
 
@@ -864,6 +869,8 @@ model Product {
   material       String?
   /// Estrellas del catálogo, de 1 a 5. Nulo = no aplica.
   aestheticLevel Int?
+  /// Lugar dentro de su categoría en el catálogo de los clientes. Nulo = al final, por nombre.
+  position       Int?
   /// Foto: clave en el almacenamiento (la genera el servidor) y tipo real del archivo.
   photoKey       String?         @unique
   photoMimeType  String?
@@ -878,6 +885,8 @@ model ProductVersion {
   name        String
   /// Nombre sin mayúsculas, tildes ni espacios sobrantes: único dentro de cada público.
   key         String
+  /// La frase corta de la tarjeta; la descripción completa sale en la ficha.
+  summary     String          @default("")
   description String
   note        String?
   facts       String[]

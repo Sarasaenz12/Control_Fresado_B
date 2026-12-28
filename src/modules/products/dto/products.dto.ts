@@ -19,6 +19,8 @@ const MAX_PRICE = 100_000_000;
 
 export const versionSchema = z.object({
   name: z.string().trim().min(1).max(120),
+  /** La frase corta de la tarjeta. */
+  summary: z.string().trim().max(160).default(''),
   description: z.string().trim().max(600).default(''),
   note: z.string().trim().max(200).nullable().default(null),
   facts: z.array(z.string().trim().max(80)).max(8).default([]),
@@ -33,12 +35,15 @@ const productFields = {
   material: z.string().trim().min(1).max(60).nullable(),
   /** Estrellas de nivel estético, de 1 a 5; `null` = no aplica. */
   aestheticLevel: z.number().int().min(1).max(5).nullable(),
+  /** Lugar dentro de su categoría; `null` = al final, por nombre. */
+  position: z.number().int().min(0).max(10_000).nullable(),
 };
 
 export const createProductSchema = z.object({
   category: productFields.category,
   material: productFields.material.default(null),
   aestheticLevel: productFields.aestheticLevel.default(null),
+  position: productFields.position.default(null),
   versions: z.object({
     DOCTOR: versionSchema.optional(),
     DENTAL_TECHNICIAN: versionSchema.optional(),

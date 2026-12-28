@@ -22,6 +22,7 @@ type Row = Prisma.ProductGetPayload<{ include: typeof include }>;
 
 const toContent = (row: Row['versions'][number]): VersionContent => ({
   name: row.name,
+  summary: row.summary,
   description: row.description,
   note: row.note,
   facts: row.facts,
@@ -34,6 +35,7 @@ const toRecord = (row: Row): ProductRecord => ({
   category: row.category,
   material: row.material,
   aestheticLevel: row.aestheticLevel,
+  position: row.position,
   photo:
     row.photoKey && row.photoMimeType
       ? { key: row.photoKey, mimeType: row.photoMimeType }

@@ -15,6 +15,7 @@ export interface ProductView {
   category: ProductCategory;
   material: string | null;
   aestheticLevel: number | null;
+  position: number | null;
   hasPhoto: boolean;
   /** Los tres públicos siempre; nulo = el producto no tiene versión para ese público. */
   versions: Record<Audience, VersionView | null>;

@@ -1,9 +1,15 @@
 import type { ProductView } from '../../products/index.js';
-import { pricedItem, unpricedItem } from './catalog-item.js';
+import {
+  inCatalogOrder,
+  isOffered,
+  pricedItem,
+  unpricedItem,
+} from './catalog-item.js';
 
 type Version = NonNullable<ProductView['versions']['DOCTOR']>;
 const version = (over: Partial<Version> = {}): Version => ({
   name: 'Corona doctor',
+  summary: 'Frase corta',
   description: 'Descripción',
   note: null,
   facts: ['Zirconia'],
@@ -17,6 +23,7 @@ const product = (versions: Partial<ProductView['versions']>): ProductView => ({
   category: 'CROWN',
   material: 'Zirconia',
   aestheticLevel: 4,
+  position: 1,
   hasPhoto: true,
   versions: {
     DOCTOR: null,
@@ -37,6 +44,7 @@ describe('pricedItem', () => {
       aestheticLevel: 4,
       hasPhoto: true,
       name: 'Corona doctor',
+      summary: 'Frase corta',
       description: 'Descripción',
       note: null,
       facts: ['Zirconia'],
@@ -60,30 +68,46 @@ describe('pricedItem', () => {
 });
 
 describe('unpricedItem', () => {
-  it('never carries a price, not even whether it is quoted', () => {
-    const item = unpricedItem(product({ DOCTOR: version() }));
-    expect(item).toMatchObject({ name: 'Corona doctor' });
-    expect(item).not.toHaveProperty('price');
-    expect(item).not.toHaveProperty('quoteOnly');
-    expect(item).not.toHaveProperty('active');
+  it('shows the version for patients and never a price', () => {
+    const {
+      price: _,
+      quoteOnly: __,
+      ...patients
+    } = version({ name: 'Corona' });
+    const item = unpricedItem(product({ DOCTOR: version(), PUBLIC: patients }));
+    expect(item).toMatchObject({ name: 'Corona', summary: 'Frase corta' });
+    for (const hidden of ['price', 'quoteOnly', 'active', 'position'])
+      expect(item).not.toHaveProperty(hidden);
   });
 
-  it('uses the technician version when the doctor one is missing or off', () => {
-    const texts = { name: 'Corona técnico' };
-    expect(
-      unpricedItem(product({ DENTAL_TECHNICIAN: technician })),
-    ).toMatchObject(texts);
-    expect(
-      unpricedItem(
-        product({
-          DOCTOR: version({ active: false }),
-          DENTAL_TECHNICIAN: technician,
-        }),
-      ),
-    ).toMatchObject(texts);
+  it('hides what has no version for patients', () => {
+    expect(unpricedItem(product({ DOCTOR: version() }))).toBeNull();
   });
+});
 
-  it('hides what is offered to neither: the patient version does not count', () => {
-    expect(unpricedItem(product({ PUBLIC: version() }))).toBeNull();
-  });
+it('isOffered: someone can see it', () => {
+  expect(isOffered(product({ DENTAL_TECHNICIAN: version() }))).toBe(true);
+  expect(isOffered(product({ DOCTOR: version({ active: false }) }))).toBe(
+    false,
+  );
+});
+
+it('inCatalogOrder: veneers first, then by place; the ones without place go last', () => {
+  const at = (
+    id: string,
+    category: ProductView['category'],
+    position: number | null,
+  ) => ({ ...product({}), id, category, position });
+  const list = [
+    at('sin lugar', 'CROWN', null),
+    at('segunda', 'CROWN', 2),
+    at('primera', 'CROWN', 1),
+    at('carilla', 'VENEER', 9),
+  ];
+  expect(inCatalogOrder(list).map((p) => p.id)).toEqual([
+    'carilla',
+    'primera',
+    'segunda',
+    'sin lugar',
+  ]);
 });

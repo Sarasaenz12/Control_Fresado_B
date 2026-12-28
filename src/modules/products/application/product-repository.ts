@@ -14,6 +14,8 @@ export interface ProductRecord {
   material: string | null;
   /** Estrellas del catálogo, de 1 a 5; nulo = no aplica. */
   aestheticLevel: number | null;
+  /** Lugar dentro de su categoría; nulo = al final, por nombre. */
+  position: number | null;
   photo: PhotoMeta | null;
   /** Solo los públicos que tienen versión. */
   versions: Partial<Record<Audience, VersionContent>>;
@@ -21,7 +23,7 @@ export interface ProductRecord {
 
 export type ProductData = Pick<
   ProductRecord,
-  'category' | 'material' | 'aestheticLevel'
+  'category' | 'material' | 'aestheticLevel' | 'position'
 >;
 
 /**
