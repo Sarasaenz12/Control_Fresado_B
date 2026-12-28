@@ -6,6 +6,9 @@ import {
   type SheetRecord,
 } from './order-sheet.js';
 
+/** Solo los trabajos de «Detalle de la orden». */
+const worksOf = (raw: string) => parseDetail(raw)?.procedures ?? null;
+
 const TZ = 'America/Bogota';
 
 const header = [
@@ -30,7 +33,7 @@ const record = (over: Partial<SheetRecord> = {}): SheetRecord => ({
 describe('parseDetail — dientes y color', () => {
   it('reads teeth and color from the technical part, whatever their order', () => {
     expect(
-      parseDetail(
+      worksOf(
         '2 x Carilla (T1 · Resina Fresada · dientes 11-22 · color VITA B3) — $ 360.000\n' +
           '1 x Apoyos adicionales (T1 · dientes 23,24 · material Zirconio) — $ 90.000',
       ),
@@ -46,18 +49,18 @@ describe('parseDetail — dientes y color', () => {
   });
   it('leaves them null when the line does not say them (nothing is invented)', () => {
     expect(
-      parseDetail('2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000'),
+      worksOf('2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000'),
     ).toMatchObject([
       { workType: 'Apoyos adicionales', pieces: 2, teeth: null, color: null },
     ]);
-    expect(parseDetail('1 x Corona — $ 10.000')).toMatchObject([
+    expect(worksOf('1 x Corona — $ 10.000')).toMatchObject([
       { workType: 'Corona', pieces: 1, teeth: null, color: null },
     ]);
   });
 });
 
 describe('parseDetail — precio que puso el script', () => {
-  const charge = (line: string) => parseDetail(line)?.[0]?.charge;
+  const charge = (line: string) => worksOf(line)?.[0]?.charge;
   it('splits the total of the line into the price of each unit', () => {
     expect(charge('3 x Corona (T1 · dientes 11,12,13) — $ 300.000')).toEqual({
       unitPrice: 100_000,
@@ -109,7 +112,7 @@ describe('parseSheetDate', () => {
 describe('parseDetail', () => {
   it('reads one procedure per line: pieces and work type, without the price or the technical suffix', () => {
     expect(
-      parseDetail(
+      worksOf(
         '1 x Corona  Zirconio NT terminada (Tintes y Glase) (T1 · Zirconio (Multi Layer - Estetico NT) ★ · color VITA A3.5) — $ 140.000\n' +
           '2 x Apoyos adicionales (T1 · Zirconio) — $ 90.000',
       ),
@@ -130,7 +133,7 @@ describe('parseDetail', () => {
     '0 x Corona — $ 1',
     '1 x Corona — $ 1\nlínea rara',
   ])('is null when a line cannot be read: %j', (raw) => {
-    expect(parseDetail(raw)).toBeNull();
+    expect(worksOf(raw)).toBeNull();
   });
 });
 
@@ -223,5 +226,72 @@ describe('parseOrderRow', () => {
     [{ 'detalle de la orden': 'sin formato' }, 'DETAIL_UNREADABLE'],
   ])('never invents: %j is skipped with %s', (over, reason) => {
     expect(parseOrderRow(record(over), TZ)).toEqual({ ok: false, reason });
+  });
+});
+
+describe('parseDetail — trabajos por definir', () => {
+  const line = 'Por definir: Apoyos  adicionales según el diseño';
+  it('sets aside a work without quantity instead of inventing one', () => {
+    const detail = parseDetail(`1 x Corona — $ 10.000\n${line}`);
+    expect(detail?.procedures).toHaveLength(1);
+    expect(detail?.toDefine).toEqual(['Apoyos adicionales según el diseño']);
+  });
+  it('is null when nothing else was asked', () => {
+    expect(parseDetail(line)).toBeNull();
+  });
+});
+
+describe('parseOrderRow — lo que pide el cliente', () => {
+  const requestOf = (over: Partial<SheetRecord> = {}) => {
+    const parsed = parseOrderRow(record(over), TZ);
+    return parsed.ok ? parsed.draft.request : null;
+  };
+  const link = (id: string) => `https://drive.google.com/open?id=${id}`;
+
+  it('is empty when the sheet does not have those columns', () => {
+    expect(requestOf()).toEqual({
+      observations: null,
+      paymentMethod: null,
+      patient: null,
+      links: [],
+    });
+  });
+
+  it('reads patient, observations, payment method and the Drive links', () => {
+    expect(
+      requestOf({
+        'nombre del paciente': 'Paciente Demo',
+        'numero de identificacion': '000',
+        'observaciones clinicas o tecnicas': 'Ajustar oclusión',
+        'indicanos cualquier requerimiento adicional': 'Con antagonista',
+        'medio de pago': 'Transferencia',
+        'sube tus archivos stl': `${link('a')}\n${link('b')}`,
+        'sube tus imagenes': link('c'),
+        comprobante: link('pago'),
+      }),
+    ).toEqual({
+      observations: 'Ajustar oclusión\nCon antagonista',
+      paymentMethod: 'TRANSFER',
+      patient: { name: 'Paciente Demo', identification: '000' },
+      links: [link('a'), link('b'), link('c')],
+    });
+  });
+
+  it('ignores a link outside Drive and an unknown payment method', () => {
+    expect(
+      requestOf({
+        'sube tus archivos stl': 'https://otro.example/x',
+        'medio de pago': 'Trueque',
+      }),
+    ).toMatchObject({ links: [], paymentMethod: null });
+  });
+
+  it('tells what was left without quantity', () => {
+    expect(
+      requestOf({
+        'detalle de la orden':
+          '1 x Corona — $ 10.000\nPor definir: Apoyos según el diseño',
+      })?.observations,
+    ).toBe('Por definir (sin cantidad): Apoyos según el diseño');
   });
 });

@@ -19,9 +19,20 @@ export function detectFileType(bytes: Uint8Array): FileType | null {
   return null;
 }
 
+/**
+ * El navegador manda el nombre en UTF-8, pero el lector de formularios lo entrega como latin1 («PeÃ±a»). Se rehace solo
+ * si de verdad era UTF-8; un nombre que ya venía bien no cambia.
+ */
+function repairEncoding(name: string): string {
+  const bytes = Buffer.from(name, 'latin1');
+  if (bytes.toString('latin1') !== name) return name; // tiene letras que latin1 no conoce
+  const decoded = bytes.toString('utf8');
+  return decoded.includes('\uFFFD') ? name : decoded;
+}
+
 /** Nombre solo para mostrar/descargar: sin carpetas ni caracteres de control, con largo acotado. */
 export function safeFileName(raw: string, fallback = 'archivo'): string {
-  const base = raw.split(/[\\/]/).pop() ?? '';
+  const base = repairEncoding(raw).split(/[\\/]/).pop() ?? '';
   // eslint-disable-next-line no-control-regex
   const clean = base
     .replace(/[\u0000-\u001f"]/g, '')

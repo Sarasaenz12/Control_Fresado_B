@@ -14,6 +14,10 @@ import { OrderDocumentsService } from './application/order-documents.service.js'
 import { PrismaOrderDocumentRepository } from './infrastructure/prisma-order-document-repository.js';
 import { OrderDocumentsController } from './order-documents.controller.js';
 import { OrderRepository } from './application/order-repository.js';
+import { OrderRequestRepository } from './application/order-request-repository.js';
+import { OrderRequestService } from './application/order-request.service.js';
+import { PrismaOrderRequestRepository } from './infrastructure/prisma-order-request-repository.js';
+import { OrderRequestController } from './order-request.controller.js';
 import { OrderSheetReader } from './application/order-sheet-reader.js';
 import { OrderSyncService } from './application/order-sync.service.js';
 import { UnconfiguredOrderSheetReader } from './application/unconfigured-order-sheet-reader.js';
@@ -32,7 +36,11 @@ import { OrdersController } from './orders.controller.js';
 /** Módulo Orders. Su API pública es lo que exporta `index.ts`; el resto es interno. */
 @Module({
   imports: [ClientsModule, ProductsModule, UsersModule],
-  controllers: [OrdersController, OrderDocumentsController],
+  controllers: [
+    OrdersController,
+    OrderDocumentsController,
+    OrderRequestController,
+  ],
   exports: [
     OrdersLookup,
     OrderCancellation,
@@ -65,6 +73,25 @@ import { OrdersController } from './orders.controller.js';
       useFactory: (config: ConfigService<Env, true>) =>
         new LocalFileStorage(
           join(config.get('UPLOADS_DIR', { infer: true }), 'order-documents'),
+        ),
+    },
+    { provide: OrderRequestRepository, useClass: PrismaOrderRequestRepository },
+    {
+      provide: OrderRequestService,
+      inject: [OrderRequestRepository, OrderRepository, ConfigService],
+      useFactory: (
+        requests: OrderRequestRepository,
+        orders: OrderRepository,
+        config: ConfigService<Env, true>,
+      ) =>
+        new OrderRequestService(
+          requests,
+          orders,
+          // Aparte de los PDF: son archivos grandes y de pacientes.
+          new LocalFileStorage(
+            join(config.get('UPLOADS_DIR', { infer: true }), 'order-files'),
+          ),
+          config.get('MAX_ORDER_FILE_BYTES', { infer: true }),
         ),
     },
     { provide: PdfTextExtractor, useClass: UnpdfTextExtractor },
@@ -117,6 +144,7 @@ import { OrdersController } from './orders.controller.js';
       inject: [
         OrderSheetReader,
         OrderRepository,
+        OrderRequestRepository,
         ClientsLookup,
         TechniciansLookup,
         ConfigService,
@@ -124,6 +152,7 @@ import { OrdersController } from './orders.controller.js';
       useFactory: (
         reader: OrderSheetReader,
         orders: OrderRepository,
+        requests: OrderRequestRepository,
         clients: ClientsLookup,
         technicians: TechniciansLookup,
         config: ConfigService<Env, true>,
@@ -131,6 +160,7 @@ import { OrdersController } from './orders.controller.js';
         new OrderSyncService(
           reader,
           orders,
+          requests,
           clients,
           technicians,
           config.get('LAB_TIMEZONE', { infer: true }),

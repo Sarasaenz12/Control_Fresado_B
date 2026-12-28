@@ -14,6 +14,7 @@ import {
 import { clientTypeOf } from '../domain/order-number.js';
 import { defaultTechnician } from './default-technician.js';
 import { OrderRepository } from './order-repository.js';
+import { OrderRequestRepository } from './order-request-repository.js';
 import { OrderSheetReader } from './order-sheet-reader.js';
 
 export interface SyncSummary {
@@ -37,6 +38,7 @@ export class OrderSyncService {
   constructor(
     private readonly reader: OrderSheetReader,
     private readonly orders: OrderRepository,
+    private readonly requests: OrderRequestRepository,
     private readonly clients: ClientsLookup,
     private readonly technicians: TechniciansLookup,
     private readonly timeZone: string,
@@ -96,16 +98,18 @@ export class OrderSyncService {
         );
       try {
         // Se une al cliente que se llama así; si no hay uno claro, la orden queda con el nombre y Camila la une.
+        const { request, ...order } = draft;
         const client = await this.clients.findByName(
           draft.client,
           clientTypeOf(draft.number),
         );
-        await this.orders.create({
-          ...draft,
+        const { id } = await this.orders.create({
+          ...order,
           clientId: client?.id ?? null,
           technicianId: await defaultTechnician(this.technicians),
         });
         summary.created += 1;
+        await this.requests.fillFromSheet(id, request);
       } catch (error) {
         // Otra corrida la creó entre la lectura y la escritura: se trata como existente, no como duplicado.
         if (!(error instanceof Conflict)) throw error;
@@ -124,6 +128,8 @@ export class OrderSyncService {
     draft: OrderDraft,
     summary: SyncSummary,
   ) {
+    // Completa las que se crearon antes de guardar esto; lo ya guardado no se pisa.
+    await this.requests.fillFromSheet(id, draft.request);
     if (current === draft.paymentStatus) {
       summary.unchanged += 1;
       return;

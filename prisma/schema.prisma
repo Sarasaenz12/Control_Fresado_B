@@ -47,6 +47,8 @@ model User {
   payments              Payment[]             @relation("PaymentCreator")
   voidedPayments        Payment[]             @relation("PaymentVoider")
   issuedInvoices        Invoice[]             @relation("InvoiceIssuer")
+  declaredConsents      OrderRequest[]        @relation("ConsentDeclarer")
+  uploadedOrderFiles    OrderFile[]           @relation("OrderFileUploader")
 }
 
 /// Sesión de refresco: el token lleva su id; borrarla la revoca (cerrar sesión, cambio de clave, rol o baja).
@@ -385,6 +387,8 @@ model Order {
   productionChanges ProductionChange[]
   payments          Payment[]
   invoices          Invoice[]
+  request           OrderRequest?
+  files             OrderFile[]
 
   @@index([area])
   @@index([clientId])
@@ -426,6 +430,46 @@ model Payment {
   voidedBy  User? @relation("PaymentVoider", fields: [voidedById], references: [id])
 
   @@index([orderId])
+}
+
+/// Lo que pide el cliente además de los trabajos. Va aparte de `Order` para que los datos del paciente (de salud) no
+/// viajen con cada consulta de órdenes.
+model OrderRequest {
+  orderId               String         @id
+  /// Indicaciones para el laboratorio: también las lee el técnico.
+  observations          String?
+  /// Cómo dijo que iba a pagar (solo `TRANSFER` o `CASH`); no es un abono.
+  paymentMethod         PaymentMethod?
+  patientName           String?
+  patientIdentification String?
+  /// Quién declaró que hay autorización del paciente, y cuándo. Nulos si no hay paciente o vino del formulario.
+  consentAt             DateTime?
+  consentById           String?
+
+  order     Order @relation(fields: [orderId], references: [id])
+  consentBy User? @relation("ConsentDeclarer", fields: [consentById], references: [id])
+}
+
+/// Archivo que mandó el cliente (escaneos y fotos): guardado en Vantia (`fileKey`) o enlace al Drive del formulario
+/// (`url`). Al quitarlo se borran el archivo y su nombre; queda el puesto para que su número no se repita.
+model OrderFile {
+  id           String    @id @default(uuid())
+  orderId      String
+  /// 1, 2, 3… dentro de la orden: «Archivo 1».
+  position     Int
+  fileKey      String?   @unique
+  name         String?
+  size         Int?
+  url          String?
+  /// Nulo si llegó del formulario.
+  uploadedById String?
+  uploadedAt   DateTime  @default(now())
+  removedAt    DateTime?
+
+  order      Order @relation(fields: [orderId], references: [id])
+  uploadedBy User? @relation("OrderFileUploader", fields: [uploadedById], references: [id])
+
+  @@unique([orderId, position])
 }
 
 /// Factura no fiscal que se le dio al cliente. Se guarda tal como salió; si algo cambia se saca otra versión.
