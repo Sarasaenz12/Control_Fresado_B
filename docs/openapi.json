@@ -2781,11 +2781,11 @@
                     "type": "string",
                     "maxLength": 20
                   },
-                  "clinic": {
+                  "address": {
                     "default": null,
                     "nullable": true,
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 200
                   },
                   "phone": {
                     "default": null,
@@ -2884,10 +2884,10 @@
                     "type": "string",
                     "maxLength": 20
                   },
-                  "clinic": {
+                  "address": {
                     "nullable": true,
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 200
                   },
                   "phone": {
                     "nullable": true,
@@ -5409,11 +5409,10 @@
                     "type": "string",
                     "maxLength": 20
                   },
-                  "clinic": {
-                    "default": null,
-                    "nullable": true,
+                  "address": {
                     "type": "string",
-                    "maxLength": 100
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "phone": {
                     "type": "string",
@@ -5432,6 +5431,7 @@
                   "password",
                   "name",
                   "type",
+                  "address",
                   "phone",
                   "acceptsDataPolicy"
                 ]
@@ -5551,11 +5551,10 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
-                  "clinic": {
-                    "default": null,
-                    "nullable": true,
+                  "address": {
                     "type": "string",
-                    "maxLength": 100
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "phone": {
                     "type": "string",
@@ -5565,6 +5564,7 @@
                 },
                 "required": [
                   "name",
+                  "address",
                   "phone"
                 ]
               }

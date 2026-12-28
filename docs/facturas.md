@@ -4,7 +4,7 @@ Módulo `billing`. De cada orden salen tres papeles en PDF, como en el script (S
 
 | Papel | Tamaño | Para quién | Qué lleva |
 |---|---|---|---|
-| **Factura** (no fiscal) | Carta | El cliente | Nombre, clínica y celular; entrega; trabajos, precios y total. **Sin abonos ni saldo**: eso se le informa por correo |
+| **Factura** (no fiscal) | Carta | El cliente | Nombre, dirección y celular; entrega; trabajos, precios y total. **Sin abonos ni saldo**: eso se le informa por correo |
 | **Ticket de precios** | 80 mm | El laboratorio | Cliente y su código, trabajos, precios y total |
 | **Orden de trabajo** | 80 mm | El técnico | Número, prioridad, entrega, **código del cliente** y trabajos con casilla «Listo». Sin precios ni nombre del cliente |
 

@@ -14,7 +14,7 @@ const profile = {
   name: 'Dra. Prueba',
   type: 'DOCTOR' as const,
   rethus: '1234567',
-  clinic: null,
+  address: null,
   phone: '300',
   email: EMAIL,
 };
@@ -111,7 +111,7 @@ describe('confirming the email', () => {
       name: 'Ficha de Camila',
       type: 'DOCTOR',
       rethus: null,
-      clinic: 'Clínica Demo',
+      address: 'Calle 1 # 2-3',
       phone: null,
       email: EMAIL,
     });
@@ -119,7 +119,7 @@ describe('confirming the email', () => {
     await service.confirm(account.id, mailer.lastToken());
     expect(await profiles.byId(account.id)).toMatchObject({
       name: 'Ficha de Camila',
-      clinic: 'Clínica Demo',
+      address: 'Calle 1 # 2-3',
       phone: '300',
       rethus: '1234567',
     });
@@ -204,16 +204,16 @@ describe('forgotten password', () => {
 describe('profile', () => {
   it('changes the contact data in the record, or in the account while it has none', async () => {
     const { profiles, account, clients, accounts } = await setup();
-    const change = { name: ' Dra.  Otra ', clinic: null, phone: '301' };
+    const change = { name: ' Dra.  Otra ', address: null, phone: '301' };
     expect(await profiles.update(account.id, change)).toMatchObject({
       name: 'Dra. Otra',
       phone: '301',
       rethus: '1234567',
     });
     await profiles.createRecord((await accounts.findById(account.id))!);
-    await profiles.update(account.id, { ...change, clinic: 'Demo' });
+    await profiles.update(account.id, { ...change, address: 'Demo' });
     expect(await clients.list()).toMatchObject([
-      { name: 'Dra. Otra', clinic: 'Demo', email: EMAIL },
+      { name: 'Dra. Otra', address: 'Demo', email: EMAIL },
     ]);
   });
 });

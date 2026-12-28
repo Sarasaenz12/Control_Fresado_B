@@ -14,7 +14,7 @@ import type {
 } from './client-account-repository.js';
 
 /** Lo que el cliente puede cambiar. El tipo y el ReTHUS deciden sus precios: los corrige solo Camila. */
-export type ProfileChange = Pick<ClientData, 'name' | 'clinic' | 'phone'>;
+export type ProfileChange = Pick<ClientData, 'name' | 'address' | 'phone'>;
 
 export const invalidSession = () =>
   new Unauthenticated('La sesión no es válida o venció.');
@@ -30,14 +30,14 @@ export class ClientProfiles {
   async of(account: ClientAccountRecord | null): Promise<ClientProfile> {
     const data = account && (await this.dataOf(account));
     if (!account || !data?.active) throw invalidSession();
-    const { name, type, rethus, clinic, phone } = data;
+    const { name, type, rethus, address, phone } = data;
     return {
       email: account.email,
       emailVerified: account.emailVerifiedAt !== null,
       name,
       type,
       rethus,
-      clinic,
+      address,
       phone,
     };
   }
@@ -54,10 +54,10 @@ export class ClientProfiles {
     const account = await this.accounts.findById(accountId);
     const { emailVerified: _, email, ...current } = await this.of(account);
     const next = validClient({ ...current, ...change, email });
-    const { name, clinic, phone } = next;
+    const { name, address, phone } = next;
     // El correo de la ficha lo lleva Camila: aquí solo cambian estos tres.
     if (account!.clientId)
-      await this.clients.update(account!.clientId, { name, clinic, phone });
+      await this.clients.update(account!.clientId, { name, address, phone });
     else await this.accounts.saveProfile(accountId, next);
     return this.byId(accountId);
   }
@@ -89,7 +89,7 @@ export class ClientProfiles {
     }
     await this.accounts.link(account.id, record.id);
     await this.clients.update(record.id, {
-      clinic: record.clinic ?? profile.clinic,
+      address: record.address ?? profile.address,
       phone: record.phone ?? profile.phone,
       ...(record.type === 'DOCTOR' && {
         rethus: record.rethus ?? profile.rethus,

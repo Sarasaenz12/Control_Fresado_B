@@ -7,6 +7,6 @@ export interface ClientProfile {
   /** Decide su lista de precios. */
   type: 'DOCTOR' | 'DENTAL_TECHNICIAN';
   rethus: string | null;
-  clinic: string | null;
+  address: string | null;
   phone: string | null;
 }

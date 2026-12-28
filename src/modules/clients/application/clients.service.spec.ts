@@ -5,7 +5,7 @@ const input = (over: Partial<ClientInput> = {}): ClientInput => ({
   name: 'Dra. Prueba',
   type: 'DOCTOR',
   rethus: null,
-  clinic: null,
+  address: null,
   phone: null,
   email: null,
   ...over,
@@ -26,7 +26,7 @@ describe('ClientsService', () => {
       name: 'Dra. Prueba',
       type: 'DOCTOR',
       rethus: null,
-      clinic: null,
+      address: null,
       phone: null,
       email: null,
       active: true,
@@ -49,13 +49,13 @@ describe('ClientsService', () => {
     expect(
       await service.update(
         id,
-        { clinic: 'Clínica Demo', active: false },
+        { address: 'Calle 1 # 2-3', active: false },
         camila,
       ),
     ).toMatchObject({
       name: 'Dra. Prueba',
       phone: '300 000 0000',
-      clinic: 'Clínica Demo',
+      address: 'Calle 1 # 2-3',
       active: false,
     });
   });

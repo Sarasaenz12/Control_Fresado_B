@@ -27,7 +27,7 @@ export interface OrderPaper {
   client: {
     name: string;
     code: string | null;
-    clinic: string | null;
+    address: string | null;
     phone: string | null;
   };
   works: PaperWork[];
@@ -55,7 +55,7 @@ export function orderPaper(
     client: {
       name: order.client,
       code: client?.code ?? null,
-      clinic: client?.clinic ?? null,
+      address: client?.address ?? null,
       phone: client?.phone ?? null,
     },
     works: order.procedures

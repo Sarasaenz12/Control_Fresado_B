@@ -7,7 +7,7 @@ export interface ClientData {
   name: string;
   type: ClientType;
   rethus: string | null;
-  clinic: string | null;
+  address: string | null;
   phone: string | null;
   email: string | null;
 }
@@ -46,7 +46,7 @@ export const normalizeClient = (data: ClientData): ClientData => ({
   name: clean(data.name),
   type: data.type,
   rethus: cleanOptional(data.rethus)?.replace(/\D/g, '') ?? null,
-  clinic: cleanOptional(data.clinic),
+  address: cleanOptional(data.address),
   phone: cleanOptional(data.phone),
   email: cleanOptional(data.email)?.toLowerCase() ?? null,
 });

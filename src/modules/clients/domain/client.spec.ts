@@ -8,7 +8,7 @@ const doctor = {
   name: ' Dra.  Ana   Prueba ',
   type: 'DOCTOR' as const,
   rethus: '12.345-678',
-  clinic: '  Clínica   Demo ',
+  address: '  Calle 1   # 2-3 ',
   phone: ' 300  000 0000 ',
   email: ' Ana@Prueba.TEST ',
 };
@@ -19,7 +19,7 @@ describe('normalizeClient', () => {
       name: 'Dra. Ana Prueba',
       type: 'DOCTOR',
       rethus: '12345678',
-      clinic: 'Clínica Demo',
+      address: 'Calle 1 # 2-3',
       phone: '300 000 0000',
       email: 'ana@prueba.test',
     });
@@ -30,11 +30,11 @@ describe('normalizeClient', () => {
       normalizeClient({
         ...doctor,
         rethus: ' ',
-        clinic: '',
+        address: '',
         phone: null,
         email: '',
       }),
-    ).toMatchObject({ rethus: null, clinic: null, phone: null, email: null });
+    ).toMatchObject({ rethus: null, address: null, phone: null, email: null });
   });
 });
 

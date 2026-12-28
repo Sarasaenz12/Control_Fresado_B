@@ -8,7 +8,7 @@ export interface ClientSummary {
   name: string;
   /** Decide su lista de precios. */
   type: ClientType;
-  clinic: string | null;
+  address: string | null;
   phone: string | null;
   active: boolean;
 }

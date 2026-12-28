@@ -15,7 +15,7 @@ const select = {
   name: true,
   type: true,
   rethus: true,
-  clinic: true,
+  address: true,
   phone: true,
   email: true,
   active: true,

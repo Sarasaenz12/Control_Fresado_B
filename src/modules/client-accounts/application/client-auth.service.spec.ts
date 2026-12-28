@@ -31,7 +31,7 @@ const doctora = {
   name: 'Dra. Prueba',
   type: 'DOCTOR' as const,
   rethus: '123-4567',
-  clinic: null,
+  address: null,
   phone: '300',
 };
 
@@ -73,7 +73,7 @@ describe('ClientAuthService', () => {
         name: 'Dra. Prueba',
         type: 'DOCTOR',
         rethus: '1234567',
-        clinic: null,
+        address: null,
         phone: '300',
       });
       expect(await clients.list()).toMatchObject([
@@ -118,13 +118,13 @@ describe('ClientAuthService', () => {
         name: 'Ana de Camila',
         type: 'DENTAL_TECHNICIAN',
         rethus: null,
-        clinic: 'Clínica privada',
+        address: 'Calle privada',
         phone: '999',
         email: 'doctora@prueba.test',
       });
       const { client } = await service.register(doctora);
       // Entra y ve lo que ella misma escribió, nada de la ficha existente.
-      expect(client).toMatchObject({ name: 'Dra. Prueba', clinic: null });
+      expect(client).toMatchObject({ name: 'Dra. Prueba', address: null });
       expect(accounts.all()[0]).toMatchObject({ clientId: null });
       expect(await clients.findById(record.id)).toEqual(record);
     });

@@ -6,14 +6,14 @@ Módulo `client-accounts` (paso 3 del portal de pedidos). Con esta cuenta un doc
 
 | Endpoint | Qué hace |
 |---|---|
-| `POST /api/portal/auth/register` | `{ email, password, name, type, rethus?, clinic?, phone, acceptsDataPolicy: true }` → `{ client, accessToken }` y la cookie. Entra de una vez, sin aprobación, y le llega el correo de confirmación |
+| `POST /api/portal/auth/register` | `{ email, password, name, type, rethus?, address, phone, acceptsDataPolicy: true }` → `{ client, accessToken }` y la cookie. Entra de una vez, sin aprobación, y le llega el correo de confirmación |
 | `POST /api/portal/auth/login` | Correo y contraseña → lo mismo |
 | `POST /api/portal/auth/refresh` | Renueva la sesión con la cookie `client_refresh_token` |
 | `POST /api/portal/auth/logout` | Cierra la sesión de ese dispositivo (204) |
 | `POST /api/portal/auth/forgot-password` | `{ email }` → siempre 204, tenga cuenta o no |
 | `POST /api/portal/auth/reset-password` | `{ token, password }` → 204. Enlace vencido o usado: `422 EMAIL_LINK_INVALID` |
-| `GET /api/portal/me` | Perfil: `{ email, emailVerified, name, type, rethus, clinic, phone }` |
-| `PATCH /api/portal/me` | `{ name, clinic, phone }` → el perfil. El tipo, el ReTHUS y el correo no se cambian aquí |
+| `GET /api/portal/me` | Perfil: `{ email, emailVerified, name, type, rethus, address, phone }` |
+| `PATCH /api/portal/me` | `{ name, address, phone }` → el perfil. El tipo, el ReTHUS y el correo no se cambian aquí |
 | `POST /api/portal/me/email-confirmation` | Vuelve a enviar el correo de confirmación (204; `429` si acaba de salir otro) |
 | `POST /api/portal/me/confirm-email` | `{ token }` → 204. Exige la sesión de esa misma cuenta |
 
@@ -33,7 +33,7 @@ Módulo `client-accounts` (paso 3 del portal de pedidos). Con esta cuenta un doc
 - El código es aleatorio (32 bytes) y en la base queda solo su SHA-256 (`ClientEmailLink`). Sirve una vez; pedir otro anula el anterior. Confirmar vence en 24 horas y cambiar la contraseña en 1 hora. Entre dos correos del mismo tipo pasa al menos un minuto.
 - El enlace lleva el código después de `#`, para que no quede en los registros del servidor que entrega la página.
 - **Confirmar exige la sesión de esa cuenta.** Sin eso, alguien podría registrarse con el correo de otro y esperar a que el dueño abriera el enlace para quedarse con su ficha.
-- Al confirmar, la cuenta se une a la ficha que tuviera ese correo. Manda lo que escribió Camila; del registro solo se completa lo que faltaba (celular, clínica, ReTHUS).
+- Al confirmar, la cuenta se une a la ficha que tuviera ese correo. Manda lo que escribió Camila; del registro solo se completa lo que faltaba (celular, dirección, ReTHUS).
 - Cambiar la contraseña cierra todas las sesiones y también deja el correo confirmado.
 - `forgot-password` responde igual y sin esperar el envío, para no revelar qué correos tienen cuenta.
 

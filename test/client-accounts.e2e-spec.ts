@@ -14,6 +14,7 @@ const doctor = {
   type: 'DOCTOR',
   rethus: '1234567',
   phone: '300 000 0000',
+  address: 'Calle 1 # 2-3',
   acceptsDataPolicy: true,
 };
 
@@ -40,6 +41,7 @@ describe('Client accounts (e2e)', () => {
     await post({ ...doctor, acceptsDataPolicy: false }).expect(400);
     await post({ ...doctor, password: 'corta' }).expect(400);
     await post({ ...doctor, phone: '' }).expect(400);
+    await post({ ...doctor, address: ' ' }).expect(400);
     await post({ ...doctor, rethus: null }).expect(422);
   });
 
@@ -51,7 +53,7 @@ describe('Client accounts (e2e)', () => {
       name: 'Dra. Prueba',
       type: 'DOCTOR',
       rethus: '1234567',
-      clinic: null,
+      address: 'Calle 1 # 2-3',
       phone: '300 000 0000',
     });
     expect(JSON.stringify(res.body)).not.toMatch(/hash|password|refresh/i);
@@ -124,7 +126,7 @@ describe('Client accounts (e2e)', () => {
   });
 
   it('changes the contact data, never the type nor the ReTHUS', async () => {
-    const change = { name: 'Dra. Nueva', clinic: 'Demo', phone: '301' };
+    const change = { name: 'Dra. Nueva', address: 'Demo', phone: '301' };
     const res = await bearer(api().patch(ME), accessToken)
       .send({ ...change, type: 'DENTAL_TECHNICIAN', rethus: null })
       .expect(200);
@@ -187,6 +189,7 @@ describe('Client accounts (e2e)', () => {
       .expect(201);
     expect(res.body.client).toMatchObject({
       name: 'Otra',
+      address: 'Calle 1 # 2-3',
       phone: '300 000 0000',
     });
     const list = await e2e.asAdmin(api().get('/api/clients'));

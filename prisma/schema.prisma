@@ -304,6 +304,8 @@ model Client {
   type      ClientType
   /// Solo doctores; únicamente dígitos.
   rethus    String?
+  address   String?
+  /// En desuso desde el 28-dic-2026: la reemplaza la dirección. Se conserva lo escrito; nada la lee ni la escribe.
   clinic    String?
   phone     String?
   /// En minúsculas. Opcional y único: con él se reconoce al cliente cuando se registra en el portal.

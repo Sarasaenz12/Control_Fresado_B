@@ -15,7 +15,7 @@ export const registerClientSchema = z.object({
   type: z.enum(CLIENT_TYPES),
   /** Obligatorio para el doctor. */
   rethus: optionalText(20),
-  clinic: optionalText(100),
+  address: requiredText(200),
   phone: requiredText(40),
   /** Sin aceptar la política de tratamiento de datos no hay cuenta (Ley 1581). */
   acceptsDataPolicy: z.literal(true),
@@ -30,7 +30,7 @@ export type LoginClientDto = z.infer<typeof loginClientSchema>;
 
 export const updateProfileSchema = z.object({
   name: requiredText(100),
-  clinic: optionalText(100),
+  address: requiredText(200),
   phone: requiredText(40),
 });
 export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
