@@ -28,8 +28,10 @@ export interface PlacedOrder {
 
 /** API pública para que otro módulo entregue una orden pedida por un cliente. */
 export abstract class OrderIntake {
-  /** Le da su número (`D` o `T`) y la deja lista para producción. */
-  abstract place(order: PlacedOrder): Promise<OrderView>;
+  /** Le da su número (`D` o `T`) y la deja lista para producción. `isNew` es falso si ese envío ya había entrado. */
+  abstract place(
+    order: PlacedOrder,
+  ): Promise<{ order: OrderView; isNew: boolean }>;
   /** Archivo que manda el cliente a su orden. */
   abstract addFile(
     orderId: string,

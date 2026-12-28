@@ -68,6 +68,7 @@ export const AUDIT_ACTIONS = [
   // Datos de VANTIA que salen en los papeles
   'LAB_PROFILE_UPDATED',
   'LAB_LOGO_CHANGED',
+  'LAB_TRANSFER_QR_CHANGED',
   // Usuarios
   'USER_CREATED',
   'USER_UPDATED',

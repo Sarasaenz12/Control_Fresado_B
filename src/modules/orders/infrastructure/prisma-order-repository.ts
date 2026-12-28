@@ -233,7 +233,7 @@ export class PrismaOrderRepository extends OrderRepository {
         where: { requestKey },
         include: withProcedures,
       });
-      if (sent) return toRecord(sent);
+      if (sent) return { order: toRecord(sent), isNew: false };
       const [{ last }] = await tx.$queryRaw<{ last: number }[]>`
         SELECT COALESCE(MAX(SUBSTRING("number" FROM 2)::int), 0) AS "last"
         FROM "Order" WHERE "number" ~ ${`^${letter}[0-9]+$`}`;
@@ -251,7 +251,7 @@ export class PrismaOrderRepository extends OrderRepository {
           },
         },
       );
-      return toRecord(row);
+      return { order: toRecord(row), isNew: true };
     });
   }
 

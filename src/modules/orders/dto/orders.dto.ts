@@ -35,8 +35,8 @@ export const workSchema = z.object({
   /** Unidad = pieza fresada, no diente. */
   pieces: z.number().int().min(1).max(999),
   /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
-  teeth: z.string().trim().min(1).max(40).optional(),
-  color: z.string().trim().min(1).max(40).optional(),
+  teeth: z.string().trim().min(1).max(120).optional(),
+  color: z.string().trim().min(1).max(60).optional(),
 });
 export type WorkDto = z.infer<typeof workSchema>;
 

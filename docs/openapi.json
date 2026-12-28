@@ -1809,12 +1809,12 @@
                         "teeth": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 40
+                          "maxLength": 120
                         },
                         "color": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 40
+                          "maxLength": 60
                         }
                       },
                       "required": [
@@ -4488,12 +4488,12 @@
                   "teeth": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 120
                   },
                   "color": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 60
                   }
                 },
                 "required": [
@@ -4560,12 +4560,12 @@
                   "teeth": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 120
                   },
                   "color": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 60
                   }
                 },
                 "required": [
@@ -5342,6 +5342,12 @@
                     "nullable": true,
                     "type": "string",
                     "maxLength": 300
+                  },
+                  "transferKey": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 120
                   }
                 },
                 "required": [
@@ -5357,6 +5363,50 @@
           }
         },
         "summary": "Cambia los datos; valen para los papeles nuevos",
+        "tags": [
+          "lab-profile"
+        ]
+      }
+    },
+    "/api/lab-profile/transfer-qr": {
+      "get": {
+        "operationId": "LabProfileController_transferQr",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Descarga el código QR para transferir",
+        "tags": [
+          "lab-profile"
+        ]
+      },
+      "put": {
+        "operationId": "LabProfileController_setTransferQr",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sube o reemplaza el código QR (PNG/JPEG), campo «file»",
         "tags": [
           "lab-profile"
         ]
@@ -5827,6 +5877,223 @@
           }
         },
         "summary": "Foto de un producto del catálogo",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/me/contact": {
+      "get": {
+        "operationId": "ClientOrdersController_contact",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Contacto de VANTIA y a dónde transferir",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/transfer-qr": {
+      "get": {
+        "operationId": "ClientOrdersController_transferQr",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Código QR para transferir a VANTIA",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/orders": {
+      "post": {
+        "operationId": "ClientOrdersController_send",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requestKey": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "teeth": {
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "quantity": {
+                          "default": 1,
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99
+                        },
+                        "color": {
+                          "nullable": true,
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "details": {
+                          "nullable": true,
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "price": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "productId",
+                        "teeth",
+                        "color",
+                        "details",
+                        "price"
+                      ]
+                    }
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "NORMAL",
+                      "PRIME"
+                    ]
+                  },
+                  "observations": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": [
+                      "TRANSFER",
+                      "CASH"
+                    ]
+                  },
+                  "patient": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 120
+                      },
+                      "identification": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "identification"
+                    ]
+                  },
+                  "patientConsent": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "accepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "requestKey",
+                  "items",
+                  "priority",
+                  "observations",
+                  "paymentMethod",
+                  "patient",
+                  "patientConsent",
+                  "accepted"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Envía un pedido, que entra como orden. Repetir el mismo `requestKey` devuelve la misma orden",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/orders/{orderId}/files": {
+      "post": {
+        "operationId": "ClientOrdersController_addFile",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Sube un escaneo o una foto a un pedido propio, campo «file»",
         "tags": [
           "portal"
         ]

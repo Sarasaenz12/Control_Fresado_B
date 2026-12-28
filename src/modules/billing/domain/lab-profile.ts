@@ -6,7 +6,12 @@ export interface LabProfile {
   address: string | null;
   /** Nota al pie de la factura del cliente. */
   footerNote: string | null;
+  /** Llave o cuenta a la que transfieren los clientes. No sale en los papeles. */
+  transferKey: string | null;
 }
+
+/** Imágenes que sube Camila. */
+export type LabImage = 'logo' | 'transferQr';
 
 /** Mientras Camila no escriba otros: los mismos textos que hoy imprime el script, sin contacto. */
 export const DEFAULT_LAB_PROFILE: LabProfile = {
@@ -16,6 +21,7 @@ export const DEFAULT_LAB_PROFILE: LabProfile = {
   address: null,
   footerNote:
     'Si el caso enviado no se puede procesar después de su análisis, el costo del servicio será de $60.000.',
+  transferKey: null,
 };
 
 const clean = (text: string | null) =>
@@ -28,4 +34,5 @@ export const normalizeLabProfile = (profile: LabProfile): LabProfile => ({
   email: clean(profile.email),
   address: clean(profile.address),
   footerNote: clean(profile.footerNote),
+  transferKey: clean(profile.transferKey),
 });

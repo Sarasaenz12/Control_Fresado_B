@@ -44,7 +44,7 @@ const setup = () => {
 describe('OrderIntakeService', () => {
   it('places a laboratory order, assigned and authorized, with the next number of the client type', async () => {
     const { service } = setup();
-    expect(await service.place(placed())).toMatchObject({
+    expect((await service.place(placed())).order).toMatchObject({
       number: 'D001',
       client: 'Dra. Prueba',
       clientId: 'c1',
@@ -61,20 +61,22 @@ describe('OrderIntakeService', () => {
     } as const;
     expect(
       (await service.place(placed({ requestKey: 'k2', client: technician })))
-        .number,
+        .order.number,
     ).toBe('T001');
   });
 
   it('sending the same order twice is one order', async () => {
     const { service, orders } = setup();
     const first = await service.place(placed());
-    expect((await service.place(placed())).id).toBe(first.id);
+    const again = await service.place(placed());
+    expect([first.isNew, again.isNew]).toEqual([true, false]);
+    expect(again.order.id).toBe(first.order.id);
     expect(await orders.listAll()).toHaveLength(1);
   });
 
   it('charges two supports on one tooth as two, and waits for a value on what has no price', async () => {
     const { service } = setup();
-    const { pricing, procedures } = await service.place(
+    const { order } = await service.place(
       placed({
         priority: 'NORMAL',
         works: [
@@ -83,8 +85,8 @@ describe('OrderIntakeService', () => {
         ],
       }),
     );
-    expect(pricing).toMatchObject({ total: 140_000, toQuote: 1 });
-    expect(procedures[1].quote).toBe('NEEDS_VALUE');
+    expect(order.pricing).toMatchObject({ total: 140_000, toQuote: 1 });
+    expect(order.procedures[1].quote).toBe('NEEDS_VALUE');
   });
 
   it('a file from the client has no worker behind it', async () => {

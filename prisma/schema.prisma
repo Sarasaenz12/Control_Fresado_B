@@ -532,6 +532,10 @@ model LabProfile {
   footerNote String?
   /// Clave del logo en el almacenamiento.
   logoKey    String?
+  /// Llave o cuenta a la que transfieren los clientes.
+  transferKey   String?
+  /// Clave de la imagen de su código QR en el almacenamiento.
+  transferQrKey String?
 }
 
 /// Un trabajo de la orden (corona, puente…) con su cantidad de piezas (unidad de conteo = pieza, no diente).

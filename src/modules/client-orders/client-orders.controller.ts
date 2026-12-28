@@ -1,29 +1,57 @@
 import {
   Body,
   Controller,
+  Get,
   Param,
   Post,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { BusinessRuleViolation } from '../../common/errors/domain-error.js';
+import { Public } from '../../common/security/access-control.js';
 import { ClientAccountId, ClientOnly } from '../client-accounts/index.js';
 import { ClientOrdersService } from './application/client-orders.service.js';
 import { sendOrderSchema, type SendOrderDto } from './dto/client-orders.dto.js';
 
 const idSchema = z.uuid();
+/** El código QR es público: lo muestra también el correo, que no lleva sesión. */
+export const TRANSFER_QR_PATH = 'portal/transfer-qr';
 
 /** Pedidos de los clientes desde el catálogo. */
 @ApiTags('portal')
-@ClientOnly()
-@Controller('portal/orders')
+@Controller('portal')
 export class ClientOrdersController {
   constructor(private readonly orders: ClientOrdersService) {}
 
-  @Post()
+  @ClientOnly()
+  @Get('me/contact')
+  @ApiOperation({
+    summary: 'Contacto de VANTIA y a dónde transferir',
+  })
+  contact() {
+    return this.orders.contact();
+  }
+
+  @Public()
+  @Get('transfer-qr')
+  @ApiOperation({ summary: 'Código QR para transferir a VANTIA' })
+  async transferQr(@Res() res: Response) {
+    const { mimeType, bytes } = await this.orders.transferQr();
+    res
+      .setHeader('Content-Type', mimeType)
+      .setHeader('X-Content-Type-Options', 'nosniff')
+      // El catálogo y el correo viven en otra dirección y lo muestran con <img>.
+      .setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+      .send(bytes);
+  }
+
+  @ClientOnly()
+  @Post('orders')
   @ApiOperation({
     summary:
       'Envía un pedido, que entra como orden. Repetir el mismo `requestKey` devuelve la misma orden',
@@ -36,7 +64,8 @@ export class ClientOrdersController {
     return this.orders.send(accountId, order);
   }
 
-  @Post(':orderId/files')
+  @ClientOnly()
+  @Post('orders/:orderId/files')
   @ApiOperation({
     summary: 'Sube un escaneo o una foto a un pedido propio, campo «file»',
   })

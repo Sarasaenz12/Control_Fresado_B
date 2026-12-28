@@ -9,6 +9,7 @@ describe('normalizeLabProfile', () => {
         email: '',
         address: '   ',
         footerNote: null,
+        transferKey: ' @llave  demo ',
       }),
     ).toEqual({
       name: 'VANTIA Lab',
@@ -16,6 +17,7 @@ describe('normalizeLabProfile', () => {
       email: null,
       address: null,
       footerNote: null,
+      transferKey: '@llave demo',
     });
   });
 

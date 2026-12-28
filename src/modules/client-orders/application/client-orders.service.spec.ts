@@ -1,3 +1,4 @@
+import { RecordingMailer } from '../../../common/mail/testing/recording-mailer.js';
 import type { OrderIntake, OrderView } from '../../orders/index.js';
 import type { ProductView } from '../../products/index.js';
 import {
@@ -38,15 +39,21 @@ const input = (over: Partial<SendOrderInput> = {}): SendOrderInput => ({
   ...over,
 });
 
-const setup = () => {
+const setup = (isNew = true) => {
+  const mailer = new RecordingMailer();
+  const onMailError = vi.fn();
   const place = vi.fn<OrderIntake['place']>(() =>
     Promise.resolve({
-      id: 'o1',
-      number: 'D001',
-      dueDate: '2026-12-31',
-      pricing: { total: 255_000, toQuote: 0 },
-      technicianId: 'edgar',
-    } as unknown as OrderView),
+      isNew,
+      order: {
+        id: 'o1',
+        number: 'D001',
+        dueDate: '2026-12-31',
+        pricing: { total: 255_000, toQuote: 0 },
+        procedures: [],
+        technicianId: 'edgar',
+      } as unknown as OrderView,
+    }),
   );
   const addFile = vi.fn<OrderIntake['addFile']>(() =>
     Promise.resolve({ id: 'f1', name: 'a.stl', key: 'interno' }),
@@ -79,8 +86,25 @@ const setup = () => {
               : null) as never,
         ),
     },
+    {
+      get: () =>
+        Promise.resolve({
+          name: 'VANTIA',
+          phone: '300',
+          email: null,
+          address: null,
+          footerNote: 'Interna',
+          transferKey: '@demo',
+          hasLogo: true,
+          hasTransferQr: false,
+        }),
+      image: vi.fn(),
+    },
+    mailer,
+    'http://api/qr',
+    onMailError,
   );
-  return { service, place, addFile };
+  return { service, place, addFile, mailer, onMailError };
 };
 
 describe('ClientOrdersService', () => {
@@ -125,6 +149,35 @@ describe('ClientOrdersService', () => {
     ).rejects.toMatchObject({ code: 'PATIENT_IDENTIFICATION_REQUIRED' });
     const patient = { name: 'Paciente Demo', identification: '1' };
     await service.send('account', input({ items, patient }));
+  });
+
+  it('mails the summary once, without the patient; a failed mail does not lose the order', async () => {
+    const { service, mailer } = setup();
+    await service.send('account', input());
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]).toMatchObject({ to: 'doctora@prueba.test' });
+    expect(JSON.stringify(mailer.sent)).not.toContain('Paciente');
+
+    const repeated = setup(false);
+    await repeated.service.send('account', input());
+    expect(repeated.mailer.sent).toHaveLength(0);
+
+    const failing = setup();
+    failing.mailer.send = () => Promise.reject(new Error('sin red'));
+    expect((await failing.service.send('account', input())).number).toBe(
+      'D001',
+    );
+    expect(failing.onMailError).toHaveBeenCalled();
+  });
+
+  it('tells the client only how to reach and pay VANTIA', async () => {
+    expect(await setup().service.contact()).toEqual({
+      phone: '300',
+      email: null,
+      address: null,
+      transferKey: '@demo',
+      hasTransferQr: false,
+    });
   });
 
   it('takes files only for the client’s own orders', async () => {

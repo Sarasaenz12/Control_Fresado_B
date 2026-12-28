@@ -107,7 +107,7 @@ describe('OrderSyncService', () => {
 
   it('never writes on an order that came from the catalog, even with the same number', async () => {
     const { service, repo, requests } = setup([HEADER, row('D001')]);
-    const placed = await repo.place({
+    const { order: placed } = await repo.place({
       letter: 'D',
       requestKey: 'k1',
       placedById: 'account',

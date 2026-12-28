@@ -12,6 +12,7 @@ export {
 export {
   CHOSEN_METHODS,
   MAX_OBSERVATIONS,
+  type ChosenMethod,
   type RequestDetails,
 } from './domain/order-request.js';
 export { ORDER_PRIORITIES, type OrderPriority } from './domain/order.js';

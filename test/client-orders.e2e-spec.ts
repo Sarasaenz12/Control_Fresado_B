@@ -3,6 +3,11 @@ import { Mailer } from '../src/common/mail/mailer.js';
 import { RecordingMailer } from '../src/common/mail/testing/recording-mailer.js';
 import { keysOf, PASSWORD, startE2eApp } from './helpers/e2e-app.js';
 
+/** Imagen PNG de un punto. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 const SCAN = Buffer.from('solid demo');
 const key = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const account = (email: string, over = {}) => ({
@@ -117,6 +122,31 @@ describe('Client orders (e2e)', () => {
     expect(res.body.code).toBe('PRICES_CHANGED');
   });
 
+  it('shows where to transfer, with a QR anyone can open from the mail', async () => {
+    await as(doctor, api().put('/api/lab-profile'))
+      .send({ name: 'X' })
+      .expect(401);
+    await e2e
+      .asAdmin(api().put('/api/lab-profile'))
+      .send({ name: 'VANTIA', transferKey: ' @llave-demo ' })
+      .expect(200);
+    await api().get('/api/portal/transfer-qr').expect(404);
+    await e2e
+      .asAdmin(api().put('/api/lab-profile/transfer-qr'))
+      .attach('file', PIXEL, 'qr.png')
+      .expect(200);
+    await api().get('/api/portal/transfer-qr').expect(200);
+    await api().get('/api/portal/me/contact').expect(401);
+    const seen = await as(doctor, api().get('/api/portal/me/contact'));
+    expect(seen.body).toEqual({
+      phone: null,
+      email: null,
+      address: null,
+      transferKey: '@llave-demo',
+      hasTransferQr: true,
+    });
+  });
+
   it('becomes one numbered order however many times it is sent', async () => {
     const [first, again] = await Promise.all([
       send(doctor, order()).expect(201),
@@ -128,6 +158,10 @@ describe('Client orders (e2e)', () => {
       mayChange: false,
     });
     expect(again.body.id).toBe(first.body.id);
+    const mails = mailer.sent.filter((m) => m.subject.includes('D001'));
+    expect(mails).toHaveLength(1);
+    expect(mails[0].text).toContain('@llave-demo');
+    expect(mails[0].text).not.toContain('Paciente');
     expect(keysOf(first.body as object)).toEqual([
       'dueDate',
       'id',

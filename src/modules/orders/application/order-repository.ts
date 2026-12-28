@@ -195,7 +195,9 @@ export abstract class OrderRepository {
    * Crea la orden con el siguiente número de su letra y lo que pidió el cliente, en una transacción. Si ese envío
    * (`requestKey`) ya entró, devuelve la misma orden.
    */
-  abstract place(order: NewPlacedOrder): Promise<OrderRecord>;
+  abstract place(
+    order: NewPlacedOrder,
+  ): Promise<{ order: OrderRecord; isNew: boolean }>;
   /**
    * Cambia la autorización de un procedimiento y deja el rastro (de qué a qué, quién, cuándo) en una transacción.
    * Solo si sigue en `from`: si otra petición lo cambió antes lanza `Conflict` (`AUTHORIZATION_CHANGED`) y no

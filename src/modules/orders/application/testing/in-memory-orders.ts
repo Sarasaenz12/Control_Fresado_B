@@ -115,7 +115,7 @@ export class InMemoryOrders extends OrderRepository {
 
   async place(order: NewPlacedOrder) {
     const sent = this.placed.get(order.requestKey);
-    if (sent) return (await this.findById(sent.id))!;
+    if (sent) return { order: (await this.findById(sent.id))!, isNew: false };
     const last = this.rows
       .filter((o) => o.number.startsWith(order.letter))
       .map((o) => Number(o.number.slice(1)));
@@ -125,7 +125,7 @@ export class InMemoryOrders extends OrderRepository {
     });
     this.placed.set(order.requestKey, { ...order, id: created.id });
     this.rows.find((o) => o.id === created.id)!.fromCatalog = true;
-    return { ...created, fromCatalog: true };
+    return { order: { ...created, fromCatalog: true }, isNew: true };
   }
 
   changeAuthorization(input: AuthorizationChangeInput) {

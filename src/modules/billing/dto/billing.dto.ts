@@ -10,5 +10,7 @@ export const labProfileSchema = z.object({
   address: optionalText(160),
   /** Nota al pie de la factura del cliente. */
   footerNote: optionalText(300),
+  /** Llave o cuenta para transferir. */
+  transferKey: optionalText(120),
 });
 export type LabProfileDto = z.infer<typeof labProfileSchema>;

@@ -11,7 +11,10 @@ import type {
   OrderView,
   RequestDetails,
 } from '../../orders/index.js';
+import type { Mailer } from '../../../common/mail/mailer.js';
+import type { LabProfileService, LabProfileView } from '../../billing/index.js';
 import type { ProductShelf } from '../../products/index.js';
+import { orderMail } from './order-mail.js';
 import {
   needsIdentification,
   toWork,
@@ -36,6 +39,11 @@ export interface ClientOrderView {
   mayChange: boolean;
 }
 
+export type LabContactView = Pick<
+  LabProfileView,
+  'phone' | 'email' | 'address' | 'transferKey' | 'hasTransferQr'
+>;
+
 const toView = (order: OrderView): ClientOrderView => ({
   id: order.id,
   number: order.number,
@@ -51,13 +59,19 @@ export class ClientOrdersService {
     private readonly products: Pick<ProductShelf, 'list'>,
     private readonly intake: OrderIntake,
     private readonly orders: Pick<OrdersLookup, 'findById'>,
+    private readonly lab: Pick<LabProfileService, 'get' | 'image'>,
+    private readonly mailer: Mailer,
+    /** Dirección pública de la imagen del código QR. */
+    private readonly qrUrl: string,
+    private readonly onMailError: (error: unknown) => void,
   ) {}
 
   async send(
     accountId: string,
     { items, requestKey, priority, ...request }: SendOrderInput,
   ): Promise<ClientOrderView> {
-    const { clientId, name, type } = await this.profiles.buyer(accountId);
+    const { clientId, email, name, type } =
+      await this.profiles.buyer(accountId);
     const shelf = new Map((await this.products.list()).map((p) => [p.id, p]));
     const products = items.map((item) => shelf.get(item.productId));
     if (needsIdentification(products) && !request.patient?.identification) {
@@ -81,16 +95,43 @@ export class ClientOrdersService {
         'PRICES_CHANGED',
       );
     }
-    return toView(
-      await this.intake.place({
-        requestKey,
-        accountId,
-        client: { id: clientId, name, type },
-        priority,
-        works,
-        request,
-      }),
-    );
+    const { order, isNew } = await this.intake.place({
+      requestKey,
+      accountId,
+      client: { id: clientId, name, type },
+      priority,
+      works,
+      request,
+    });
+    if (isNew) await this.mail(email, order, request.paymentMethod);
+    return toView(order);
+  }
+
+  /** Contacto de VANTIA y a dónde transferir, para mostrarlos al terminar el pedido. */
+  async contact(): Promise<LabContactView> {
+    const { phone, email, address, transferKey, hasTransferQr } =
+      await this.lab.get();
+    return { phone, email, address, transferKey, hasTransferQr };
+  }
+
+  transferQr() {
+    return this.lab.image('transferQr');
+  }
+
+  /** La orden ya entró: si el correo falla, el cliente tiene los mismos datos en pantalla. */
+  private async mail(
+    to: string,
+    order: OrderView,
+    paymentMethod: RequestDetails['paymentMethod'],
+  ) {
+    try {
+      const lab = await this.lab.get();
+      await this.mailer.send(
+        orderMail({ to, order, paymentMethod, lab, qrUrl: this.qrUrl }),
+      );
+    } catch (error) {
+      this.onMailError(error);
+    }
   }
 
   async addFile(

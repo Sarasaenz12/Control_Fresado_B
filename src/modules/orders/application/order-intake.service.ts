@@ -29,7 +29,7 @@ export class OrderIntakeService implements OrderIntake {
   ) {}
 
   async place({ client, works, accountId, ...order }: PlacedOrder) {
-    const placed = await this.orders.place({
+    const { order: placed, isNew } = await this.orders.place({
       ...order,
       letter: letterOf(client.type),
       placedById: accountId,
@@ -40,7 +40,7 @@ export class OrderIntakeService implements OrderIntake {
       receivedAt: this.now(),
       procedures: works.map(toProcedure),
     });
-    return toView(placed, this.timeZone);
+    return { order: toView(placed, this.timeZone), isNew };
   }
 
   addFile(orderId: string, file: { name: string; bytes: Buffer }) {

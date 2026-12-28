@@ -1,4 +1,5 @@
 import {
+  applyDecorators,
   Body,
   Controller,
   Get,
@@ -15,7 +16,37 @@ import { Roles } from '../../common/security/access-control.js';
 import { LabProfileService } from './application/lab-profile.service.js';
 import { labProfileSchema, type LabProfileDto } from './dto/billing.dto.js';
 
-/** Datos de VANTIA para los papeles: solo Camila. */
+/** Red de seguridad; el límite real (configurable) lo aplica el servicio. */
+const MAX_REQUEST_BYTES = 50 * 1024 * 1024;
+
+/** Recibe una imagen en el campo «file». */
+const ImageUpload = () =>
+  applyDecorators(
+    ApiConsumes('multipart/form-data'),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: { file: { type: 'string', format: 'binary' } },
+      },
+    }),
+    UseInterceptors(
+      FileInterceptor('file', {
+        limits: { fileSize: MAX_REQUEST_BYTES, files: 1 },
+      }),
+    ),
+  );
+
+function bytesOf(file: { buffer: Buffer } | undefined): Buffer {
+  if (!file) {
+    throw new BusinessRuleViolation(
+      'Falta el archivo (campo «file»).',
+      'ATTACHMENT_MISSING',
+    );
+  }
+  return file.buffer;
+}
+
+/** Datos de VANTIA para los papeles y para transferir: solo Camila. */
 @ApiTags('lab-profile')
 @Roles('ADMIN')
 @Controller('lab-profile')
@@ -34,10 +65,29 @@ export class LabProfileController {
     return this.lab.save(body);
   }
 
+  @Get('transfer-qr')
+  @ApiOperation({ summary: 'Descarga el código QR para transferir' })
+  async transferQr(@Res() res: Response) {
+    const { bytes, mimeType } = await this.lab.image('transferQr');
+    res
+      .setHeader('Content-Type', mimeType)
+      .setHeader('X-Content-Type-Options', 'nosniff')
+      .send(bytes);
+  }
+
+  @Put('transfer-qr')
+  @ApiOperation({
+    summary: 'Sube o reemplaza el código QR (PNG/JPEG), campo «file»',
+  })
+  @ImageUpload()
+  setTransferQr(@UploadedFile() file: { buffer: Buffer } | undefined) {
+    return this.lab.setImage('transferQr', bytesOf(file));
+  }
+
   @Get('logo')
   @ApiOperation({ summary: 'Descarga el logo' })
   async logo(@Res() res: Response) {
-    const { bytes, mimeType } = await this.lab.logo();
+    const { bytes, mimeType } = await this.lab.image('logo');
     res
       .setHeader('Content-Type', mimeType)
       .setHeader('X-Content-Type-Options', 'nosniff')
@@ -48,26 +98,8 @@ export class LabProfileController {
   @ApiOperation({
     summary: 'Sube o reemplaza el logo (PNG/JPEG), campo «file»',
   })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: { file: { type: 'string', format: 'binary' } },
-    },
-  })
-  // Red de seguridad; el límite real (configurable) lo aplica el servicio.
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: 50 * 1024 * 1024, files: 1 },
-    }),
-  )
+  @ImageUpload()
   setLogo(@UploadedFile() file: { buffer: Buffer } | undefined) {
-    if (!file) {
-      throw new BusinessRuleViolation(
-        'Falta el archivo (campo «file»).',
-        'ATTACHMENT_MISSING',
-      );
-    }
-    return this.lab.setLogo(file.buffer);
+    return this.lab.setImage('logo', bytesOf(file));
   }
 }
