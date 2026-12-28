@@ -44,6 +44,7 @@ describe('Products (e2e)', () => {
       'id',
       'material',
       'position',
+      'questions',
       'versions',
     ]);
     expect(res.body.versions.DOCTOR).toEqual({
@@ -143,6 +144,11 @@ describe('Products (e2e)', () => {
       category: 'CROWN',
       material: 'Disilicato',
     });
+    const questions = (value: string) =>
+      asAdmin(api().patch(`${PRODUCTS}/${id}`)).send({ questions: value });
+    expect((await questions('TOOTH').expect(200)).body.questions).toBe('TOOTH');
+    await questions('OTRA').expect(400);
+
     const level = (aestheticLevel: number | null) =>
       asAdmin(api().patch(`${PRODUCTS}/${id}`)).send({ aestheticLevel });
     expect((await level(5).expect(200)).body.aestheticLevel).toBe(5);

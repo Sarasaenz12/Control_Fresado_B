@@ -62,7 +62,8 @@ export class ProductsController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: 'Cambia la categoría, el material o el nivel estético (estrellas)',
+    summary:
+      'Cambia la categoría, las preguntas del pedido, el material o el nivel estético (estrellas)',
   })
   update(
     @Param('id', { schema: idSchema }) id: string,

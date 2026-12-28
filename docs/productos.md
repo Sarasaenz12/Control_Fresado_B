@@ -18,14 +18,31 @@ Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `
 
 `position` es el lugar del producto dentro de su categoría en el catálogo; sin él va al final, por nombre.
 
+## Qué se le pregunta al cliente (`questions`)
+
+Al pedir un producto en el catálogo se pregunta lo mismo que en el formulario. Cada producto dice cuál juego de preguntas lleva; Camila lo elige en la ficha y, si no lo dice al crearlo, sale de la categoría (coronas → `CROWN`; carillas, incrustaciones y provisionales → `TOOTH`; lo demás → `QUANTITY`).
+
+| Valor | Qué pregunta |
+|---|---|
+| `CROWN` | Dientes, si va sobre diente o sobre implante, apoyos y color |
+| `TOOTH` | Dientes, apoyos y color |
+| `PER_TOOTH` | Dientes y color (integración gingival) |
+| `SUPPORT` | Dientes y color. Es un apoyo adicional: se ofrece dentro de `CROWN` y `TOOTH` |
+| `COLOR_SERVICE` | Cantidad. Es la toma de color: se ofrece a quien no sabe el color |
+| `ANODIZING` | Color del anodizado y cantidad |
+| `ABUTMENT` | Cantidad, con los requisitos que hay que llevar |
+| `MODEL_SCAN` | Cantidad de modelos e indicaciones |
+| `PATIENT_SCAN` | Día en que le interesa |
+| `QUANTITY` | Cantidad |
+
 ## Endpoints
 
 | Endpoint | Qué hace |
 |---|---|
 | `GET /api/products` | Catálogo completo, por categoría y nombre, con lo apagado incluido |
 | `GET /api/products/:id` | Un producto |
-| `POST /api/products` | `{ category, material?, aestheticLevel?, versions: { DOCTOR?, DENTAL_TECHNICIAN?, PUBLIC? } }`, con al menos una versión |
-| `PATCH /api/products/:id` | `{ category?, material?, aestheticLevel? }` |
+| `POST /api/products` | `{ category, questions?, material?, aestheticLevel?, versions: { DOCTOR?, DENTAL_TECHNICIAN?, PUBLIC? } }`, con al menos una versión |
+| `PATCH /api/products/:id` | `{ category?, questions?, material?, aestheticLevel? }` |
 | `PUT /api/products/:id/versions/:audience` | Guarda la versión completa de un público (la crea si no existía) |
 | `PUT /api/products/:id/photo` | Sube o reemplaza la foto (campo `file`, PNG o JPEG, máximo `MAX_UPLOAD_BYTES`) |
 | `GET /api/products/:id/photo` · `DELETE …/photo` | Devuelve o quita la foto |

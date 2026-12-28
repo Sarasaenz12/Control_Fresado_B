@@ -33,6 +33,7 @@ const toContent = (row: Row['versions'][number]): VersionContent => ({
 const toRecord = (row: Row): ProductRecord => ({
   id: row.id,
   category: row.category,
+  questions: row.questions,
   material: row.material,
   aestheticLevel: row.aestheticLevel,
   position: row.position,

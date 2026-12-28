@@ -36,6 +36,24 @@ const codeOf = (promise: Promise<unknown>) =>
   );
 
 describe('ProductsService.create', () => {
+  it('asks the usual questions of its category, unless Camila chooses others', async () => {
+    const { service } = setup();
+    const asked = async (
+      over: Partial<Parameters<typeof service.create>[0]>,
+      name: string,
+    ) =>
+      (
+        await service.create({
+          ...crown,
+          versions: { DOCTOR: version({ name }) },
+          ...over,
+        })
+      ).questions;
+    expect(await asked({ category: 'VENEER' }, 'Carilla')).toBe('TOOTH');
+    expect(await asked({ category: 'SERVICE' }, 'Asesoría')).toBe('QUANTITY');
+    expect(await asked({ questions: 'SUPPORT' }, 'Apoyo')).toBe('SUPPORT');
+  });
+
   it('keeps one product with a version and a price per audience', async () => {
     const product = await setup().service.create({
       ...crown,
@@ -48,6 +66,7 @@ describe('ProductsService.create', () => {
     expect(product).toEqual({
       id: expect.any(String),
       category: 'CROWN',
+      questions: 'CROWN',
       material: 'Zirconio',
       aestheticLevel: 4,
       position: null,

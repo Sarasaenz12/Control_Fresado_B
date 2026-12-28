@@ -21,6 +21,7 @@ const version = (over: Partial<Version> = {}): Version => ({
 const product = (versions: Partial<ProductView['versions']>): ProductView => ({
   id: 'p1',
   category: 'CROWN',
+  questions: 'CROWN',
   material: 'Zirconia',
   aestheticLevel: 4,
   position: 1,
@@ -40,6 +41,7 @@ describe('pricedItem', () => {
     expect(pricedItem(crown, 'DOCTOR')).toEqual({
       id: 'p1',
       category: 'CROWN',
+      questions: 'CROWN',
       material: 'Zirconia',
       aestheticLevel: 4,
       hasPhoto: true,

@@ -2956,6 +2956,21 @@
                       "SERVICE"
                     ]
                   },
+                  "questions": {
+                    "type": "string",
+                    "enum": [
+                      "CROWN",
+                      "TOOTH",
+                      "PER_TOOTH",
+                      "SUPPORT",
+                      "COLOR_SERVICE",
+                      "ANODIZING",
+                      "ABUTMENT",
+                      "MODEL_SCAN",
+                      "PATIENT_SCAN",
+                      "QUANTITY"
+                    ]
+                  },
                   "material": {
                     "default": null,
                     "nullable": true,
@@ -3204,6 +3219,21 @@
                       "SERVICE"
                     ]
                   },
+                  "questions": {
+                    "type": "string",
+                    "enum": [
+                      "CROWN",
+                      "TOOTH",
+                      "PER_TOOTH",
+                      "SUPPORT",
+                      "COLOR_SERVICE",
+                      "ANODIZING",
+                      "ABUTMENT",
+                      "MODEL_SCAN",
+                      "PATIENT_SCAN",
+                      "QUANTITY"
+                    ]
+                  },
                   "material": {
                     "nullable": true,
                     "type": "string",
@@ -3232,7 +3262,7 @@
             "description": ""
           }
         },
-        "summary": "Cambia la categoría, el material o el nivel estético (estrellas)",
+        "summary": "Cambia la categoría, las preguntas del pedido, el material o el nivel estético (estrellas)",
         "tags": [
           "products"
         ]

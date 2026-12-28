@@ -7,6 +7,7 @@ import { FileStorage } from '../../../common/storage/file-storage.js';
 import { detectFileType } from '../../../common/storage/file-type.js';
 import {
   AUDIENCES,
+  defaultQuestions,
   findPhotoProblem,
   findPriceProblem,
   isQuoteOnly,
@@ -46,6 +47,7 @@ function toVersionView(
 const toView = (product: ProductRecord): ProductView => ({
   id: product.id,
   category: product.category,
+  questions: product.questions,
   material: product.material,
   aestheticLevel: product.aestheticLevel,
   position: product.position,
@@ -95,7 +97,10 @@ export class ProductsService implements ProductShelf {
   }
 
   async create(
-    input: ProductData & { versions: Partial<Record<Audience, VersionInput>> },
+    input: Omit<ProductData, 'questions'> & {
+      questions?: ProductData['questions'];
+      versions: Partial<Record<Audience, VersionInput>>;
+    },
   ): Promise<ProductView> {
     const versions: Partial<Record<Audience, NormalizedVersion>> = {};
     for (const audience of AUDIENCES) {
@@ -109,9 +114,10 @@ export class ProductsService implements ProductShelf {
       );
     }
     const { category, material, aestheticLevel, position } = input;
+    const questions = input.questions ?? defaultQuestions(category);
     return toView(
       await this.products.create(
-        { category, material, aestheticLevel, position },
+        { category, questions, material, aestheticLevel, position },
         versions,
       ),
     );
