@@ -114,7 +114,7 @@ export class ClientAccountsController {
 
   @ClientOnly()
   @Patch('me')
-  @ApiOperation({ summary: 'El cliente cambia su nombre, celular o clínica' })
+  @ApiOperation({ summary: 'El cliente cambia su nombre, celular o dirección' })
   updateMe(
     @ClientAccountId() accountId: string,
     @Body({ schema: updateProfileSchema }) body: UpdateProfileDto,

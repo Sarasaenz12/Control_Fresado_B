@@ -5576,7 +5576,7 @@
             "description": ""
           }
         },
-        "summary": "El cliente cambia su nombre, celular o clínica",
+        "summary": "El cliente cambia su nombre, celular o dirección",
         "tags": [
           "portal"
         ]
@@ -5704,6 +5704,62 @@
           }
         },
         "summary": "Cambia la contraseña con el código del enlace",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/products": {
+      "get": {
+        "operationId": "CatalogController_forVisitor",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Productos sin precio, para quien no ha entrado",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/me/products": {
+      "get": {
+        "operationId": "CatalogController_forClient",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Productos con los precios del cliente que entró",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/products/{id}/photo": {
+      "get": {
+        "operationId": "CatalogController_photo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Foto de un producto del catálogo",
         "tags": [
           "portal"
         ]
