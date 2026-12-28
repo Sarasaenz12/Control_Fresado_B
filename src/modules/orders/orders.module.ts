@@ -15,6 +15,7 @@ import { PrismaOrderDocumentRepository } from './infrastructure/prisma-order-doc
 import { OrderDocumentsController } from './order-documents.controller.js';
 import { OrderRepository } from './application/order-repository.js';
 import { OrderRequestRepository } from './application/order-request-repository.js';
+import { OrderRequestLookup } from './application/order-request-lookup.js';
 import { OrderRequestService } from './application/order-request.service.js';
 import { PrismaOrderRequestRepository } from './infrastructure/prisma-order-request-repository.js';
 import { OrderRequestController } from './order-request.controller.js';
@@ -51,6 +52,7 @@ import { OrdersController } from './orders.controller.js';
     OrderListing,
     OrderQuotes,
     OrderIntake,
+    OrderRequestLookup,
   ],
   providers: [
     { provide: OrderRepository, useClass: PrismaOrderRepository },
@@ -100,6 +102,7 @@ import { OrdersController } from './orders.controller.js';
         ),
     },
     { provide: OrderRequestRepository, useClass: PrismaOrderRequestRepository },
+    { provide: OrderRequestLookup, useExisting: OrderRequestRepository },
     {
       provide: OrderRequestService,
       inject: [OrderRequestRepository, OrderRepository, ConfigService],

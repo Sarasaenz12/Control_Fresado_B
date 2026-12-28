@@ -4,19 +4,10 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { Roles } from '../../common/security/access-control.js';
 import type { AuthenticatedRequest } from '../auth/index.js';
-import { PapersService, type PaperFile } from './application/papers.service.js';
+import { PapersService } from './application/papers.service.js';
+import { sendPdf } from './send-pdf.js';
 
 const idSchema = z.string().uuid();
-
-const sendPdf = (res: Response, file: PaperFile) =>
-  res
-    .setHeader('Content-Type', 'application/pdf')
-    .setHeader(
-      'Content-Disposition',
-      `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-    )
-    .setHeader('X-Content-Type-Options', 'nosniff')
-    .send(file.bytes);
 
 /** Los tres papeles de una orden. Los sacan Camila y Leidy; al técnico se los entregan impresos. */
 @ApiTags('order-papers')

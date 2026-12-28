@@ -1,0 +1,244 @@
+import { NotFound } from '../../../common/errors/domain-error.js';
+import type { PapersService } from '../../billing/index.js';
+import type { ClientProfiles } from '../../client-accounts/index.js';
+import {
+  PRIME_PERCENT,
+  type OrderListing,
+  type OrderRequestLookup,
+  type OrderView,
+} from '../../orders/index.js';
+import type { PaymentsService, PaymentView } from '../../payments/index.js';
+import type {
+  ProductionLookup,
+  ProductionState,
+  WorkProgress,
+} from '../../production/index.js';
+import { orderProgress } from '../domain/order-progress.js';
+
+/** Una orden en la lista del cliente. Nada de quién la hace, quién anotó ni por qué se hizo un descuento. */
+export interface MyOrderSummary {
+  id: string;
+  number: string;
+  receivedAt: string;
+  dueDate: string;
+  priority: OrderView['priority'];
+  /** null = ninguno de sus trabajos se va a hacer. */
+  state: ProductionState | null;
+  patientName: string | null;
+  /** Qué falta, con el texto de VANTIA; null = nada. */
+  missingInfo: string | null;
+  cancellation: OrderView['cancellation'];
+  /** Pesos, de lo que ya tiene precio. */
+  total: number;
+  /** false = hay trabajos sin precio: el total puede subir. */
+  totalIsFinal: boolean;
+  paymentStatus: OrderView['paymentStatus'];
+  /** Lo que debe; null = pagó una parte por fuera de Vantia y no se sabe cuánto. */
+  due: number | null;
+  /** Hay una cotización que espera su respuesta. */
+  hasQuoteToAnswer: boolean;
+}
+
+export interface MyWork {
+  id: string;
+  workType: string;
+  pieces: number;
+  teeth: string | null;
+  color: string | null;
+  details: string | null;
+  rejected: boolean;
+  state: ProductionState;
+  units: number;
+  /** Pesos por todas las unidades, sin Prime; null = todavía no tiene precio. */
+  amount: number | null;
+  /** Cotización que espera su respuesta, en pesos y con Prime: lo que va a pagar. */
+  quote: { amount: number } | null;
+}
+
+export interface MyOrder extends MyOrderSummary {
+  works: MyWork[];
+  subtotal: number;
+  prime: number;
+  discount: number;
+  paid: number;
+  /** Lo que VANTIA le devuelve: pagó de más o la orden se canceló. */
+  toReturn: number;
+  payments: Pick<PaymentView, 'id' | 'amount' | 'paidOn' | 'method'>[];
+  patient: { name: string | null; identification: string | null } | null;
+  observations: string | null;
+  /** Nombre null = llegó del formulario. */
+  files: { id: string; position: number; name: string | null }[];
+  /** La última que sacó VANTIA; null = todavía no hay. */
+  invoice: { version: number; total: number; issuedAt: string } | null;
+}
+
+export interface MyOrdersPage {
+  items: MyOrderSummary[];
+  total: number;
+}
+
+type Progress = Map<string, WorkProgress>;
+
+const stateOf = (progress: Progress, workId: string) =>
+  progress.get(workId)?.state ?? 'RECEIVED';
+
+/** Lo que falta por pagar. Si solo el formulario dice que pagó, manda eso y no se inventa cuánto. */
+const dueOf = ({ balance, paymentStatus }: OrderView) => {
+  if (!balance.reported || paymentStatus === 'PENDING') return balance.due;
+  return paymentStatus === 'PAID' ? 0 : null;
+};
+
+const toSummary = (
+  order: OrderView,
+  progress: Progress,
+  patientName: string | null,
+): MyOrderSummary => ({
+  id: order.id,
+  number: order.number,
+  receivedAt: order.receivedAt,
+  dueDate: order.dueDate,
+  priority: order.priority,
+  state: orderProgress(
+    order.procedures
+      .filter((p) => p.authorization !== 'REJECTED')
+      .map((p) => stateOf(progress, p.id)),
+  ),
+  patientName,
+  missingInfo: order.missingInfo,
+  cancellation: order.cancellation,
+  total: order.pricing.total,
+  totalIsFinal: order.balance.totalIsFinal,
+  paymentStatus: order.paymentStatus,
+  due: dueOf(order),
+  hasQuoteToAnswer:
+    !order.cancellation &&
+    order.procedures.some((p) => p.quote === 'AWAITING_ANSWER'),
+});
+
+const quoteOf = (
+  { quote, price }: OrderView['procedures'][number],
+  priority: OrderView['priority'],
+) => {
+  if (quote !== 'AWAITING_ANSWER' || price.unitPrice === null) return null;
+  const amount = price.units * price.unitPrice;
+  const prime =
+    priority === 'PRIME' ? Math.round((amount * PRIME_PERCENT) / 100) : 0;
+  return { amount: amount + prime };
+};
+
+/** «Mis pedidos»: las órdenes unidas a la ficha del cliente, también las del formulario y las hechas a mano. */
+export class MyOrdersService {
+  constructor(
+    private readonly profiles: Pick<ClientProfiles, 'buyer'>,
+    private readonly orders: OrderListing,
+    private readonly requests: OrderRequestLookup,
+    private readonly production: ProductionLookup,
+    private readonly payments: Pick<PaymentsService, 'list'>,
+    private readonly papers: Pick<
+      PapersService,
+      'listInvoices' | 'invoiceFile'
+    >,
+  ) {}
+
+  async list(
+    accountId: string,
+    page: { limit: number; offset: number },
+  ): Promise<MyOrdersPage> {
+    const { clientId } = await this.profiles.buyer(accountId);
+    const [{ items, total }, progress] = await Promise.all([
+      this.orders.list({ clientId, ...page }),
+      this.production.progress(),
+    ]);
+    const patients = await this.requests.patientNames(items.map((o) => o.id));
+    return {
+      items: items.map((o) =>
+        toSummary(o, progress, patients.get(o.id) ?? null),
+      ),
+      total,
+    };
+  }
+
+  async get(accountId: string, orderId: string): Promise<MyOrder> {
+    const order = await this.own(accountId, orderId);
+    const [progress, request, files, payments, invoices] = await Promise.all([
+      this.production.progress(),
+      this.requests.find(orderId),
+      this.requests.listFiles(orderId),
+      this.payments.list(orderId),
+      this.papers.listInvoices(orderId),
+    ]);
+    const patient = request?.patient ?? null;
+    const invoice = invoices.at(-1);
+    return {
+      ...toSummary(order, progress, patient?.name ?? null),
+      works: order.procedures.map((p) => ({
+        id: p.id,
+        workType: p.workType,
+        pieces: p.pieces,
+        teeth: p.teeth,
+        color: p.color,
+        details: p.details,
+        rejected: p.authorization === 'REJECTED',
+        state: stateOf(progress, p.id),
+        units: p.price.units,
+        amount: p.price.amount,
+        quote: quoteOf(p, order.priority),
+      })),
+      subtotal: order.pricing.subtotal,
+      prime: order.pricing.prime,
+      discount: order.pricing.discount?.amount ?? 0,
+      paid: order.balance.paid,
+      toReturn: order.balance.toReturn,
+      // Uno anulado fue un error de VANTIA al anotar: no es un pago del cliente.
+      payments: payments
+        .filter((p) => p.voided === null)
+        .map(({ id, amount, paidOn, method }) => ({
+          id,
+          amount,
+          paidOn,
+          method,
+        })),
+      patient,
+      observations: request?.observations ?? null,
+      files: files.map(({ id, position, stored }) => ({
+        id,
+        position,
+        name: stored?.name ?? null,
+      })),
+      invoice: invoice
+        ? {
+            version: invoice.version,
+            total: invoice.total,
+            issuedAt: invoice.issuedAt,
+          }
+        : null,
+    };
+  }
+
+  /** La última factura, tal como salió. */
+  async invoice(accountId: string, orderId: string) {
+    await this.own(accountId, orderId);
+    const last = (await this.papers.listInvoices(orderId)).at(-1);
+    if (!last) {
+      throw new NotFound(
+        'Tu pedido todavía no tiene factura.',
+        'INVOICE_NOT_FOUND',
+      );
+    }
+    return this.papers.invoiceFile(orderId, last.id);
+  }
+
+  /** La de otro cliente no existe para él. */
+  private async own(accountId: string, orderId: string): Promise<OrderView> {
+    const { clientId } = await this.profiles.buyer(accountId);
+    const { items } = await this.orders.list({
+      clientId,
+      ids: [orderId],
+      limit: 1,
+      offset: 0,
+    });
+    if (!items[0])
+      throw new NotFound('El pedido no existe.', 'ORDER_NOT_FOUND');
+    return items[0];
+  }
+}

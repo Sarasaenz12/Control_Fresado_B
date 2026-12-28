@@ -155,6 +155,14 @@ export class PrismaOrderRequestRepository extends OrderRequestRepository {
     return rows.map(toFile);
   }
 
+  async patientNames(orderIds: string[]) {
+    const rows = await this.prisma.orderRequest.findMany({
+      where: { orderId: { in: orderIds }, patientName: { not: null } },
+      select: { orderId: true, patientName: true },
+    });
+    return new Map(rows.map((r) => [r.orderId, r.patientName!]));
+  }
+
   addFile({ orderId, key, name, size, uploadedById, at }: NewOrderFile) {
     return this.prisma.$transaction(async (tx) => {
       await this.lockOrder(tx, orderId);

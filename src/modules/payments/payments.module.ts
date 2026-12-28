@@ -13,6 +13,7 @@ import { PaymentsController } from './payments.controller.js';
 /** Módulo Payments: los abonos. El saldo lo calcula Orders, que conoce el precio. */
 @Module({
   imports: [OrdersModule],
+  exports: [PaymentsService],
   controllers: [PaymentsController],
   providers: [
     { provide: PaymentRepository, useClass: PrismaPaymentRepository },

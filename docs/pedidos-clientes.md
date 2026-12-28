@@ -5,12 +5,15 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
 
 ## Rutas
 
-| Ruta                                | Quién                     | Qué hace                                           |
-| ----------------------------------- | ------------------------- | -------------------------------------------------- |
-| `POST /api/portal/orders`           | Cliente                   | Envía el pedido y devuelve número, entrega y total |
-| `POST /api/portal/orders/:id/files` | Cliente, solo sus pedidos | Sube un escaneo o una foto                         |
-| `GET /api/portal/me/contact`        | Cliente                   | Contacto de VANTIA y llave para transferir         |
-| `GET /api/portal/transfer-qr`       | Público                   | Imagen del QR (el correo la muestra sin sesión)    |
+| Ruta                                    | Quién                     | Qué hace                                           |
+| --------------------------------------- | ------------------------- | -------------------------------------------------- |
+| `POST /api/portal/orders`               | Cliente                   | Envía el pedido y devuelve número, entrega y total |
+| `POST /api/portal/orders/:id/files`     | Cliente, solo sus pedidos | Sube un escaneo o una foto                         |
+| `GET /api/portal/me/orders`             | Cliente                   | Sus pedidos, los más recientes primero             |
+| `GET /api/portal/me/orders/:id`         | Cliente, solo sus pedidos | Avance, pagos, paciente, archivos y factura        |
+| `GET /api/portal/me/orders/:id/invoice` | Cliente, solo sus pedidos | PDF de la última factura                           |
+| `GET /api/portal/me/contact`            | Cliente                   | Contacto de VANTIA y llave para transferir         |
+| `GET /api/portal/transfer-qr`           | Público                   | Imagen del QR (el correo la muestra sin sesión)    |
 
 ## Reglas
 
@@ -30,6 +33,18 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
 - **Correo**: resumen con precios y cómo pagar, una sola vez y sin el paciente. Si falla, la orden ya entró. Mientras no
   haya dominio queda en `outbox/`.
 - Para cambiar o cancelar, el cliente le escribe a VANTIA.
+
+## Mis pedidos
+
+- Salen **todas las órdenes unidas a su ficha**: las del catálogo, las del formulario y las hechas a mano. La de otro
+  cliente responde como si no existiera (404), y sin el correo confirmado no se ve ninguna.
+- **Estado de la orden**: el de su trabajo más atrasado, pero con uno solo empezado ya está «En producción». Los
+  rechazados no cuentan.
+- Ve el texto de «Falta información» y el motivo de la cancelación **tal como los escribió VANTIA**.
+- **No ve** quién la hace, quién anotó un abono, los abonos anulados, el motivo de un descuento ni los enlaces al Drive.
+- **Saldo**: si solo el formulario dice que pagó una parte, `due` es `null`, porque no se sabe cuánto falta.
+- **Cotización**: mientras espera su respuesta, `quote.amount` es lo que pagaría, con Prime.
+- **Archivos que faltan**: se suben con la misma ruta del pedido, mientras la orden no esté cancelada.
 
 ## Configuración
 

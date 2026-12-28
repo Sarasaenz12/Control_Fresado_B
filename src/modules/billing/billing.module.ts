@@ -18,7 +18,7 @@ import { PapersController } from './papers.controller.js';
 /** Módulo Billing: factura no fiscal, ticket de precios y orden de trabajo. El precio lo calcula Orders. */
 @Module({
   imports: [OrdersModule, ClientsModule],
-  exports: [LabProfileService],
+  exports: [LabProfileService, PapersService],
   controllers: [PapersController, LabProfileController],
   providers: [
     { provide: BillingRepository, useClass: PrismaBillingRepository },
