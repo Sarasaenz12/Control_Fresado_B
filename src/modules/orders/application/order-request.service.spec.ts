@@ -69,7 +69,9 @@ describe('OrderRequestService', () => {
     const { id } = await service.addFile('o1', scan, 'leidy');
     const brief = await service.brief('o1', edgar);
     expect(brief.observations).toBe('Ajustar oclusión');
-    expect(brief.files).toMatchObject([{ position: 1, name: null }]);
+    expect(brief.files).toMatchObject([
+      { position: 1, name: 'D001-archivo-1.stl' },
+    ]);
     expect(JSON.stringify(brief)).not.toContain('Paciente');
     expect((await service.download('o1', id, edgar)).name).toBe(
       'D001-archivo-1.stl',

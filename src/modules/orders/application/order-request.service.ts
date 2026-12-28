@@ -33,7 +33,7 @@ export interface OrderFileView {
   id: string;
   /** «Archivo 1», «Archivo 2»… No cambia aunque se quiten otros. */
   position: number;
-  /** Nombre original; null para el técnico y en los enlaces. */
+  /** Nombre original; para el técnico, uno que no dice de quién es (`D001-archivo-1.stl`). null en los enlaces. */
   name: string | null;
   size: number | null;
   /** Enlace al Drive del formulario; null si está guardado en Vantia. */
@@ -105,7 +105,7 @@ export class OrderRequestService {
 
   /** Lo que necesita quien fresa: indicaciones y archivos, sin paciente ni medio de pago. */
   async brief(orderId: string, reader: Reader) {
-    await this.requireOrder(orderId, reader);
+    const { number } = await this.requireOrder(orderId, reader);
     const [request, files] = await Promise.all([
       this.requests.find(orderId),
       this.requests.listFiles(orderId),
@@ -114,7 +114,8 @@ export class OrderRequestService {
       observations: request?.observations ?? null,
       files: files.map((f) => ({
         ...toFileView(f),
-        ...(isTechnician(reader) && { name: null, uploadedBy: null }),
+        name: f.stored && this.nameFor(reader, number, f),
+        ...(isTechnician(reader) && { uploadedBy: null }),
       })),
     };
   }
@@ -167,15 +168,25 @@ export class OrderRequestService {
 
   async download(orderId: string, fileId: string, reader: Reader) {
     const order = await this.requireOrder(orderId, reader);
-    const { stored, position } = await this.requireFile(orderId, fileId);
+    const file = await this.requireFile(orderId, fileId);
+    const { stored } = file;
     const bytes = stored && (await this.storage.read(stored.key));
     if (!stored || !bytes) throw this.fileNotFound();
     return {
-      name: isTechnician(reader)
-        ? neutralFileName(order.number, position, stored.name)
-        : stored.name,
+      name: this.nameFor(reader, order.number, file),
       bytes,
     };
+  }
+
+  private nameFor(
+    reader: Reader,
+    orderNumber: string,
+    { position, stored }: OrderFileRecord,
+  ) {
+    const name = stored?.name ?? '';
+    return isTechnician(reader)
+      ? neutralFileName(orderNumber, position, name)
+      : name;
   }
 
   /** Para un técnico, la orden de otro no existe. */
