@@ -19,8 +19,9 @@ Ninguno lleva datos del paciente. Lo que el cliente no tiene en su ficha se omit
 | `GET /api/orders/:orderId/invoices/:invoiceId/file` | Su PDF |
 | `GET /api/orders/:orderId/price-ticket` | Ticket de precios (se dibuja con la orden como está) |
 | `GET /api/orders/:orderId/work-order` | Orden de trabajo (igual) |
-| `GET` / `PUT /api/lab-profile` | Nombre, celular, correo, dirección y nota al pie. Solo `ADMIN` |
+| `GET` / `PUT /api/lab-profile` | Nombre, celular, correo, dirección, nota al pie y llave para transferir (esta no sale en los papeles: la ven los clientes al enviar un pedido). Solo `ADMIN` |
 | `GET` / `PUT /api/lab-profile/logo` | Logo PNG o JPEG (campo `file`). Solo `ADMIN` |
+| `GET` / `PUT /api/lab-profile/transfer-qr` | Código QR para transferir, igual que el logo. Solo `ADMIN` |
 
 ## Reglas
 
