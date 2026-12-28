@@ -43,10 +43,12 @@ describe('Products (e2e)', () => {
       'hasPhoto',
       'id',
       'material',
+      'position',
       'versions',
     ]);
     expect(res.body.versions.DOCTOR).toEqual({
       name: 'Corona de prueba',
+      summary: '',
       description: '',
       note: null,
       facts: [],
@@ -60,6 +62,7 @@ describe('Products (e2e)', () => {
       'facts',
       'name',
       'note',
+      'summary',
     ]);
   });
 

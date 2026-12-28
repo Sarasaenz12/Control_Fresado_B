@@ -22,6 +22,7 @@ import { PaymentsModule } from './modules/payments/index.js';
 import { ProductionModule } from './modules/production/index.js';
 import { ClientsModule } from './modules/clients/index.js';
 import { ClientAccountsModule } from './modules/client-accounts/index.js';
+import { CatalogModule } from './modules/catalog/index.js';
 import { ProductsModule } from './modules/products/index.js';
 import { ReportsModule } from './modules/reports/index.js';
 import { UsersModule } from './modules/users/index.js';
@@ -58,6 +59,7 @@ import { VerificationModule } from './modules/verification/index.js';
     ClientsModule,
     ClientAccountsModule,
     ProductsModule,
+    CatalogModule,
     AuditModule,
     ReportsModule,
     ChartsModule,

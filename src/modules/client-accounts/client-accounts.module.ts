@@ -25,6 +25,8 @@ import { PrismaClientSessions } from './infrastructure/prisma-client-sessions.js
 @Module({
   imports: [ClientsModule],
   controllers: [ClientAccountsController],
+  // Lo que usa `@ClientOnly()` en las rutas de otros módulos, y de quién es la cuenta.
+  exports: [ClientProfiles, ClientTokenService],
   providers: [
     {
       provide: ClientAccountRepository,

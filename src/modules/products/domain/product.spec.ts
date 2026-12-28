@@ -9,6 +9,7 @@ import {
 
 const content = (over: Partial<VersionContent> = {}): VersionContent => ({
   name: 'Corona de prueba',
+  summary: 'Frase',
   description: 'Descripción',
   note: null,
   facts: ['Material: zirconio'],
@@ -69,6 +70,7 @@ describe('versionChanges (what the audit log keeps)', () => {
         after: {
           audience: 'DOCTOR',
           name: 'Corona de prueba',
+          summary: 'Frase',
           description: 'Descripción',
           note: null,
           facts: ['Material: zirconio'],

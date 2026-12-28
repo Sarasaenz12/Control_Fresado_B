@@ -6,6 +6,8 @@ export const PRODUCT_CATEGORIES = [
   'VENEER',
   'INLAY',
   'PROVISIONAL',
+  'TITANIUM',
+  'DIAGNOSTIC',
   'SERVICE',
 ] as const;
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
@@ -20,6 +22,8 @@ export type Audience = (typeof AUDIENCES)[number];
 /** Lo que ve un público de un producto. */
 export interface VersionContent {
   name: string;
+  /** La frase corta de la tarjeta. */
+  summary: string;
   description: string;
   note: string | null;
   /** Detalles cortos en lista («Material: disilicato de litio»). */
@@ -84,6 +88,7 @@ export function normalizeVersion(raw: VersionContent): NormalizedVersion {
   return {
     name,
     key: productKey(name),
+    summary: raw.summary.trim(),
     description: raw.description.trim(),
     note: raw.note?.trim() || null,
     facts: raw.facts.map((fact) => fact.trim()).filter(Boolean),
@@ -98,7 +103,14 @@ export interface VersionChange {
   after: Record<string, unknown>;
 }
 
-const TEXT_FIELDS = ['name', 'description', 'note', 'facts', 'active'] as const;
+const TEXT_FIELDS = [
+  'name',
+  'summary',
+  'description',
+  'note',
+  'facts',
+  'active',
+] as const;
 
 /**
  * Lo que queda en la bitácora al guardar una versión. El precio va en su propia acción: así el historial de precios de

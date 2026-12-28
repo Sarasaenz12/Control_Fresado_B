@@ -14,9 +14,13 @@ import {
   PRODUCT_CATEGORIES,
   type Audience,
   type NormalizedVersion,
-  type ProductCategory,
   type VersionContent,
 } from '../domain/product.js';
+import type {
+  ProductShelf,
+  ProductView,
+  VersionView,
+} from './product-shelf.js';
 import {
   ProductRepository,
   type ProductData,
@@ -27,22 +31,6 @@ import {
 export type VersionInput = Omit<VersionContent, 'price'> & {
   price?: number | null;
 };
-
-/** Versión que sale por la API. La pública no trae precio ni la marca de cotización. */
-export type VersionView = Omit<VersionContent, 'price'> & {
-  price?: number | null;
-  quoteOnly?: boolean;
-};
-
-export interface ProductView {
-  id: string;
-  category: ProductCategory;
-  material: string | null;
-  aestheticLevel: number | null;
-  hasPhoto: boolean;
-  /** Los tres públicos siempre; nulo = el producto no tiene versión para ese público. */
-  versions: Record<Audience, VersionView | null>;
-}
 
 function toVersionView(
   audience: Audience,
@@ -60,6 +48,7 @@ const toView = (product: ProductRecord): ProductView => ({
   category: product.category,
   material: product.material,
   aestheticLevel: product.aestheticLevel,
+  position: product.position,
   hasPhoto: product.photo !== null,
   versions: {
     DOCTOR: toVersionView('DOCTOR', product.versions.DOCTOR),
@@ -82,7 +71,7 @@ function toVersion(audience: Audience, input: VersionInput): NormalizedVersion {
 }
 
 /** Catálogo de productos que administra Camila: una ficha con una versión (nombre, textos y precio) por público. */
-export class ProductsService {
+export class ProductsService implements ProductShelf {
   constructor(
     private readonly products: ProductRepository,
     private readonly storage: FileStorage,
@@ -119,10 +108,10 @@ export class ProductsService {
         'PRODUCT_WITHOUT_VERSIONS',
       );
     }
-    const { category, material, aestheticLevel } = input;
+    const { category, material, aestheticLevel, position } = input;
     return toView(
       await this.products.create(
-        { category, material, aestheticLevel },
+        { category, material, aestheticLevel, position },
         versions,
       ),
     );

@@ -5,6 +5,7 @@ import { InMemoryProducts } from './testing/in-memory-products.js';
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const version = (over: Partial<VersionInput> = {}): VersionInput => ({
   name: 'Corona de prueba',
+  summary: '',
   description: 'Descripción',
   note: null,
   facts: [],
@@ -16,6 +17,7 @@ const crown = {
   category: 'CROWN',
   material: 'Zirconio',
   aestheticLevel: 4,
+  position: null,
 } as const;
 
 function setup() {
@@ -48,10 +50,12 @@ describe('ProductsService.create', () => {
       category: 'CROWN',
       material: 'Zirconio',
       aestheticLevel: 4,
+      position: null,
       hasPhoto: false,
       versions: {
         DOCTOR: {
           name: 'Corona de prueba',
+          summary: '',
           description: 'Descripción',
           note: null,
           facts: [],
@@ -66,6 +70,7 @@ describe('ProductsService.create', () => {
         // La versión pública no trae ningún dato de precio.
         PUBLIC: {
           name: 'Corona de prueba',
+          summary: '',
           description: 'Descripción',
           note: null,
           facts: [],
@@ -190,6 +195,7 @@ describe('ProductsService: changes', () => {
         category,
         material: null,
         aestheticLevel: null,
+        position: null,
         versions: { DENTAL_TECHNICIAN: version({ name }) },
       });
     await add('SERVICE', 'Escáner');
