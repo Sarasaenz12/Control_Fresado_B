@@ -1,20 +1,13 @@
 import { LoginThrottle } from '../../../common/security/login-throttle.js';
-import { PasswordHasher } from '../../../common/security/password-hasher.js';
 import { InMemoryClientsRegistry } from './testing/in-memory-clients-registry.js';
+import { FakeHasher } from './testing/fake-hasher.js';
 import { ClientAuthService } from './client-auth.service.js';
+import { ClientProfiles } from './client-profiles.js';
 import { ClientTokenService } from './client-token-service.js';
 import { InMemoryClientSessions } from './testing/in-memory-client-sessions.js';
 import { InMemoryClientAccounts } from './testing/in-memory-client-accounts.js';
 
-/** Hash y tokens legibles: aquí se prueban las reglas, no la criptografía. */
-class FakeHasher extends PasswordHasher {
-  hash(plain: string) {
-    return Promise.resolve(`hash:${plain}`);
-  }
-  verify(plain: string, hash: string) {
-    return Promise.resolve(hash === `hash:${plain}`);
-  }
-}
+/** Tokens legibles: aquí se prueban las reglas, no la criptografía. */
 class FakeTokens extends ClientTokenService {
   issueAccess(accountId: string) {
     return Promise.resolve(`access|${accountId}`);
@@ -36,14 +29,16 @@ const doctora = {
   email: ' Doctora@Prueba.test ',
   password: PASSWORD,
   name: 'Dra. Prueba',
+  type: 'DOCTOR' as const,
   rethus: '123-4567',
-  clinic: null,
+  address: null,
   phone: '300',
 };
 
 describe('ClientAuthService', () => {
   let accounts: InMemoryClientAccounts;
   let clients: InMemoryClientsRegistry;
+  let profiles: ClientProfiles;
   let service: ClientAuthService;
   let now: Date;
 
@@ -51,10 +46,11 @@ describe('ClientAuthService', () => {
     now = new Date('2026-12-22T15:00:00Z');
     accounts = new InMemoryClientAccounts();
     clients = new InMemoryClientsRegistry();
+    profiles = new ClientProfiles(accounts, clients);
     service = new ClientAuthService(
       accounts,
       new InMemoryClientSessions(),
-      clients,
+      profiles,
       new FakeHasher(),
       new FakeTokens(),
       new LoginThrottle({
@@ -77,7 +73,7 @@ describe('ClientAuthService', () => {
         name: 'Dra. Prueba',
         type: 'DOCTOR',
         rethus: '1234567',
-        clinic: null,
+        address: null,
         phone: '300',
       });
       expect(await clients.list()).toMatchObject([
@@ -89,8 +85,16 @@ describe('ClientAuthService', () => {
       });
     });
 
-    it('takes who has no ReTHUS as a dental technician', async () => {
-      const { client } = await service.register({ ...doctora, rethus: null });
+    it('does not let a doctor in without a ReTHUS; a dental technician has none', async () => {
+      await expect(
+        service.register({ ...doctora, rethus: ' ' }),
+      ).rejects.toMatchObject({ code: 'CLIENT_RETHUS_REQUIRED' });
+      expect(accounts.all()).toEqual([]);
+      const { client } = await service.register({
+        ...doctora,
+        type: 'DENTAL_TECHNICIAN',
+        rethus: null,
+      });
       expect(client.type).toBe('DENTAL_TECHNICIAN');
     });
 
@@ -114,13 +118,13 @@ describe('ClientAuthService', () => {
         name: 'Ana de Camila',
         type: 'DENTAL_TECHNICIAN',
         rethus: null,
-        clinic: 'Clínica privada',
+        address: 'Calle privada',
         phone: '999',
         email: 'doctora@prueba.test',
       });
       const { client } = await service.register(doctora);
       // Entra y ve lo que ella misma escribió, nada de la ficha existente.
-      expect(client).toMatchObject({ name: 'Dra. Prueba', clinic: null });
+      expect(client).toMatchObject({ name: 'Dra. Prueba', address: null });
       expect(accounts.all()[0]).toMatchObject({ clientId: null });
       expect(await clients.findById(record.id)).toEqual(record);
     });
@@ -191,14 +195,16 @@ describe('ClientAuthService', () => {
       const [account] = accounts.all();
       const [record] = await clients.list();
       clients.rename(record!.id, 'Dra. Corregida');
-      expect(await service.me(account!.id)).toMatchObject({
+      expect(await profiles.byId(account!.id)).toMatchObject({
         name: 'Dra. Corregida',
       });
       clients.turnOff(record!.id);
-      await expect(service.me(account!.id)).rejects.toMatchObject({
+      await expect(profiles.byId(account!.id)).rejects.toMatchObject({
         status: 401,
       });
-      await expect(service.me('nadie')).rejects.toMatchObject({ status: 401 });
+      await expect(profiles.byId('nadie')).rejects.toMatchObject({
+        status: 401,
+      });
     });
   });
 });

@@ -304,6 +304,8 @@ model Client {
   type      ClientType
   /// Solo doctores; únicamente dígitos.
   rethus    String?
+  address   String?
+  /// En desuso desde el 28-dic-2026: la reemplaza la dirección. Se conserva lo escrito; nada la lee ni la escribe.
   clinic    String?
   phone     String?
   /// En minúsculas. Opcional y único: con él se reconoce al cliente cuando se registra en el portal.
@@ -334,6 +336,25 @@ model ClientAccount {
   createdAt        DateTime  @default(now())
 
   sessions ClientSession[]
+  links    ClientEmailLink[]
+}
+
+enum EmailLinkPurpose {
+  CONFIRM_EMAIL
+  RESET_PASSWORD
+}
+
+/// Enlace de un solo uso enviado por correo. Uno vigente por cuenta y propósito; al usarlo se borra.
+model ClientEmailLink {
+  accountId String
+  account   ClientAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  purpose   EmailLinkPurpose
+  /// SHA-256 del código: el código mismo solo va en el correo.
+  tokenHash String           @unique
+  createdAt DateTime
+  expiresAt DateTime
+
+  @@id([accountId, purpose])
 }
 
 /// Sesión de refresco de un cliente (ver `RefreshSession`, la de los trabajadores).

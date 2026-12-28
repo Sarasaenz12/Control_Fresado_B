@@ -11,6 +11,7 @@ export abstract class ClientRepository
 {
   abstract list(): Promise<ClientRecord[]>;
   abstract findById(id: string): Promise<ClientRecord | null>;
+  abstract findByEmail(email: string): Promise<ClientRecord | null>;
   async findByName(name: string, type: ClientType | null) {
     return matchClientByName(await this.list(), name, type);
   }

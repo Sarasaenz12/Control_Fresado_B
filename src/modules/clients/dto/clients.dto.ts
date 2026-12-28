@@ -9,7 +9,7 @@ const clientFields = {
   type: z.enum(CLIENT_TYPES),
   /** Solo doctores; al menos 7 dígitos. */
   rethus: optionalText(20),
-  clinic: optionalText(100),
+  address: optionalText(200),
   phone: optionalText(40),
   /** Opcional y único: con él se reconocerá al cliente cuando se registre en el portal. */
   email: z.email().max(254).nullable(),
@@ -19,7 +19,7 @@ export const createClientSchema = z.object({
   name: clientFields.name,
   type: clientFields.type,
   rethus: clientFields.rethus.default(null),
-  clinic: clientFields.clinic.default(null),
+  address: clientFields.address.default(null),
   phone: clientFields.phone.default(null),
   email: clientFields.email.default(null),
 });

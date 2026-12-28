@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Conflict } from '../../../../common/errors/domain-error.js';
+import type { ClientData } from '../../../clients/index.js';
 import {
   ClientAccountRepository,
   type ClientAccountRecord,
@@ -27,6 +28,18 @@ export class InMemoryClientAccounts extends ClientAccountRepository {
 
   link(id: string, clientId: string) {
     return this.save({ ...this.rows.get(id)!, clientId, profile: null });
+  }
+
+  async saveProfile(id: string, profile: ClientData) {
+    await this.save({ ...this.rows.get(id)!, profile });
+  }
+
+  async markVerified(id: string, emailVerifiedAt: Date) {
+    await this.save({ ...this.rows.get(id)!, emailVerifiedAt });
+  }
+
+  async setPassword(id: string, passwordHash: string) {
+    await this.save({ ...this.rows.get(id)!, passwordHash });
   }
 
   findByEmail(email: string) {

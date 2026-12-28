@@ -13,7 +13,7 @@ const clients = {
             name: 'Dra. Prueba',
             code: 'CD001',
             type: 'DOCTOR' as const,
-            clinic: null,
+            address: null,
             phone: null,
             active: id === 'active',
           }

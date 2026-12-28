@@ -27,6 +27,10 @@ export class PrismaClientSessions extends ClientSessions {
     await this.prisma.clientSession.deleteMany({ where: { id } });
   }
 
+  async revokeAll(accountId: string) {
+    await this.prisma.clientSession.deleteMany({ where: { accountId } });
+  }
+
   async deleteExpired(now: Date) {
     await this.prisma.clientSession.deleteMany({
       where: { expiresAt: { lte: now } },

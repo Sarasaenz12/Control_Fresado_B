@@ -15,7 +15,7 @@ const select = {
   name: true,
   type: true,
   rethus: true,
-  clinic: true,
+  address: true,
   phone: true,
   email: true,
   active: true,
@@ -33,6 +33,10 @@ export class PrismaClientRepository extends ClientRepository {
 
   findById(id: string) {
     return this.prisma.client.findUnique({ where: { id }, select });
+  }
+
+  findByEmail(email: string) {
+    return this.prisma.client.findUnique({ where: { email }, select });
   }
 
   create(data: ClientData) {

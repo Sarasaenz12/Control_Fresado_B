@@ -40,7 +40,7 @@ describe('Clients (e2e)', () => {
     id = res.body.id as string;
     expect(keysOf(res.body)).toEqual([
       'active',
-      'clinic',
+      'address',
       'code',
       'email',
       'id',
@@ -51,7 +51,7 @@ describe('Clients (e2e)', () => {
     ]);
     expect(res.body).toMatchObject({
       email: 'doctora@prueba.test',
-      clinic: null,
+      address: null,
       phone: null,
       active: true,
     });

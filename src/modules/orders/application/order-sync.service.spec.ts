@@ -55,7 +55,7 @@ const clients: ClientsLookup = {
             code: 'CD001',
             name,
             type: 'DOCTOR',
-            clinic: null,
+            address: null,
             phone: null,
             active: true,
           }

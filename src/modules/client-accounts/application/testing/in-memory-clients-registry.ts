@@ -27,6 +27,16 @@ export class InMemoryClientsRegistry extends ClientsRegistry {
     return Promise.resolve(client);
   }
 
+  findByEmail(email: string) {
+    const found = [...this.rows.values()].find((c) => c.email === email);
+    return Promise.resolve(found ?? null);
+  }
+
+  update(id: string, data: Partial<ClientData>) {
+    this.patch(id, data);
+    return Promise.resolve(this.rows.get(id)!);
+  }
+
   findById(id: string) {
     return Promise.resolve(this.rows.get(id) ?? null);
   }

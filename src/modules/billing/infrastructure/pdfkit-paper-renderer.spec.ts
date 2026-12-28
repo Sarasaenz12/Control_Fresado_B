@@ -51,7 +51,7 @@ const paper = (over: Partial<OrderRecord> = {}) =>
       code: 'CD001',
       name: 'Dra. Prueba',
       type: 'DOCTOR',
-      clinic: 'Clínica Demo',
+      address: 'Calle 1 # 2-3',
       phone: '311 111 1111',
       active: true,
     },
@@ -100,7 +100,7 @@ describe('PdfkitPaperRenderer', () => {
       'N° D001',
       '29/12/2026',
       'Dra. Prueba',
-      'Clínica Demo',
+      'Calle 1 # 2-3',
       '311 111 1111',
       'Martes 29/12/2026',
       'Corona Zirconio',
@@ -198,7 +198,7 @@ describe('PdfkitPaperRenderer', () => {
     ]) {
       expect(text).toContain(piece);
     }
-    expect(text).not.toMatch(/Dra\.|Clínica|311 111|\$/);
+    expect(text).not.toMatch(/Dra\.|Calle|311 111|\$/);
   });
 
   it('accepts a good logo and refuses a damaged one', () => {

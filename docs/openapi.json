@@ -2781,11 +2781,11 @@
                     "type": "string",
                     "maxLength": 20
                   },
-                  "clinic": {
+                  "address": {
                     "default": null,
                     "nullable": true,
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 200
                   },
                   "phone": {
                     "default": null,
@@ -2884,10 +2884,10 @@
                     "type": "string",
                     "maxLength": 20
                   },
-                  "clinic": {
+                  "address": {
                     "nullable": true,
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 200
                   },
                   "phone": {
                     "nullable": true,
@@ -5396,22 +5396,27 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "DOCTOR",
+                      "DENTAL_TECHNICIAN"
+                    ]
+                  },
                   "rethus": {
                     "default": null,
                     "nullable": true,
                     "type": "string",
                     "maxLength": 20
                   },
-                  "clinic": {
-                    "default": null,
-                    "nullable": true,
+                  "address": {
                     "type": "string",
-                    "maxLength": 100
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "phone": {
-                    "default": null,
-                    "nullable": true,
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 40
                   },
                   "acceptsDataPolicy": {
@@ -5425,6 +5430,9 @@
                   "email",
                   "password",
                   "name",
+                  "type",
+                  "address",
+                  "phone",
                   "acceptsDataPolicy"
                 ]
               }
@@ -5524,6 +5532,178 @@
           }
         },
         "summary": "Perfil del cliente que tiene la sesión",
+        "tags": [
+          "portal"
+        ]
+      },
+      "patch": {
+        "operationId": "ClientAccountsController_updateMe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "name",
+                  "address",
+                  "phone"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "El cliente cambia su nombre, celular o clínica",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/me/email-confirmation": {
+      "post": {
+        "operationId": "ClientAccountsController_resendConfirmation",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Vuelve a enviar el correo de confirmación",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/me/confirm-email": {
+      "post": {
+        "operationId": "ClientAccountsController_confirmEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Confirma el correo con el código del enlace",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/auth/forgot-password": {
+      "post": {
+        "operationId": "ClientAccountsController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Envía el enlace para cambiar la contraseña",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/portal/auth/reset-password": {
+      "post": {
+        "operationId": "ClientAccountsController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 200
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 72
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Cambia la contraseña con el código del enlace",
         "tags": [
           "portal"
         ]

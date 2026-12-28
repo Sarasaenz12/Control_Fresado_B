@@ -14,6 +14,7 @@ coverage/
 *.xls
 *.csv
 uploads/
+outbox/
 backups/
 *.dump
 

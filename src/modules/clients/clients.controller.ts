@@ -15,8 +15,8 @@ import {
 const idSchema = z.string().uuid();
 
 /**
- * Lista de clientes: Camila y Leidy (Edgar trabaja con el número de orden). No hay DELETE: un cliente se apaga, y eso
- * lo hace solo Camila.
+ * Lista de clientes: Camila y Leidy (Edgar trabaja con el número de orden). No hay DELETE: un cliente se apaga. Eso y
+ * cambiar su tipo o su ReTHUS lo hace solo Camila.
  */
 @ApiTags('clients')
 @Roles('ADMIN', 'RECEPTION')
@@ -49,9 +49,10 @@ export class ClientsController {
     @Body({ schema: updateClientSchema }) body: UpdateClientDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    if (body.active !== undefined && req.user!.role !== 'ADMIN') {
+    const isAdmin = req.user!.role === 'ADMIN';
+    if (body.active !== undefined && !isAdmin) {
       throw new Forbidden('Solo Camila apaga o prende un cliente.');
     }
-    return this.clients.update(id, body);
+    return this.clients.update(id, body, { canReclassify: isAdmin });
   }
 }

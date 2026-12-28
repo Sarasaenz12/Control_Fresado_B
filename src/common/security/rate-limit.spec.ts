@@ -28,6 +28,8 @@ describe('isAuthRoute', () => {
     ['/api/portal/auth/register', true],
     ['/api/portal/auth/login', true],
     ['/api/portal/auth/refresh', true],
+    ['/api/portal/auth/forgot-password', true],
+    ['/api/portal/auth/reset-password', true],
     ['/api/auth/logout', false],
     ['/api/orders', false],
   ])('%s → %s', (url, expected) => {

@@ -221,7 +221,7 @@ function drawInvoice(
   const boxTop = doc.y;
   write(doc, 'CLIENTE', { x: left, width: half, size: 7.5, color: GREY });
   write(doc, paper.client.name, { x: left, width: half, size: 12, bold: true });
-  for (const line of [paper.client.clinic, paper.client.phone]) {
+  for (const line of [paper.client.address, paper.client.phone]) {
     if (line) write(doc, line, { x: left, width: half - 20 });
   }
   const clientEnd = doc.y;
@@ -371,7 +371,7 @@ function drawPriceTicket(doc: Doc, paper: OrderPaper, header: PaperHeader) {
   write(doc, paper.client.name, { ...ticketBox, size: 11, bold: true });
   for (const line of [
     paper.client.code && `Código: ${paper.client.code}`,
-    paper.client.clinic,
+    paper.client.address,
     paper.client.phone,
   ]) {
     if (line) write(doc, line, ticketBox);
