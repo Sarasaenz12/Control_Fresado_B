@@ -20,7 +20,7 @@ export class OutboxMailer extends Mailer {
       resolve(this.dir),
       `${stamp}-${randomUUID().slice(0, 8)}.html`,
     );
-    const header = `<p>Para: ${escapeHtml(to)}<br>Asunto: ${escapeHtml(subject)}</p><hr>`;
+    const header = `<!doctype html><meta charset="utf-8"><p>Para: ${escapeHtml(to)}<br>Asunto: ${escapeHtml(subject)}</p><hr>`;
     await writeFile(file, header + html, 'utf8');
   }
 }

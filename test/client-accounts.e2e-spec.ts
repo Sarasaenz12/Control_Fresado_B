@@ -168,11 +168,11 @@ describe('Client accounts (e2e)', () => {
     const reset = () =>
       api()
         .post(`${AUTH}/reset-password`)
-        .send({ token: mailer.lastToken(), password: 'otra-clave-larga' });
+        .send({ token: mailer.lastToken(), password: `${PASSWORD}-nueva` });
     await reset().expect(204);
     await reset().expect(422);
     await login(PASSWORD).expect(401);
-    await login('otra-clave-larga').expect(200);
+    await login(`${PASSWORD}-nueva`).expect(200);
     await api().post(`${AUTH}/refresh`).set('Cookie', session).expect(401);
   });
 

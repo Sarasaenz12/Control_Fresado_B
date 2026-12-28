@@ -19,7 +19,7 @@ export const linkUrl = (
   portalUrl: string,
   purpose: EmailLinkPurpose,
   token: string,
-) => `${portalUrl.replace(/\/+$/, '')}/#/${PATH[purpose]}/${token}`;
+) => new URL(`/#/${PATH[purpose]}/${token}`, portalUrl).href;
 
 /** Lo que dice cada correo. */
 export function accountMail(
