@@ -23,6 +23,8 @@ import { OrderSyncService } from './application/order-sync.service.js';
 import { UnconfiguredOrderSheetReader } from './application/unconfigured-order-sheet-reader.js';
 import { GoogleSheetsReader } from './infrastructure/google-sheets-reader.js';
 import { OrdersLookup } from './application/orders-lookup.js';
+import { OrderIntake } from './application/order-intake.js';
+import { OrderIntakeService } from './application/order-intake.service.js';
 import { OrderEditing } from './application/order-editing.js';
 import { OrderQuotes } from './application/order-quotes.js';
 import { OrderQuotesService } from './application/order-quotes.service.js';
@@ -48,6 +50,7 @@ import { OrdersController } from './orders.controller.js';
     OrderEditing,
     OrderListing,
     OrderQuotes,
+    OrderIntake,
   ],
   providers: [
     { provide: OrderRepository, useClass: PrismaOrderRepository },
@@ -73,6 +76,27 @@ import { OrdersController } from './orders.controller.js';
       useFactory: (config: ConfigService<Env, true>) =>
         new LocalFileStorage(
           join(config.get('UPLOADS_DIR', { infer: true }), 'order-documents'),
+        ),
+    },
+    {
+      provide: OrderIntake,
+      inject: [
+        OrderRepository,
+        OrderRequestService,
+        TechniciansLookup,
+        ConfigService,
+      ],
+      useFactory: (
+        orders: OrderRepository,
+        requests: OrderRequestService,
+        technicians: TechniciansLookup,
+        config: ConfigService<Env, true>,
+      ) =>
+        new OrderIntakeService(
+          orders,
+          requests,
+          technicians,
+          config.get('LAB_TIMEZONE'),
         ),
     },
     { provide: OrderRequestRepository, useClass: PrismaOrderRequestRepository },

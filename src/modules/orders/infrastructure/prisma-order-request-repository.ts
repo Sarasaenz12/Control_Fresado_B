@@ -20,6 +20,7 @@ import type { SheetRequest } from '../domain/order-sheet.js';
 
 const withDeclarer = {
   consentBy: { select: { name: true } },
+  order: { select: { client: true } },
 } satisfies Prisma.OrderRequestInclude;
 const withUploader = {
   uploadedBy: { select: { name: true } },
@@ -36,9 +37,11 @@ const toRecord = (
       ? { name: row.patientName, identification: row.patientIdentification }
       : null,
   consent:
-    row.consentAt && row.consentBy
-      ? { at: row.consentAt, by: row.consentBy.name }
-      : null,
+    // Sin un trabajador que la declare, la declaró el cliente al pedir.
+    row.consentAt && {
+      at: row.consentAt,
+      by: row.consentBy?.name ?? row.order.client,
+    },
 });
 
 const toFile = (
@@ -55,7 +58,7 @@ const toFile = (
   uploadedAt: row.uploadedAt,
 });
 
-const columnsOf = (d: RequestDetails) => ({
+export const requestColumns = (d: RequestDetails) => ({
   observations: d.observations,
   paymentMethod: d.paymentMethod,
   patientName: d.patient?.name ?? null,
@@ -85,7 +88,7 @@ export class PrismaOrderRequestRepository extends OrderRequestRepository {
       });
       const before = row && toRecord(row);
       const data = {
-        ...columnsOf(details),
+        ...requestColumns(details),
         ...(consent && { consentAt: consent.at, consentById: consent.byId }),
         ...(details.patient === null && { consentAt: null, consentById: null }),
       };
@@ -131,7 +134,7 @@ export class PrismaOrderRequestRepository extends OrderRequestRepository {
     await this.prisma.$transaction(async (tx) => {
       // Si ya hay algo no se crea nada, tampoco los archivos.
       const { count } = await tx.orderRequest.createMany({
-        data: { orderId, ...columnsOf(details) },
+        data: { orderId, ...requestColumns(details) },
         skipDuplicates: true,
       });
       if (count === 0 || links.length === 0) return;

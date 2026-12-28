@@ -105,6 +105,26 @@ describe('OrderSyncService', () => {
     expect((await requests.find(id))?.observations).toBe('Primera');
   });
 
+  it('never writes on an order that came from the catalog, even with the same number', async () => {
+    const { service, repo, requests } = setup([HEADER, row('D001')]);
+    const placed = await repo.place({
+      letter: 'D',
+      requestKey: 'k1',
+      placedById: 'account',
+      request: { observations: null, paymentMethod: 'CASH', patient: null },
+      client: 'Dr. Catálogo',
+      area: 'LAB',
+      priority: 'NORMAL',
+      receivedAt: new Date('2026-12-28T15:00:00Z'),
+      procedures: [],
+    });
+    expect((await service.sync()).skipped).toEqual([
+      { number: 'D001', reason: 'NUMBER_TAKEN_BY_CATALOG' },
+    ]);
+    expect((await repo.findById(placed.id))?.paymentStatus).toBeNull();
+    expect(await requests.find(placed.id)).toBeNull();
+  });
+
   it('assigns new orders to the only technician; with two they wait for reception', async () => {
     const edgar = { id: 'edgar', name: 'Edgar' };
     const assigned = async (technicians: (typeof edgar)[]) => {

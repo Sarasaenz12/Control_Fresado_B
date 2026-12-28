@@ -418,6 +418,7 @@ function drawWorkOrder(doc: Doc, paper: OrderPaper, header: PaperHeader) {
     write(doc, work.name, { ...ticketBox, size: 10, bold: true });
     const detail = detailText(work);
     if (detail) write(doc, detail, ticketBox);
+    if (work.details) write(doc, work.details, ticketBox);
     const y = doc.y + 2;
     const boxX = ticketBox.x + 90;
     write(doc, `Cant: ${work.pieces}`, { ...ticketBox, y, size: 9.5 });

@@ -40,6 +40,8 @@ export interface BoardCard {
   pieces: number;
   teeth: string | null;
   color: string | null;
+  /** Lo que el cliente respondió en el catálogo («Sobre implante: 12»); null = nada. */
+  details: string | null;
   /** Qué cambió desde que se está haciendo («color: A1 → A2»); null = nada. */
   changed: string | null;
   /** Por cotizar se marca en la tarjeta, pero se mueve igual. */
@@ -146,6 +148,7 @@ export class ProductionService {
               pieces: procedure.pieces,
               teeth: procedure.teeth,
               color: procedure.color,
+              details: procedure.details ?? null,
               changed: changedWhileProducing(
                 state,
                 stored.get(procedure.id)?.updatedAt,

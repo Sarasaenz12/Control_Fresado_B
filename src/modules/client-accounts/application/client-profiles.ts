@@ -1,4 +1,5 @@
 import {
+  BusinessRuleViolation,
   DomainError,
   Unauthenticated,
 } from '../../../common/errors/domain-error.js';
@@ -48,6 +49,20 @@ export class ClientProfiles {
 
   async byId(accountId: string) {
     return this.of(await this.accounts.findById(accountId));
+  }
+
+  /** Quién pide. Sin el correo confirmado no se sabe si la ficha es suya, y sin eso no puede enviar pedidos. */
+  async buyer(accountId: string) {
+    const account = await this.accounts.findById(accountId);
+    const { emailVerified, email, name, type } = await this.of(account);
+    const clientId = account?.clientId;
+    if (!emailVerified || !clientId) {
+      throw new BusinessRuleViolation(
+        'Confirma tu correo para poder enviar pedidos.',
+        'EMAIL_NOT_CONFIRMED',
+      );
+    }
+    return { clientId, email, name, type };
   }
 
   async update(accountId: string, change: ProfileChange) {

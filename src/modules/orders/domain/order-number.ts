@@ -35,6 +35,14 @@ export function normalizeOrderNumber(raw: string): string | null {
   return letter.toUpperCase() + significant.padStart(LETTERED_MIN_DIGITS, '0');
 }
 
+/** La letra de los números de cada tipo de cliente. */
+export const letterOf = (type: 'DOCTOR' | 'DENTAL_TECHNICIAN') =>
+  type === 'DOCTOR' ? 'D' : 'T';
+
+/** El que sigue al último de esa letra (0 = ninguno): `D001`, `D1000`. */
+export const nextOrderNumber = (letter: 'D' | 'T', last: number) =>
+  letter + String(last + 1).padStart(LETTERED_MIN_DIGITS, '0');
+
 /** Tipo de cliente que dice la letra de un número ya normalizado; null si no lleva letra. */
 export function clientTypeOf(
   normalized: string,

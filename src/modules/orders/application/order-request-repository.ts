@@ -12,7 +12,7 @@ export interface OrderFileRecord {
   /** Guardado en Vantia; null si es un enlace al Drive. */
   stored: { key: string; name: string; size: number } | null;
   url: string | null;
-  /** null si llegó del formulario. */
+  /** null si llegó del formulario o lo mandó el cliente desde el catálogo. */
   uploadedBy: string | null;
   uploadedAt: Date;
 }
@@ -29,7 +29,8 @@ export interface NewOrderFile {
   key: string;
   name: string;
   size: number;
-  uploadedById: string;
+  /** null = lo mandó el cliente desde el catálogo. */
+  uploadedById: string | null;
   at: Date;
 }
 

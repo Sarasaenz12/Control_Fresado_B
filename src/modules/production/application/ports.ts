@@ -24,6 +24,7 @@ export interface OrderSnapshot {
     pieces: number;
     teeth: string | null;
     color: string | null;
+    details?: string | null;
     authorization: Authorization;
     /** Último cambio hecho mientras se producía. */
     edit?: { at: Date; summary: string } | null;

@@ -18,7 +18,12 @@ import {
 } from '../domain/quote.js';
 
 /** Un trabajo con su precio: sin los datos internos de cómo se guarda. */
-export type ProcedureView = Omit<ProcedureRecord, 'edit' | 'charge'> & {
+export type ProcedureView = Omit<
+  ProcedureRecord,
+  'edit' | 'charge' | 'details'
+> & {
+  /** Lo que el cliente respondió en el catálogo y no cabe en dientes ni color; null = nada. */
+  details: string | null;
   price: WorkPrice;
   /** En qué va su cotización; null = no se cotiza. */
   quote: QuoteStatus | null;
@@ -41,6 +46,8 @@ export interface OrderView {
   balance: Omit<OrderBalance, 'status'>;
   /** Instante de recepción (ISO 8601, UTC). */
   receivedAt: string;
+  /** La envió el cliente desde el catálogo. */
+  fromCatalog: boolean;
   /** Fecha comprometida (`AAAA-MM-DD`): Normal 3 días hábiles, Prime 1, desde el día de recepción. */
   dueDate: string;
   procedures: ProcedureView[];
@@ -71,10 +78,16 @@ export const toView = (o: OrderRecord, timeZone: string): OrderView => ({
   priority: o.priority,
   ...paymentView(o),
   receivedAt: o.receivedAt.toISOString(),
+  fromCatalog: o.fromCatalog ?? false,
   dueDate: dueDay(o.priority, o.receivedAt, timeZone),
   procedures: o.procedures.map((p) => {
     const { edit: _edit, charge: _charge, ...work } = p;
-    return { ...work, price: workPrice(p), quote: quoteStatusOf(p) };
+    return {
+      ...work,
+      details: p.details ?? null,
+      price: workPrice(p),
+      quote: quoteStatusOf(p),
+    };
   }),
   pricing: priceOrder(o.priority, o.procedures, o.discount ?? null),
   countablePieces: countablePieces(o.procedures),

@@ -122,6 +122,7 @@ describe('OrdersService', () => {
         reported: true,
       },
       receivedAt: '2026-12-10T10:00:00.000Z',
+      fromCatalog: false,
       dueDate: '2026-12-15', // jueves + 3 días hábiles
       missingInfo: null,
       cancellation: null,
@@ -132,6 +133,7 @@ describe('OrdersService', () => {
           pieces: 2,
           teeth: null,
           color: null,
+          details: null,
           authorization: 'AUTHORIZED',
           price: {
             status: 'NO_PRICE',
@@ -147,6 +149,7 @@ describe('OrdersService', () => {
           pieces: 3,
           teeth: null,
           color: null,
+          details: null,
           authorization: 'PENDING_QUOTE',
           price: {
             status: 'TO_QUOTE',
@@ -162,6 +165,7 @@ describe('OrdersService', () => {
           pieces: 4,
           teeth: null,
           color: null,
+          details: null,
           authorization: 'REJECTED',
           price: {
             status: 'NO_PRICE',
