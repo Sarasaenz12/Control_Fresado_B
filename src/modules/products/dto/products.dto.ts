@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { PRODUCT_CATEGORIES, type Audience } from '../domain/product.js';
+import {
+  PRODUCT_CATEGORIES,
+  PRODUCT_QUESTIONS,
+  type Audience,
+} from '../domain/product.js';
 
 /** Segmento de la URL → público. */
 export const AUDIENCE_BY_SEGMENT = {
@@ -32,6 +36,8 @@ export type VersionDto = z.infer<typeof versionSchema>;
 
 const productFields = {
   category: z.enum(PRODUCT_CATEGORIES),
+  /** Qué se le pregunta al cliente al pedirlo. */
+  questions: z.enum(PRODUCT_QUESTIONS),
   material: z.string().trim().min(1).max(60).nullable(),
   /** Estrellas de nivel estético, de 1 a 5; `null` = no aplica. */
   aestheticLevel: z.number().int().min(1).max(5).nullable(),
@@ -41,6 +47,8 @@ const productFields = {
 
 export const createProductSchema = z.object({
   category: productFields.category,
+  /** Sin él, sale de la categoría. */
+  questions: productFields.questions.optional(),
   material: productFields.material.default(null),
   aestheticLevel: productFields.aestheticLevel.default(null),
   position: productFields.position.default(null),

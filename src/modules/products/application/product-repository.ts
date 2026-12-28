@@ -5,12 +5,15 @@ import type {
   NormalizedVersion,
   PhotoMeta,
   ProductCategory,
+  ProductQuestions,
   VersionContent,
 } from '../domain/product.js';
 
 export interface ProductRecord {
   id: string;
   category: ProductCategory;
+  /** Qué se le pregunta al cliente al pedirlo. */
+  questions: ProductQuestions;
   material: string | null;
   /** Estrellas del catálogo, de 1 a 5; nulo = no aplica. */
   aestheticLevel: number | null;
@@ -23,7 +26,7 @@ export interface ProductRecord {
 
 export type ProductData = Pick<
   ProductRecord,
-  'category' | 'material' | 'aestheticLevel' | 'position'
+  'category' | 'questions' | 'material' | 'aestheticLevel' | 'position'
 >;
 
 /**

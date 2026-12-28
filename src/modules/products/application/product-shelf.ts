@@ -1,6 +1,7 @@
 import type {
   Audience,
   ProductCategory,
+  ProductQuestions,
   VersionContent,
 } from '../domain/product.js';
 
@@ -13,6 +14,7 @@ export type VersionView = Omit<VersionContent, 'price'> & {
 export interface ProductView {
   id: string;
   category: ProductCategory;
+  questions: ProductQuestions;
   material: string | null;
   aestheticLevel: number | null;
   position: number | null;

@@ -13,6 +13,32 @@ export const PRODUCT_CATEGORIES = [
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 
 /**
+ * Qué se le pregunta al cliente al pedirlo (lo mismo que el formulario). `SUPPORT` y `COLOR_SERVICE` dicen además cuáles
+ * productos se ofrecen dentro de otro: los apoyos adicionales y la toma de color para quien no sabe cuál es.
+ */
+export const PRODUCT_QUESTIONS = [
+  'CROWN',
+  'TOOTH',
+  'PER_TOOTH',
+  'SUPPORT',
+  'COLOR_SERVICE',
+  'ANODIZING',
+  'ABUTMENT',
+  'MODEL_SCAN',
+  'PATIENT_SCAN',
+  'QUANTITY',
+] as const;
+export type ProductQuestions = (typeof PRODUCT_QUESTIONS)[number];
+
+/** Las de un producto nuevo si nadie las eligió. */
+export function defaultQuestions(category: ProductCategory): ProductQuestions {
+  if (category === 'CROWN') return 'CROWN';
+  return ['VENEER', 'INLAY', 'PROVISIONAL'].includes(category)
+    ? 'TOOTH'
+    : 'QUANTITY';
+}
+
+/**
  * Públicos del catálogo. `DENTAL_TECHNICIAN` es el técnico-cliente, que compra con su lista de precios; no es el técnico
  * del laboratorio que fresa (rol `TECHNICIAN`).
  */

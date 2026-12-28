@@ -862,19 +862,43 @@ enum ProductAudience {
   PUBLIC
 }
 
+/// Qué se le pregunta al cliente al pedir un producto. Los apoyos y la toma de color, además, se ofrecen dentro de otros.
+enum ProductQuestions {
+  /// Dientes, sobre diente o implante, apoyos y color.
+  CROWN
+  /// Dientes, apoyos y color.
+  TOOTH
+  /// Dientes y color.
+  PER_TOOTH
+  /// Un apoyo adicional: dientes y color.
+  SUPPORT
+  /// Toma de color: se ofrece a quien no sabe el color.
+  COLOR_SERVICE
+  /// Color del anodizado y cantidad.
+  ANODIZING
+  /// Cantidad, con los requisitos que hay que llevar.
+  ABUTMENT
+  /// Cantidad de modelos e indicaciones.
+  MODEL_SCAN
+  /// Fecha en que le interesa.
+  PATIENT_SCAN
+  QUANTITY
+}
+
 /// Lo que VANTIA ofrece: una sola ficha, con una versión (nombre, textos y precio) por público. No se borra: se apaga.
 model Product {
-  id             String          @id @default(uuid())
+  id             String           @id @default(uuid())
   category       ProductCategory
+  questions      ProductQuestions
   material       String?
   /// Estrellas del catálogo, de 1 a 5. Nulo = no aplica.
   aestheticLevel Int?
   /// Lugar dentro de su categoría en el catálogo de los clientes. Nulo = al final, por nombre.
   position       Int?
   /// Foto: clave en el almacenamiento (la genera el servidor) y tipo real del archivo.
-  photoKey       String?         @unique
+  photoKey       String?          @unique
   photoMimeType  String?
-  createdAt      DateTime        @default(now())
+  createdAt      DateTime         @default(now())
 
   versions ProductVersion[]
 }
