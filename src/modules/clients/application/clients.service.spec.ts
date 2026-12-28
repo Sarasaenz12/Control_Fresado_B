@@ -10,6 +10,7 @@ const input = (over: Partial<ClientInput> = {}): ClientInput => ({
   email: null,
   ...over,
 });
+const camila = { canReclassify: true };
 const setup = () => new ClientsService(new InMemoryClients());
 const codeOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -46,7 +47,11 @@ describe('ClientsService', () => {
     const service = setup();
     const { id } = await service.create(input({ phone: '300 000 0000' }));
     expect(
-      await service.update(id, { clinic: 'Clínica Demo', active: false }),
+      await service.update(
+        id,
+        { clinic: 'Clínica Demo', active: false },
+        camila,
+      ),
     ).toMatchObject({
       name: 'Dra. Prueba',
       phone: '300 000 0000',
@@ -59,7 +64,7 @@ describe('ClientsService', () => {
     const service = setup();
     const { id } = await service.create(input());
     expect(
-      await service.update(id, { type: 'DENTAL_TECHNICIAN' }),
+      await service.update(id, { type: 'DENTAL_TECHNICIAN' }, camila),
     ).toMatchObject({ type: 'DENTAL_TECHNICIAN', code: 'CD001' });
   });
 
@@ -67,11 +72,33 @@ describe('ClientsService', () => {
     const service = setup();
     const { id } = await service.create(input({ rethus: '1234567' }));
     expect(
-      await codeOf(service.update(id, { type: 'DENTAL_TECHNICIAN' })),
+      await codeOf(service.update(id, { type: 'DENTAL_TECHNICIAN' }, camila)),
     ).toBe('CLIENT_RETHUS_NOT_ALLOWED');
     expect(
-      await service.update(id, { type: 'DENTAL_TECHNICIAN', rethus: null }),
+      await service.update(
+        id,
+        { type: 'DENTAL_TECHNICIAN', rethus: null },
+        camila,
+      ),
     ).toMatchObject({ type: 'DENTAL_TECHNICIAN', rethus: null });
+  });
+
+  it('only Camila changes the type or the ReTHUS; the rest anyone who edits', async () => {
+    const service = setup();
+    const { id } = await service.create(input({ rethus: '1234567' }));
+    const leidy = { canReclassify: false };
+    const change = (patch: Partial<ClientInput>) =>
+      service.update(id, patch, leidy);
+    await expect(change({ rethus: '7654321' })).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(
+      change({ type: 'DENTAL_TECHNICIAN', rethus: null }),
+    ).rejects.toMatchObject({ status: 403 });
+    // La pantalla envía la ficha completa: lo que no cambió no estorba.
+    expect(
+      await change({ type: 'DOCTOR', rethus: '123-4567', phone: '300' }),
+    ).toMatchObject({ phone: '300', rethus: '1234567' });
   });
 
   it('refuses a wrong ReTHUS on creation and an unknown client', async () => {
@@ -80,9 +107,9 @@ describe('ClientsService', () => {
       'CLIENT_RETHUS_INVALID',
     );
     expect(await codeOf(service.get('nope'))).toBe('CLIENT_NOT_FOUND');
-    expect(await codeOf(service.update('nope', { active: false }))).toBe(
-      'CLIENT_NOT_FOUND',
-    );
+    expect(
+      await codeOf(service.update('nope', { active: false }, camila)),
+    ).toBe('CLIENT_NOT_FOUND');
   });
 
   it('lists by name, without minding accents or capitals', async () => {

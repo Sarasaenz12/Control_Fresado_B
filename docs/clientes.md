@@ -1,6 +1,6 @@
 # Clientes
 
-Módulo `clients` (paso 3 del portal de pedidos, primera parte). Quién pide a VANTIA. Solo `ADMIN`: el técnico del laboratorio trabaja con el número de orden.
+Módulo `clients` (paso 3 del portal de pedidos, primera parte). Quién pide a VANTIA. `ADMIN` y `RECEPTION`: el técnico del laboratorio trabaja con el número de orden.
 
 ## La ficha
 
@@ -28,11 +28,11 @@ Lo que no se sabe queda en `null`. Un cliente **no necesita cuenta en el portal*
 ## Reglas
 
 - **Quien tiene ReTHUS es doctor** (Sara, 22-dic-2026): un técnico-cliente no puede llevarlo (`422 CLIENT_RETHUS_NOT_ALLOWED`). A un doctor no se le exige, porque Camila puede no saberlo. Menos de 7 dígitos: `422 CLIENT_RETHUS_INVALID`.
+- **Tipo y ReTHUS de una ficha ya creada:** solo los cambia Camila (Sara, 28-dic-2026), porque deciden qué precios ve el cliente. Leidy edita lo demás (`403`).
 - **Correo repetido:** `409 CLIENT_EMAIL_EXISTS`. Sin correo pueden ir varios.
 - **No se borra, se apaga.** Cada cambio queda en la bitácora (`CLIENT_CREATED`, `CLIENT_UPDATED`).
 - **Uso en las órdenes:** ver `ordenes.md`. El módulo `orders` lo consulta con `ClientsLookup`.
 
 ## Pendiente
 
-- Unir la ficha con la cuenta cuando el cliente confirme ese correo (`cuentas-clientes.md`).
 - El tipo no decide todavía la letra del número de las órdenes a mano: mientras viva el Google Form siguen sin letra (`ordenes.md`).

@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { rateLimitConfig } from './common/security/rate-limit.js';
 import { SecurityModule } from './common/security/security.module.js';
+import { MailModule } from './common/mail/mail.module.js';
 import { validateEnv, type Env } from './config/env.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuditModule } from './modules/audit/index.js';
@@ -40,6 +41,7 @@ import { VerificationModule } from './modules/verification/index.js';
     }),
     PrismaModule,
     SecurityModule,
+    MailModule,
     // Módulos de negocio (monolito modular): ver docs/arquitectura.md
     AuthModule,
     UsersModule,

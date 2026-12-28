@@ -35,6 +35,10 @@ export class PrismaClientRepository extends ClientRepository {
     return this.prisma.client.findUnique({ where: { id }, select });
   }
 
+  findByEmail(email: string) {
+    return this.prisma.client.findUnique({ where: { email }, select });
+  }
+
   create(data: ClientData) {
     return this.write(async (tx) => {
       // Una alta a la vez: dos clientes nuevos al tiempo no reciben el mismo código.

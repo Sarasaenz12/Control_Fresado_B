@@ -79,6 +79,16 @@ const schema = z.object({
     .int()
     .positive()
     .default(604_800), // 7 días
+  // La de los clientes dura más: usan el catálogo instalado en su celular y se renueva cada vez que entran.
+  CLIENT_SESSION_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(7_776_000), // 90 días
+  /** Dirección del catálogo de pedidos: a ella llevan los enlaces de los correos. */
+  PORTAL_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:5176'),
+  /** Fuera de producción los correos no se envían: quedan como páginas en esta carpeta. */
+  MAIL_OUTBOX_DIR: z.string().min(1).default('./outbox'),
 });
 
 export type Env = z.infer<typeof schema>;

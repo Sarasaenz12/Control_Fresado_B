@@ -22,6 +22,12 @@ export class InMemoryClientSessions extends ClientSessions {
     return Promise.resolve();
   }
 
+  revokeAll(owner: string) {
+    for (const [id, row] of this.rows)
+      if (row.owner === owner) this.rows.delete(id);
+    return Promise.resolve();
+  }
+
   deleteExpired(now: Date) {
     for (const [id, row] of this.rows)
       if (row.expiresAt <= now) this.rows.delete(id);

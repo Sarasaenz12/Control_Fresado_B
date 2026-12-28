@@ -20,6 +20,10 @@ const toRecord = (row: ClientAccount): ClientAccountRecord => ({
   profile: row.profile as ClientData | null,
 });
 
+const isRepeated = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002';
+
 @Injectable()
 export class PrismaClientAccountRepository extends ClientAccountRepository {
   constructor(private readonly prisma: PrismaService) {
@@ -34,10 +38,7 @@ export class PrismaClientAccountRepository extends ClientAccountRepository {
         }),
       );
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      if (isRepeated(error)) {
         throw new Conflict(
           'Ya hay una cuenta con ese correo. Entra con tu contraseña.',
           'ACCOUNT_EXISTS',
@@ -48,12 +49,43 @@ export class PrismaClientAccountRepository extends ClientAccountRepository {
   }
 
   async link(id: string, clientId: string) {
-    return toRecord(
-      await this.prisma.clientAccount.update({
-        where: { id },
-        data: { clientId, profile: Prisma.DbNull },
-      }),
-    );
+    try {
+      return toRecord(
+        await this.prisma.clientAccount.update({
+          where: { id },
+          data: { clientId, profile: Prisma.DbNull },
+        }),
+      );
+    } catch (error) {
+      if (isRepeated(error)) {
+        throw new Conflict(
+          'Ese correo ya está unido a otra cuenta. Escríbenos y lo arreglamos.',
+          'CLIENT_ALREADY_LINKED',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async saveProfile(id: string, profile: ClientData) {
+    await this.prisma.clientAccount.update({
+      where: { id },
+      data: { profile: { ...profile } },
+    });
+  }
+
+  async markVerified(id: string, emailVerifiedAt: Date) {
+    await this.prisma.clientAccount.update({
+      where: { id },
+      data: { emailVerifiedAt },
+    });
+  }
+
+  async setPassword(id: string, passwordHash: string) {
+    await this.prisma.clientAccount.update({
+      where: { id },
+      data: { passwordHash },
+    });
   }
 
   async findByEmail(email: string) {

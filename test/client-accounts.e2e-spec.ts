@@ -1,4 +1,6 @@
 import type request from 'supertest';
+import { Mailer } from '../src/common/mail/mailer.js';
+import { RecordingMailer } from '../src/common/mail/testing/recording-mailer.js';
 import { PASSWORD, startE2eApp } from './helpers/e2e-app.js';
 
 const AUTH = '/api/portal/auth';
@@ -9,11 +11,14 @@ const doctor = {
   email: 'Doctora@Prueba.test',
   password: PASSWORD,
   name: 'Dra. Prueba',
+  type: 'DOCTOR',
   rethus: '1234567',
+  phone: '300 000 0000',
   acceptsDataPolicy: true,
 };
 
 describe('Client accounts (e2e)', () => {
+  const mailer = new RecordingMailer();
   let e2e: Awaited<ReturnType<typeof startE2eApp>>;
   let accessToken: string;
   let cookie: string;
@@ -24,7 +29,9 @@ describe('Client accounts (e2e)', () => {
     (res.headers['set-cookie'] as unknown as string[])[0]!;
 
   beforeAll(async () => {
-    e2e = await startE2eApp();
+    e2e = await startE2eApp([], (builder) =>
+      builder.overrideProvider(Mailer).useValue(mailer),
+    );
   });
   afterAll(() => e2e.close());
 
@@ -32,6 +39,8 @@ describe('Client accounts (e2e)', () => {
     const post = (body: object) => api().post(`${AUTH}/register`).send(body);
     await post({ ...doctor, acceptsDataPolicy: false }).expect(400);
     await post({ ...doctor, password: 'corta' }).expect(400);
+    await post({ ...doctor, phone: '' }).expect(400);
+    await post({ ...doctor, rethus: null }).expect(422);
   });
 
   it('registers, signs in at once and never returns the password', async () => {
@@ -43,7 +52,7 @@ describe('Client accounts (e2e)', () => {
       type: 'DOCTOR',
       rethus: '1234567',
       clinic: null,
-      phone: null,
+      phone: '300 000 0000',
     });
     expect(JSON.stringify(res.body)).not.toMatch(/hash|password|refresh/i);
     accessToken = res.body.accessToken as string;
@@ -107,6 +116,66 @@ describe('Client accounts (e2e)', () => {
     await refresh().expect(401);
   });
 
+  it('keeps the session of a client for 90 days', async () => {
+    const res = await api()
+      .post(`${AUTH}/login`)
+      .send({ email: doctor.email, password: doctor.password });
+    expect(cookieOf(res)).toMatch(/Max-Age=7776000/);
+  });
+
+  it('changes the contact data, never the type nor the ReTHUS', async () => {
+    const change = { name: 'Dra. Nueva', clinic: 'Demo', phone: '301' };
+    const res = await bearer(api().patch(ME), accessToken)
+      .send({ ...change, type: 'DENTAL_TECHNICIAN', rethus: null })
+      .expect(200);
+    expect(res.body).toMatchObject({
+      ...change,
+      type: 'DOCTOR',
+      rethus: '1234567',
+    });
+    const list = await e2e.asAdmin(api().get('/api/clients'));
+    expect(list.body).toMatchObject([change]);
+    await bearer(api().patch(ME), accessToken)
+      .send({ ...change, phone: '' })
+      .expect(400);
+  });
+
+  it('confirms the email with the link, once and only with its own session', async () => {
+    const [mail] = mailer.sent;
+    expect(mail).toMatchObject({ to: 'doctora@prueba.test' });
+    const token = mailer.lastToken();
+    const confirm = () => api().post(`${ME}/confirm-email`).send({ token });
+    await confirm().expect(401);
+    await bearer(api().post(`${ME}/confirm-email`), accessToken)
+      .send({ token: 'x'.repeat(43) })
+      .expect(422);
+    await bearer(confirm(), accessToken).expect(204);
+    await bearer(confirm(), accessToken).expect(204); // abrirlo dos veces no es un error
+    const me = await bearer(api().get(ME), accessToken);
+    expect(me.body.emailVerified).toBe(true);
+  });
+
+  it('changes a forgotten password, once, and closes the open sessions', async () => {
+    const login = (password: string) =>
+      api().post(`${AUTH}/login`).send({ email: doctor.email, password });
+    const session = cookieOf(await login(PASSWORD)).split(';')[0]!;
+    const forgot = (email: string) =>
+      api().post(`${AUTH}/forgot-password`).send({ email }).expect(204);
+    const before = mailer.sent.length;
+    await forgot('nadie@prueba.test');
+    await forgot(doctor.email);
+    await vi.waitFor(() => expect(mailer.sent).toHaveLength(before + 1));
+    const reset = () =>
+      api()
+        .post(`${AUTH}/reset-password`)
+        .send({ token: mailer.lastToken(), password: 'otra-clave-larga' });
+    await reset().expect(204);
+    await reset().expect(422);
+    await login(PASSWORD).expect(401);
+    await login('otra-clave-larga').expect(200);
+    await api().post(`${AUTH}/refresh`).set('Cookie', session).expect(401);
+  });
+
   it('keeps the account apart from an existing record with that email', async () => {
     await e2e
       .asAdmin(api().post('/api/clients'))
@@ -116,8 +185,25 @@ describe('Client accounts (e2e)', () => {
       .post(`${AUTH}/register`)
       .send({ ...doctor, email: 'f@p.test', name: 'Otra' })
       .expect(201);
-    expect(res.body.client).toMatchObject({ name: 'Otra', phone: null });
+    expect(res.body.client).toMatchObject({
+      name: 'Otra',
+      phone: '300 000 0000',
+    });
     const list = await e2e.asAdmin(api().get('/api/clients'));
     expect(list.body).toHaveLength(2);
+
+    // Al confirmar que el correo es suyo pasa a su ficha, sin perder lo que Camila tenía.
+    const token = res.body.accessToken as string;
+    await vi.waitFor(() => expect(mailer.sent.at(-1)!.to).toBe('f@p.test'));
+    await bearer(api().post(`${ME}/confirm-email`), token)
+      .send({ token: mailer.lastToken() })
+      .expect(204);
+    const me = await bearer(api().get(ME), token);
+    expect(me.body).toMatchObject({
+      name: 'Ficha',
+      phone: '999',
+      rethus: '1234567',
+      emailVerified: true,
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { NotFound } from '../../../common/errors/domain-error.js';
+import { Forbidden, NotFound } from '../../../common/errors/domain-error.js';
 import type { ClientData, ClientRecord } from '../domain/client.js';
 import { ClientRepository, type ClientPatch } from './client-repository.js';
 import { validClient } from './valid-client.js';
@@ -28,12 +28,22 @@ export class ClientsService {
     return this.clients.create(validClient(input));
   }
 
-  /** Se valida la ficha como queda, no solo lo que llega: el tipo y el ReTHUS dependen uno del otro. */
-  async update(id: string, patch: ClientPatch): Promise<ClientRecord> {
-    const next = { ...(await this.get(id)), ...patch };
-    return this.clients.update(id, {
-      ...validClient(next),
-      active: next.active,
-    });
+  /**
+   * Se valida la ficha como queda, no solo lo que llega: el tipo y el ReTHUS dependen uno del otro. `canReclassify`:
+   * deciden qué precios ve el cliente, así que los cambia solo Camila (Sara, 28-dic-2026).
+   */
+  async update(
+    id: string,
+    patch: ClientPatch,
+    { canReclassify }: { canReclassify: boolean },
+  ): Promise<ClientRecord> {
+    const current = await this.get(id);
+    const next = { ...current, ...patch };
+    const data = validClient(next);
+    const reclassified =
+      data.type !== current.type || data.rethus !== current.rethus;
+    if (reclassified && !canReclassify)
+      throw new Forbidden('Solo Camila cambia el tipo o el ReTHUS.');
+    return this.clients.update(id, { ...data, active: next.active });
   }
 }

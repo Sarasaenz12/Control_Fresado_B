@@ -19,6 +19,11 @@ export class InMemoryClients extends ClientRepository {
     return Promise.resolve(this.rows.get(id) ?? null);
   }
 
+  findByEmail(email: string) {
+    const found = [...this.rows.values()].find((c) => c.email === email);
+    return Promise.resolve(found ?? null);
+  }
+
   create(data: ClientData) {
     const codes = [...this.rows.values()].map((c) => c.code);
     return this.save({

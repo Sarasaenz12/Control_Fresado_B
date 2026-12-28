@@ -11,6 +11,8 @@ const AUTH_PATHS = [
   '/api/portal/auth/register',
   '/api/portal/auth/login',
   '/api/portal/auth/refresh',
+  '/api/portal/auth/forgot-password',
+  '/api/portal/auth/reset-password',
 ];
 
 /** ¿La URL pedida es de inicio o renovación de sesión? (ignora la query) */

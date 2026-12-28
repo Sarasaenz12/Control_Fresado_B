@@ -6,4 +6,9 @@ export {
 } from './application/clients-lookup.js';
 export { ClientsRegistry } from './application/clients-registry.js';
 export { validClient } from './application/valid-client.js';
-export type { ClientData, ClientRecord, ClientType } from './domain/client.js';
+export {
+  CLIENT_TYPES,
+  type ClientData,
+  type ClientRecord,
+  type ClientType,
+} from './domain/client.js';
