@@ -1,5 +1,9 @@
 import type { ClientType } from '../../clients/index.js';
-import type { PlacedWork } from '../../orders/index.js';
+import {
+  cleanAnswers,
+  type PlacedWork,
+  type WorkAnswers,
+} from '../../orders/index.js';
 import type { ProductView } from '../../products/index.js';
 
 /** Un procedimiento del carrito, como lo manda el catálogo. */
@@ -11,7 +15,7 @@ export interface OrderItem {
   quantity: number;
   color: string | null;
   /** Lo que respondió y no cabe en dientes ni color. */
-  details: string | null;
+  answers: WorkAnswers | null;
   /** El precio que vio el cliente; null = «A cotizar». */
   price: number | null;
 }
@@ -64,7 +68,7 @@ export function toWork(
       pieces: onTeeth && !isSupport ? teeth.length : item.quantity,
       teeth: onTeeth ? teeth.join(',') : null,
       color: item.color,
-      details: item.details,
+      answers: cleanAnswers(item.answers, item.color),
       unitPrice,
     },
   };

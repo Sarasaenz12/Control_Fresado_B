@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_WORKS } from '../application/orders.service.js';
 import { QUOTE_FILTERS } from '../application/order-repository.js';
+import { COLOR_PENDING, MOUNTINGS } from '../domain/work-answers.js';
 import { QUOTE_ANSWERS } from '../domain/quote.js';
 import {
   AUTHORIZATIONS,
@@ -29,6 +30,25 @@ export const listOrdersQuerySchema = z.object({
 });
 export type ListOrdersQueryDto = z.infer<typeof listOrdersQuerySchema>;
 
+/** Dientes definitivos en numeración FDI: del 11 al 18, 21 al 28, 31 al 38 y 41 al 48. */
+export const toothSchema = z
+  .int()
+  .refine((n) => /^[1-4][1-8]$/.test(String(n)), 'No es un número de diente.');
+
+/** Lo que se pregunta del trabajo y no cabe en dientes ni color. Todo es opcional. */
+export const answersSchema = z.object({
+  /** Va sobre diente, sobre implante o unos y otros (`BOTH`). */
+  mounting: z.enum(MOUNTINGS).optional(),
+  /** Solo con `BOTH`: cuáles van sobre implante. */
+  implantTeeth: z.array(toothSchema).max(32).optional(),
+  /** Falta el color: lo dice el cliente (`CLIENT`) o lo toma VANTIA. Con color no se guarda. */
+  colorPending: z.enum(COLOR_PENDING).optional(),
+  anodizing: z.string().trim().max(60).optional(),
+  /** Hora del laboratorio, sin zona: `2027-01-15T09:00`. */
+  preferredDate: z.iso.datetime({ local: true, precision: -1 }).optional(),
+  notes: z.string().trim().max(500).optional(),
+});
+
 export const workSchema = z.object({
   /** Largo del nombre de un producto: los procedimientos salen del catálogo. */
   workType: z.string().trim().min(1).max(120),
@@ -37,6 +57,7 @@ export const workSchema = z.object({
   /** Dientes como los dice la orden (`22,23`); opcional, no se completan. */
   teeth: z.string().trim().min(1).max(120).optional(),
   color: z.string().trim().min(1).max(60).optional(),
+  answers: answersSchema.nullable().optional(),
 });
 export type WorkDto = z.infer<typeof workSchema>;
 

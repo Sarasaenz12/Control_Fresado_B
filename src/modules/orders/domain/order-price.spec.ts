@@ -16,6 +16,7 @@ const work = (
   pieces: 1,
   teeth: null,
   color: null,
+  answers: null,
   authorization: 'AUTHORIZED',
   charge: charge && {
     unitPrice: null,

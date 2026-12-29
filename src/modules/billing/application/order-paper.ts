@@ -1,5 +1,6 @@
 import type { ClientSummary } from '../../clients/index.js';
 import {
+  describeAnswers,
   dueDay,
   priceOrder,
   workPrice,
@@ -66,7 +67,7 @@ export function orderPaper(
         name: p.workType,
         teeth: p.teeth,
         color: p.color,
-        details: p.details,
+        details: describeAnswers(p.answers),
         pieces: p.pieces,
         price: workPrice(p),
       })),

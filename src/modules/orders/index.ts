@@ -35,9 +35,16 @@ export { dueDay } from './domain/due-date.js';
 export { OrderRequestLookup } from './application/order-request-lookup.js';
 export { OrderListing } from './application/order-listing.js';
 export {
+  cleanAnswers,
+  describeAnswers,
+  type WorkAnswers,
+} from './domain/work-answers.js';
+export {
   answerQuoteSchema,
+  answersSchema,
   listOrdersQuerySchema,
   setQuoteSchema,
+  toothSchema,
   workSchema,
   type AnswerQuoteDto,
   type ListOrdersQueryDto,

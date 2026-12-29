@@ -575,8 +575,8 @@ model OrderProcedure {
   teeth         String?
   /// Color tal como lo dice la orden (`VITA B3`). Nulo = no informado.
   color         String?
-  /// Lo que el cliente respondió en el catálogo y no cabe en dientes ni color («Sobre implante: 12»).
-  details       String?
+  /// Lo que se pregunta del trabajo y no cabe en dientes ni color (`WorkAnswers`). Nulo = nada.
+  answers       Json?
   authorization Authorization @default(AUTHORIZED)
   /// Pesos por unidad, fijados el día en que se pidió. Nulo = a cotizar (`toQuote`) o sin precio registrado.
   unitPrice     Int?

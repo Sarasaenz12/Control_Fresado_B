@@ -40,6 +40,7 @@ import {
   STATUS_EVENTS,
   type StatusAction,
 } from '../domain/order-status.js';
+import { cleanAnswers } from '../domain/work-answers.js';
 import { startingAuthorization } from '../domain/quote.js';
 import { editableOrder, workOf } from './order-access.js';
 import { toView, type OrderView } from './order-view.js';
@@ -63,20 +64,25 @@ export interface CreateOrderInput {
 
 const clean = (text: string) => text.trim().replace(/\s+/g, ' ');
 
-const toWork = (w: WorkInput): Work => ({
-  workType: clean(w.workType),
-  pieces: w.pieces,
-  teeth: w.teeth ? clean(w.teeth) : null,
-  color: w.color ? clean(w.color) : null,
-});
+const toWork = (w: WorkInput): Work => {
+  const color = w.color ? clean(w.color) : null;
+  return {
+    workType: clean(w.workType),
+    pieces: w.pieces,
+    teeth: w.teeth ? clean(w.teeth) : null,
+    color,
+    answers: cleanAnswers(w.answers, color),
+  };
+};
 
 /** Solo lo que se escribe de un trabajo ya guardado. */
-const writtenWork = ({ workType, pieces, teeth, color }: Work): Work => ({
+const writtenWork = ({
   workType,
   pieces,
   teeth,
   color,
-});
+  answers,
+}: Work): Work => ({ workType, pieces, teeth, color, answers });
 
 /** Tope de trabajos de una orden, el mismo al crearla y al agregar. */
 export const MAX_WORKS = 50;

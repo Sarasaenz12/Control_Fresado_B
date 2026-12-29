@@ -34,7 +34,7 @@ const item = (over: Partial<OrderItem> = {}): OrderItem => ({
   teeth: [11, 21],
   quantity: 1,
   color: 'VITA A2',
-  details: 'Sobre diente',
+  answers: { mounting: 'TOOTH' },
   price: 255_000,
   ...over,
 });
@@ -49,7 +49,7 @@ describe('a cart item as a work', () => {
         pieces: 2,
         teeth: '11,21',
         color: 'VITA A2',
-        details: 'Sobre diente',
+        answers: { mounting: 'TOOTH' },
         unitPrice: 255_000,
       },
     });

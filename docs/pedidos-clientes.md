@@ -30,8 +30,11 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
 - **Enviar dos veces no crea dos órdenes**: `requestKey` identifica el envío.
 - **Paciente**: el nombre es obligatorio; la identificación solo si se pide el escaneo al paciente
   (`PATIENT_IDENTIFICATION_REQUIRED`). Sin marcar la autorización no se recibe, y queda como declarada por el cliente.
-- **Cada apoyo y cada toma de color es un procedimiento aparte.** Lo que no cabe en dientes ni color («Sobre implante:
-  12») va en `details`: lo ven recepción y el técnico, y sale en la orden de trabajo, no en la factura.
+- **Cada apoyo y cada toma de color es un procedimiento aparte.** Lo que no cabe en dientes ni color (sobre diente o
+  implante, color por confirmar, anodizado, día del escaneo, indicaciones) va en `answers`, respuesta por respuesta.
+  Recepción y Camila lo cambian en la orden como cualquier otro dato del trabajo, y también lo escriben en las hechas a
+  mano; nada es obligatorio. `details` es lo mismo en una línea: lo ven recepción, el técnico y el cliente, y sale en la
+  orden de trabajo, no en la factura.
 - **Archivos**: suben después de crear la orden, con los límites de siempre. El técnico los ve con nombre neutro.
 - **Correo**: resumen con precios y cómo pagar, una sola vez y sin el paciente. Si falla, la orden ya entró. Mientras no
   haya dominio queda en `outbox/`.
