@@ -1,6 +1,6 @@
 import type { InvoiceView } from '../../billing/index.js';
 import type { OrderView } from '../../orders/index.js';
-import type { PaymentView } from '../../payments/index.js';
+import type { ClientReceiptView, PaymentView } from '../../payments/index.js';
 import type { WorkProgress } from '../../production/index.js';
 import { MyOrdersService } from './my-orders.service.js';
 
@@ -74,11 +74,27 @@ const invoice = (version: number): InvoiceView => ({
   issuedAt: '2026-12-28T16:00:00.000Z',
 });
 
+const receipt = (
+  id: string,
+  over: Partial<ClientReceiptView> = {},
+): ClientReceiptView => ({
+  id,
+  name: 'pago.png',
+  mimeType: 'image/png',
+  sentAt: '2026-12-29T15:00:00.000Z',
+  state: 'WAITING',
+  rejection: null,
+  ...over,
+});
+
 const setup = (
   orders: OrderView[] = [order()],
   states: Record<string, WorkProgress['state']> = {},
   invoices: InvoiceView[] = [],
+  receipts: ClientReceiptView[] = [],
 ) => {
+  const answer = vi.fn(() => Promise.resolve());
+  const send = vi.fn(() => Promise.resolve(receipt('r9')));
   const list = vi.fn(
     ({ clientId, ids }: { clientId?: string; ids?: string[] }) => {
       const items = orders.filter(
@@ -151,8 +167,10 @@ const setup = (
         ]),
     },
     { listInvoices: () => Promise.resolve(invoices), invoiceFile },
+    { list: () => Promise.resolve(receipts), send },
+    { answer },
   );
-  return { service, list, invoiceFile };
+  return { service, list, invoiceFile, answer, send };
 };
 const page = { limit: 20, offset: 0 };
 
@@ -266,5 +284,89 @@ describe('MyOrdersService', () => {
     ])
       await expect(ask).rejects.toMatchObject({ code: 'ORDER_NOT_FOUND' });
     expect(invoiceFile).not.toHaveBeenCalled();
+  });
+
+  it('shows the receipts that are not a payment yet, never who reviewed them', async () => {
+    const { service } = setup(
+      [order()],
+      {},
+      [],
+      [
+        receipt('r1'),
+        receipt('r2', { state: 'RECORDED' }),
+        receipt('r3', {
+          state: 'REJECTED',
+          rejection: { at: '', by: 'Leidy', reason: 'No se lee' },
+        }),
+      ],
+    );
+    const { receipts } = await service.get('account', 'o1');
+    expect(receipts.map((r) => [r.id, r.rejection])).toEqual([
+      ['r1', null],
+      ['r3', 'No se lee'],
+    ]);
+    expect(JSON.stringify(receipts)).not.toContain('Leidy');
+  });
+
+  it('sends a receipt only for an own order', async () => {
+    const file = { name: 'pago.png', bytes: Buffer.from('x') };
+    const { service, send } = setup([order({ clientId: 'c2' })]);
+    await expect(
+      service.sendReceipt('account', 'o1', file),
+    ).rejects.toMatchObject({ code: 'ORDER_NOT_FOUND' });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  describe('answering a quote', () => {
+    const quoted = work('w1', { quote: 'AWAITING_ANSWER' });
+    const accept = { answer: 'ACCEPTED', amount: 260_000 } as const;
+    const prime = (over: Partial<OrderView> = {}) =>
+      order({ priority: 'PRIME', procedures: [quoted], ...over });
+
+    it('answers in the name of the client, with the amount they saw', async () => {
+      const { service, answer } = setup([prime()]);
+      await service.answerQuote('account', 'o1', 'w1', accept);
+      expect(answer).toHaveBeenCalledWith(
+        { orderId: 'o1', procedureId: 'w1', changedById: null },
+        { answer: 'ACCEPTED' },
+      );
+    });
+
+    it.each([
+      ['another amount', prime(), { ...accept, amount: 1 }, 'QUOTE_CHANGED'],
+      ['no quote', order(), accept, 'QUOTE_NOT_WAITING'],
+      [
+        'a cancelled order',
+        prime({ cancellation: { at: '', reason: 'No va' } }),
+        accept,
+        'ORDER_CANCELLED',
+      ],
+      ['other client', prime({ clientId: 'c2' }), accept, 'ORDER_NOT_FOUND'],
+    ])('refuses with %s', async (_, theOrder, input, code) => {
+      const { service, answer } = setup([theOrder]);
+      await expect(
+        service.answerQuote('account', 'o1', 'w1', input),
+      ).rejects.toMatchObject({ code });
+      expect(answer).not.toHaveBeenCalled();
+    });
+
+    it('a started work can be accepted, not refused', async () => {
+      const { service, answer } = setup([prime()], { w1: 'IN_PRODUCTION' });
+      await expect(
+        service.answerQuote('account', 'o1', 'w1', {
+          ...accept,
+          answer: 'REJECTED',
+        }),
+      ).rejects.toMatchObject({ code: 'QUOTE_ALREADY_STARTED' });
+      await service.answerQuote('account', 'o1', 'w1', accept);
+      expect(answer).toHaveBeenCalledOnce();
+    });
+
+    it('a work of another order does not exist', async () => {
+      const { service } = setup([prime()]);
+      await expect(
+        service.answerQuote('account', 'o1', 'otro', accept),
+      ).rejects.toMatchObject({ code: 'PROCEDURE_NOT_FOUND' });
+    });
   });
 });

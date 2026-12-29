@@ -275,6 +275,116 @@ describe('Client orders (e2e)', () => {
     expect(pdf.headers['content-type']).toBe('application/pdf');
   });
 
+  it('a receipt waits until reception records the payment or says why not', async () => {
+    const mine = `/api/portal/me/orders/${orderId}`;
+    const staff = `/api/orders/${orderId}`;
+    const send = (token: string, bytes = PIXEL) =>
+      as(token, api().post(`${mine}/receipts`)).attach(
+        'file',
+        bytes,
+        'Paciente.png',
+      );
+    await send(other).expect(404);
+    await send(doctor, SCAN).expect(422);
+    const first = (await send(doctor).expect(201)).body.id as string;
+    const second = (await send(doctor).expect(201)).body.id as string;
+    await e2e.asTech(api().get(`${staff}/client-receipts`)).expect(403);
+    const waiting = await e2e
+      .asAdmin(api().get('/api/payments/TO_REVIEW/orders'))
+      .expect(200);
+    expect(waiting.body.items).toMatchObject([{ number: 'D001' }]);
+    const file = await e2e
+      .asAdmin(api().get(`${staff}/client-receipts/${first}/file`))
+      .expect(200);
+    expect(file.body).toEqual(PIXEL);
+
+    const pay = () =>
+      e2e.asAdmin(api().post(`${staff}/payments`)).send({
+        amount: 100_000,
+        paidOn: '2026-12-02',
+        method: 'TRANSFER',
+        clientReceiptId: first,
+      });
+    expect((await pay().expect(201)).body.receipt).toEqual({
+      name: 'Paciente.png',
+      mimeType: 'image/png',
+    });
+    expect((await pay().expect(409)).body.code).toBe(
+      'RECEIPT_ALREADY_REVIEWED',
+    );
+    const reject = (id: string) =>
+      e2e
+        .asAdmin(api().post(`${staff}/client-receipts/${id}/reject`))
+        .send({ reason: 'No se lee el valor' });
+    await reject(first).expect(409);
+    await reject(second).expect(200);
+
+    const seen = await as(doctor, api().get(mine)).expect(200);
+    expect(seen.body.due).toBe(400_000);
+    expect(seen.body.receipts).toMatchObject([
+      { id: second, rejection: 'No se lee el valor' },
+    ]);
+    const counts = await e2e
+      .asAdmin(api().get('/api/payments/counts'))
+      .expect(200);
+    expect(counts.body.TO_REVIEW).toBe(0);
+  });
+
+  it('holds only a few receipts at a time', async () => {
+    const send = () =>
+      as(doctor, api().post(`/api/portal/me/orders/${orderId}/receipts`))
+        .attach('file', PIXEL, 'pago.png')
+        .then((r) => r.status);
+    const sent = await Promise.all(Array.from({ length: 6 }, send));
+    expect(sent.filter((s) => s === 201)).toHaveLength(5);
+    expect(sent.filter((s) => s === 409)).toHaveLength(1);
+  });
+
+  it('the client answers a quote at the value they saw', async () => {
+    const created = await as(doctor, api().get('/api/portal/me/orders'));
+    const id = created.body.items.find(
+      (o: { number: string }) => o.number === 'D002',
+    ).id as string;
+    const mine = `/api/portal/me/orders/${id}`;
+    const work = await e2e.prisma.orderProcedure.findFirstOrThrow({
+      where: { orderId: id },
+    });
+    await e2e.prisma.orderProcedure.update({
+      where: { id: work.id },
+      data: {
+        unitPrice: 100_000,
+        toQuote: true,
+        quoted: true,
+        authorization: 'PENDING_QUOTE',
+      },
+    });
+    const answer = (token: string, amount: number) =>
+      as(token, api().post(`${mine}/works/${work.id}/quote`)).send({
+        answer: 'ACCEPTED',
+        amount,
+      });
+    const { quote } = (await as(doctor, api().get(mine))).body.works[0];
+    expect(quote).toEqual({ amount: 260_000 });
+    await answer(other, 260_000).expect(404);
+    await answer(doctor, 200_000).expect(409);
+    await answer(doctor, 260_000).expect(204);
+    await answer(doctor, 260_000).expect(422);
+
+    const seen = await as(doctor, api().get(mine)).expect(200);
+    expect(seen.body).toMatchObject({ total: 260_000, totalIsFinal: true });
+    const change = await e2e.prisma.authorizationChange.findFirstOrThrow({
+      where: { procedureId: work.id },
+    });
+    expect(change).toMatchObject({
+      toStatus: 'AUTHORIZED',
+      changedById: null,
+    });
+    const log = await e2e.prisma.auditEntry.findFirstOrThrow({
+      where: { entityId: id, action: 'ORDER_QUOTE_ANSWERED' },
+    });
+    expect(log.after).toMatchObject({ answer: 'ACCEPTED', origin: 'CATALOG' });
+  });
+
   it('the log says it came from the catalog, never who the patient is', async () => {
     const log = await e2e.prisma.auditEntry.findMany({
       where: { entityId: orderId },

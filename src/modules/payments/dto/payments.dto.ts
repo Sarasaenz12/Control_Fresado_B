@@ -10,11 +10,14 @@ export const recordPaymentSchema = z.object({
   method: z.enum(PAYMENT_METHODS),
   /** Nequi, banco o número del comprobante. Obligatoria en `OTHER`. */
   reference: z.string().max(120).optional(),
+  /** Comprobante que subió el cliente: queda como el del abono. */
+  clientReceiptId: z.uuid().optional(),
 });
 export type RecordPaymentDto = z.infer<typeof recordPaymentSchema>;
 
-export const voidPaymentSchema = z.object({
+/** Motivo de anular un abono o de no aceptar un comprobante. */
+export const reviewReasonSchema = z.object({
   /** Obligatorio, de 3 a 200 caracteres (lo valida el servicio). */
   reason: z.string().max(400),
 });
-export type VoidPaymentDto = z.infer<typeof voidPaymentSchema>;
+export type ReviewReasonDto = z.infer<typeof reviewReasonSchema>;

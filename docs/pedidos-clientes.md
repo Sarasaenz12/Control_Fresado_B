@@ -5,15 +5,17 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
 
 ## Rutas
 
-| Ruta                                    | Quién                     | Qué hace                                           |
-| --------------------------------------- | ------------------------- | -------------------------------------------------- |
-| `POST /api/portal/orders`               | Cliente                   | Envía el pedido y devuelve número, entrega y total |
-| `POST /api/portal/orders/:id/files`     | Cliente, solo sus pedidos | Sube un escaneo o una foto                         |
-| `GET /api/portal/me/orders`             | Cliente                   | Sus pedidos, los más recientes primero             |
-| `GET /api/portal/me/orders/:id`         | Cliente, solo sus pedidos | Avance, pagos, paciente, archivos y factura        |
-| `GET /api/portal/me/orders/:id/invoice` | Cliente, solo sus pedidos | PDF de la última factura                           |
-| `GET /api/portal/me/contact`            | Cliente                   | Contacto de VANTIA y llave para transferir         |
-| `GET /api/portal/transfer-qr`           | Público                   | Imagen del QR (el correo la muestra sin sesión)    |
+| Ruta                                                 | Quién                     | Qué hace                                           |
+| ---------------------------------------------------- | ------------------------- | -------------------------------------------------- |
+| `POST /api/portal/orders`                            | Cliente                   | Envía el pedido y devuelve número, entrega y total |
+| `POST /api/portal/orders/:id/files`                  | Cliente, solo sus pedidos | Sube un escaneo o una foto                         |
+| `GET /api/portal/me/orders`                          | Cliente                   | Sus pedidos, los más recientes primero             |
+| `GET /api/portal/me/orders/:id`                      | Cliente, solo sus pedidos | Avance, pagos, paciente, archivos y factura        |
+| `GET /api/portal/me/orders/:id/invoice`              | Cliente, solo sus pedidos | PDF de la última factura                           |
+| `POST /api/portal/me/orders/:id/receipts`            | Cliente, solo sus pedidos | Sube el comprobante de un pago                     |
+| `POST /api/portal/me/orders/:id/works/:workId/quote` | Cliente, solo sus pedidos | Acepta o no una cotización                         |
+| `GET /api/portal/me/contact`                         | Cliente                   | Contacto de VANTIA y llave para transferir         |
+| `GET /api/portal/transfer-qr`                        | Público                   | Imagen del QR (el correo la muestra sin sesión)    |
 
 ## Reglas
 
@@ -43,7 +45,11 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
 - Ve el texto de «Falta información» y el motivo de la cancelación **tal como los escribió VANTIA**.
 - **No ve** quién la hace, quién anotó un abono, los abonos anulados, el motivo de un descuento ni los enlaces al Drive.
 - **Saldo**: si solo el formulario dice que pagó una parte, `due` es `null`, porque no se sabe cuánto falta.
-- **Cotización**: mientras espera su respuesta, `quote.amount` es lo que pagaría, con Prime.
+- **Cotización**: mientras espera su respuesta, `quote.amount` es lo que pagaría, con Prime. Al
+  responder manda ese valor: si VANTIA lo cambió, `QUOTE_CHANGED` y lo mira de nuevo. Si el trabajo ya se empezó puede
+  aceptarla, no rechazarla (`QUOTE_ALREADY_STARTED`). Queda sin trabajador (`changedById` nulo) y con origen `CATALOG`.
+- **Comprobantes**: sube la foto o el PDF y ve si está en revisión o por qué no sirvió. El abono lo anota VANTIA (ver
+  [pagos](pagos.md)); al anotarlo sale en sus pagos.
 - **Archivos que faltan**: se suben con la misma ruta del pedido, mientras la orden no esté cancelada.
 
 ## Configuración

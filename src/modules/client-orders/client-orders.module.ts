@@ -18,7 +18,15 @@ import {
   OrdersLookup,
   OrdersModule,
 } from '../orders/index.js';
-import { PaymentsModule, PaymentsService } from '../payments/index.js';
+import {
+  OrderTrackingModule,
+  QuotingService,
+} from '../order-tracking/index.js';
+import {
+  ClientReceiptsService,
+  PaymentsModule,
+  PaymentsService,
+} from '../payments/index.js';
 import { ProductionLookup, ProductionModule } from '../production/index.js';
 import { ProductShelf, ProductsModule } from '../products/index.js';
 import { ClientOrdersService } from './application/client-orders.service.js';
@@ -40,6 +48,7 @@ const logger = new Logger('ClientOrders');
     BillingModule,
     PaymentsModule,
     ProductionModule,
+    OrderTrackingModule,
   ],
   controllers: [ClientOrdersController, MyOrdersController],
   providers: [
@@ -52,6 +61,8 @@ const logger = new Logger('ClientOrders');
         ProductionLookup,
         PaymentsService,
         PapersService,
+        ClientReceiptsService,
+        QuotingService,
       ],
       useFactory: (...deps: ConstructorParameters<typeof MyOrdersService>) =>
         new MyOrdersService(...deps),

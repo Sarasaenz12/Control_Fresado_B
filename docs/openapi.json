@@ -24,10 +24,7 @@
                     "maxLength": 200
                   }
                 },
-                "required": [
-                  "email",
-                  "password"
-                ]
+                "required": ["email", "password"]
               }
             }
           }
@@ -38,9 +35,7 @@
           }
         },
         "summary": "Inicia sesión con correo y contraseña",
-        "tags": [
-          "auth"
-        ]
+        "tags": ["auth"]
       }
     },
     "/api/auth/refresh": {
@@ -53,9 +48,7 @@
           }
         },
         "summary": "Renueva la sesión con la cookie de refresco",
-        "tags": [
-          "auth"
-        ]
+        "tags": ["auth"]
       }
     },
     "/api/auth/logout": {
@@ -68,9 +61,7 @@
           }
         },
         "summary": "Cierra la sesión: la revoca en el servidor y borra la cookie",
-        "tags": [
-          "auth"
-        ]
+        "tags": ["auth"]
       }
     },
     "/api/users": {
@@ -83,9 +74,7 @@
           }
         },
         "summary": "Lista los usuarios",
-        "tags": [
-          "users"
-        ]
+        "tags": ["users"]
       },
       "post": {
         "operationId": "UsersController_create",
@@ -110,11 +99,7 @@
                   },
                   "role": {
                     "type": "string",
-                    "enum": [
-                      "ADMIN",
-                      "RECEPTION",
-                      "TECHNICIAN"
-                    ]
+                    "enum": ["ADMIN", "RECEPTION", "TECHNICIAN"]
                   },
                   "password": {
                     "type": "string",
@@ -122,12 +107,7 @@
                     "maxLength": 72
                   }
                 },
-                "required": [
-                  "email",
-                  "name",
-                  "role",
-                  "password"
-                ]
+                "required": ["email", "name", "role", "password"]
               }
             }
           }
@@ -138,9 +118,7 @@
           }
         },
         "summary": "Crea un usuario",
-        "tags": [
-          "users"
-        ]
+        "tags": ["users"]
       }
     },
     "/api/users/{id}": {
@@ -164,9 +142,7 @@
           }
         },
         "summary": "Consulta un usuario",
-        "tags": [
-          "users"
-        ]
+        "tags": ["users"]
       },
       "patch": {
         "operationId": "UsersController_update",
@@ -196,11 +172,7 @@
                   },
                   "role": {
                     "type": "string",
-                    "enum": [
-                      "ADMIN",
-                      "RECEPTION",
-                      "TECHNICIAN"
-                    ]
+                    "enum": ["ADMIN", "RECEPTION", "TECHNICIAN"]
                   },
                   "active": {
                     "type": "boolean"
@@ -216,9 +188,7 @@
           }
         },
         "summary": "Edita nombre, rol o activa/desactiva un usuario",
-        "tags": [
-          "users"
-        ]
+        "tags": ["users"]
       }
     },
     "/api/users/{id}/password": {
@@ -249,9 +219,7 @@
                     "maxLength": 72
                   }
                 },
-                "required": [
-                  "password"
-                ]
+                "required": ["password"]
               }
             }
           }
@@ -262,9 +230,7 @@
           }
         },
         "summary": "Define una contraseña nueva para el usuario",
-        "tags": [
-          "users"
-        ]
+        "tags": ["users"]
       }
     },
     "/api/inventory/catalogs/{kind}": {
@@ -301,10 +267,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             }
           }
         ],
@@ -314,9 +277,7 @@
           }
         },
         "summary": "Lista un catálogo (materials, brands, disc-types, colors, suppliers)",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       },
       "post": {
         "operationId": "CatalogsController_create",
@@ -350,9 +311,7 @@
                     "maxLength": 60
                   }
                 },
-                "required": [
-                  "name"
-                ]
+                "required": ["name"]
               }
             }
           }
@@ -363,9 +322,7 @@
           }
         },
         "summary": "Agrega un elemento al catálogo",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/catalogs/{kind}/{id}": {
@@ -424,9 +381,7 @@
           }
         },
         "summary": "Renombra o activa/desactiva un elemento",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/references": {
@@ -479,10 +434,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             }
           }
         ],
@@ -492,9 +444,7 @@
           }
         },
         "summary": "Lista las referencias (filtros por material, marca, tipo y color)",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       },
       "post": {
         "operationId": "ReferencesController_create",
@@ -567,9 +517,7 @@
           }
         },
         "summary": "Crea una referencia (la combinación debe ser única)",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/references/{id}": {
@@ -593,9 +541,7 @@
           }
         },
         "summary": "Consulta una referencia",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       },
       "patch": {
         "operationId": "ReferencesController_update",
@@ -644,9 +590,7 @@
           }
         },
         "summary": "Edita stock mínimo y código, o desactiva la referencia",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/intakes": {
@@ -659,9 +603,7 @@
           }
         },
         "summary": "Lista los ingresos, el más reciente primero",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       },
       "post": {
         "operationId": "IntakesController_create",
@@ -705,19 +647,11 @@
                           "maximum": 1000
                         }
                       },
-                      "required": [
-                        "referenceId",
-                        "quantity"
-                      ]
+                      "required": ["referenceId", "quantity"]
                     }
                   }
                 },
-                "required": [
-                  "supplier",
-                  "invoiceNumber",
-                  "date",
-                  "items"
-                ]
+                "required": ["supplier", "invoiceNumber", "date", "items"]
               }
             }
           }
@@ -728,9 +662,7 @@
           }
         },
         "summary": "Registra un ingreso: crea un disco disponible por unidad (proveedor nuevo se agrega al catálogo)",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/intakes/{id}": {
@@ -754,9 +686,7 @@
           }
         },
         "summary": "Consulta un ingreso con sus líneas",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/intakes/{id}/attachment": {
@@ -796,9 +726,7 @@
           }
         },
         "summary": "Sube o reemplaza el documento (PDF/PNG/JPEG), campo «file»",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       },
       "get": {
         "operationId": "IntakeAttachmentsController_download",
@@ -820,9 +748,7 @@
           }
         },
         "summary": "Descarga el documento del ingreso",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       },
       "delete": {
         "operationId": "IntakeAttachmentsController_remove",
@@ -844,9 +770,7 @@
           }
         },
         "summary": "Quita el documento (el ingreso se conserva)",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/stock": {
@@ -899,10 +823,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             }
           }
         ],
@@ -912,9 +833,7 @@
           }
         },
         "summary": "Existencias por referencia (disponibles, en uso, retirados) con aviso de stock bajo",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/stock/minimum": {
@@ -927,9 +846,7 @@
           }
         },
         "summary": "Mínimo general: el de las referencias sin uno propio",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       },
       "put": {
         "operationId": "StockController_setMinimum",
@@ -948,9 +865,7 @@
                     "maximum": 100000
                   }
                 },
-                "required": [
-                  "minStock"
-                ]
+                "required": ["minStock"]
               }
             }
           }
@@ -961,9 +876,7 @@
           }
         },
         "summary": "Cambia el mínimo general (null lo quita)",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/import/preview": {
@@ -986,10 +899,7 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "date",
-                  "mappings"
-                ]
+                "required": ["date", "mappings"]
               }
             }
           }
@@ -1000,9 +910,7 @@
           }
         },
         "summary": "Vista previa de la importación: qué se crearía y qué queda en revisión. No escribe nada",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/inventory/import/apply": {
@@ -1026,16 +934,10 @@
                   },
                   "confirm": {
                     "type": "string",
-                    "enum": [
-                      "true"
-                    ]
+                    "enum": ["true"]
                   }
                 },
-                "required": [
-                  "date",
-                  "mappings",
-                  "confirm"
-                ]
+                "required": ["date", "mappings", "confirm"]
               }
             }
           }
@@ -1046,9 +948,7 @@
           }
         },
         "summary": "Aplica la importación (exige confirm=true). Reimportar el mismo archivo no duplica",
-        "tags": [
-          "inventory"
-        ]
+        "tags": ["inventory"]
       }
     },
     "/api/discs": {
@@ -1061,12 +961,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "AVAILABLE",
-                "IN_USE",
-                "RETIRED",
-                "DELETED"
-              ]
+              "enum": ["AVAILABLE", "IN_USE", "RETIRED", "DELETED"]
             }
           },
           {
@@ -1085,10 +980,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "enum": ["true", "false"]
             }
           }
         ],
@@ -1098,9 +990,7 @@
           }
         },
         "summary": "Lista discos (filtros: estado, referencia, sin número)",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/next-number": {
@@ -1113,11 +1003,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "NUMERIC",
-                "PM",
-                "J"
-              ]
+              "enum": ["NUMERIC", "PM", "J"]
             }
           }
         ],
@@ -1127,9 +1013,7 @@
           }
         },
         "summary": "Sugiere el siguiente número de una serie (NUMERIC #, PM PM##, J J##)",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/number-availability": {
@@ -1142,11 +1026,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "NUMERIC",
-                "PM",
-                "J"
-              ]
+              "enum": ["NUMERIC", "PM", "J"]
             }
           },
           {
@@ -1166,9 +1046,7 @@
           }
         },
         "summary": "Dice si un número está libre, lo tiene otro disco (TAKEN) o quedó quemado (BURNED)",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/{id}": {
@@ -1192,9 +1070,7 @@
           }
         },
         "summary": "Consulta un disco",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/{id}/history": {
@@ -1218,9 +1094,7 @@
           }
         },
         "summary": "Ficha del disco: el ingreso del que salió (proveedor, factura, fecha) y sus periodos de uso, los más recientes primero",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/historical": {
@@ -1241,11 +1115,7 @@
                     "properties": {
                       "series": {
                         "type": "string",
-                        "enum": [
-                          "NUMERIC",
-                          "PM",
-                          "J"
-                        ]
+                        "enum": ["NUMERIC", "PM", "J"]
                       },
                       "sequence": {
                         "type": "integer",
@@ -1253,10 +1123,7 @@
                         "maximum": 999999
                       }
                     },
-                    "required": [
-                      "series",
-                      "sequence"
-                    ]
+                    "required": ["series", "sequence"]
                   },
                   "code": {
                     "default": null,
@@ -1271,17 +1138,11 @@
                   },
                   "area": {
                     "type": "string",
-                    "enum": [
-                      "LAB",
-                      "CLINIC"
-                    ]
+                    "enum": ["LAB", "CLINIC"]
                   },
                   "status": {
                     "type": "string",
-                    "enum": [
-                      "IN_USE",
-                      "RETIRED"
-                    ]
+                    "enum": ["IN_USE", "RETIRED"]
                   },
                   "deliveredOn": {
                     "default": null,
@@ -1305,11 +1166,7 @@
                     "maxLength": 500
                   }
                 },
-                "required": [
-                  "referenceId",
-                  "area",
-                  "status"
-                ]
+                "required": ["referenceId", "area", "status"]
               }
             }
           }
@@ -1320,9 +1177,7 @@
           }
         },
         "summary": "Registra un disco que ya estaba en uso o retirado antes de Vantia, sin ingreso; no suma existencias",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/{id}/number": {
@@ -1349,11 +1204,7 @@
                 "properties": {
                   "series": {
                     "type": "string",
-                    "enum": [
-                      "NUMERIC",
-                      "PM",
-                      "J"
-                    ]
+                    "enum": ["NUMERIC", "PM", "J"]
                   },
                   "sequence": {
                     "type": "integer",
@@ -1361,10 +1212,7 @@
                     "maximum": 999999
                   }
                 },
-                "required": [
-                  "series",
-                  "sequence"
-                ]
+                "required": ["series", "sequence"]
               }
             }
           }
@@ -1375,9 +1223,7 @@
           }
         },
         "summary": "Asigna el número (serie + secuencia) a un disco disponible sin número",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/{id}/number/correction": {
@@ -1404,11 +1250,7 @@
                 "properties": {
                   "series": {
                     "type": "string",
-                    "enum": [
-                      "NUMERIC",
-                      "PM",
-                      "J"
-                    ]
+                    "enum": ["NUMERIC", "PM", "J"]
                   },
                   "sequence": {
                     "type": "integer",
@@ -1421,11 +1263,7 @@
                     "maxLength": 500
                   }
                 },
-                "required": [
-                  "series",
-                  "sequence",
-                  "reason"
-                ]
+                "required": ["series", "sequence", "reason"]
               }
             }
           }
@@ -1436,9 +1274,7 @@
           }
         },
         "summary": "Corrige el número (motivo obligatorio): va a un número libre y el anterior queda quemado",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/{id}/historical-code": {
@@ -1469,9 +1305,7 @@
                     "maxLength": 40
                   }
                 },
-                "required": [
-                  "code"
-                ]
+                "required": ["code"]
               }
             }
           }
@@ -1482,9 +1316,7 @@
           }
         },
         "summary": "Pone o quita el código histórico (etiqueta antigua fuera de las series; única, no cuenta en ningún contador)",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/{id}/delivery": {
@@ -1515,9 +1347,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
-                "required": [
-                  "recipientId"
-                ]
+                "required": ["recipientId"]
               }
             }
           }
@@ -1528,9 +1358,7 @@
           }
         },
         "summary": "Entrega el disco a un técnico: disponible → en uso y abre el periodo de uso (quién, cuándo, a quién)",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/discs/{id}/return": {
@@ -1562,16 +1390,10 @@
                   },
                   "outcome": {
                     "type": "string",
-                    "enum": [
-                      "EXHAUSTED",
-                      "REUSABLE"
-                    ]
+                    "enum": ["EXHAUSTED", "REUSABLE"]
                   }
                 },
-                "required": [
-                  "endDate",
-                  "outcome"
-                ]
+                "required": ["endDate", "outcome"]
               }
             }
           }
@@ -1582,9 +1404,7 @@
           }
         },
         "summary": "Registra la devolución (fecha final obligatoria): agotado → retirado; reutilizable → disponible con el mismo número",
-        "tags": [
-          "discs"
-        ]
+        "tags": ["discs"]
       }
     },
     "/api/orders/sync": {
@@ -1597,9 +1417,7 @@
           }
         },
         "summary": "Sincroniza las órdenes nuevas desde el Sheet (idempotente: reintentar no duplica). Devuelve el resumen",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders": {
@@ -1612,10 +1430,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "LAB",
-                "CLINIC"
-              ]
+              "enum": ["LAB", "CLINIC"]
             }
           },
           {
@@ -1624,10 +1439,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "NORMAL",
-                "PRIME"
-              ]
+              "enum": ["NORMAL", "PRIME"]
             }
           },
           {
@@ -1636,11 +1448,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "AUTHORIZED",
-                "PENDING_QUOTE",
-                "REJECTED"
-              ]
+              "enum": ["AUTHORIZED", "PENDING_QUOTE", "REJECTED"]
             }
           },
           {
@@ -1649,9 +1457,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "WAITING"
-              ]
+              "enum": ["WAITING"]
             }
           },
           {
@@ -1711,10 +1517,7 @@
             "schema": {
               "default": "recent",
               "type": "string",
-              "enum": [
-                "recent",
-                "urgency"
-              ]
+              "enum": ["recent", "urgency"]
             }
           },
           {
@@ -1746,9 +1549,7 @@
           }
         },
         "summary": "Lista órdenes, las más recientes primero o, con sort=urgency, Prime primero y luego las más antiguas (filtros: área, prioridad, autorización, número, cliente, ficha del cliente, fechas de recepción; paginada)",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       },
       "post": {
         "operationId": "OrdersController_create",
@@ -1777,17 +1578,11 @@
                   },
                   "area": {
                     "type": "string",
-                    "enum": [
-                      "LAB",
-                      "CLINIC"
-                    ]
+                    "enum": ["LAB", "CLINIC"]
                   },
                   "priority": {
                     "type": "string",
-                    "enum": [
-                      "NORMAL",
-                      "PRIME"
-                    ]
+                    "enum": ["NORMAL", "PRIME"]
                   },
                   "procedures": {
                     "minItems": 1,
@@ -1817,18 +1612,11 @@
                           "maxLength": 60
                         }
                       },
-                      "required": [
-                        "workType",
-                        "pieces"
-                      ]
+                      "required": ["workType", "pieces"]
                     }
                   }
                 },
-                "required": [
-                  "number",
-                  "area",
-                  "procedures"
-                ]
+                "required": ["number", "area", "procedures"]
               }
             }
           }
@@ -1839,9 +1627,7 @@
           }
         },
         "summary": "Crea una orden a mano (el área es obligatoria; los procedimientos nacen autorizados)",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}": {
@@ -1865,9 +1651,7 @@
           }
         },
         "summary": "Una orden con sus procedimientos",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/procedures/{procedureId}/authorization": {
@@ -1904,16 +1688,10 @@
                 "properties": {
                   "authorization": {
                     "type": "string",
-                    "enum": [
-                      "AUTHORIZED",
-                      "PENDING_QUOTE",
-                      "REJECTED"
-                    ]
+                    "enum": ["AUTHORIZED", "PENDING_QUOTE", "REJECTED"]
                   }
                 },
-                "required": [
-                  "authorization"
-                ]
+                "required": ["authorization"]
               }
             }
           }
@@ -1924,9 +1702,7 @@
           }
         },
         "summary": "Autoriza, deja pendiente de cotización o rechaza un procedimiento (solo Camila, con rastro de quién y cuándo)",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/procedures/{procedureId}/units": {
@@ -1968,9 +1744,7 @@
                     "maximum": 999
                   }
                 },
-                "required": [
-                  "units"
-                ]
+                "required": ["units"]
               }
             }
           }
@@ -1981,9 +1755,7 @@
           }
         },
         "summary": "Corrige la cantidad que se cobra de un trabajo (no el precio), con rastro; null vuelve a la calculada",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/procedures/{procedureId}/price": {
@@ -2024,9 +1796,7 @@
                     "maximum": 1000000000
                   }
                 },
-                "required": [
-                  "unitPrice"
-                ]
+                "required": ["unitPrice"]
               }
             }
           }
@@ -2037,9 +1807,7 @@
           }
         },
         "summary": "Pone el precio de un trabajo que no lo tiene, con rastro; el ya puesto no se cambia por aquí",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/discount": {
@@ -2074,10 +1842,7 @@
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "amount",
-                  "reason"
-                ]
+                "required": ["amount", "reason"]
               }
             }
           }
@@ -2088,9 +1853,7 @@
           }
         },
         "summary": "Descuento puntual en pesos sobre el total, con motivo; solo Camila, con rastro",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       },
       "delete": {
         "operationId": "OrdersController_removeDiscount",
@@ -2112,9 +1875,7 @@
           }
         },
         "summary": "Quita el descuento de la orden; solo Camila",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/client": {
@@ -2145,9 +1906,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
-                "required": [
-                  "clientId"
-                ]
+                "required": ["clientId"]
               }
             }
           }
@@ -2158,9 +1917,7 @@
           }
         },
         "summary": "Une la orden con la ficha de un cliente, o la corrige; solo Camila, con rastro",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/area": {
@@ -2187,15 +1944,10 @@
                 "properties": {
                   "area": {
                     "type": "string",
-                    "enum": [
-                      "LAB",
-                      "CLINIC"
-                    ]
+                    "enum": ["LAB", "CLINIC"]
                   }
                 },
-                "required": [
-                  "area"
-                ]
+                "required": ["area"]
               }
             }
           }
@@ -2206,9 +1958,7 @@
           }
         },
         "summary": "Cambia el área de la orden (laboratorio ↔ clínica); solo Camila, con rastro de anterior, nueva, quién y cuándo",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/missing-info": {
@@ -2238,9 +1988,7 @@
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "note"
-                ]
+                "required": ["note"]
               }
             }
           }
@@ -2251,9 +1999,7 @@
           }
         },
         "summary": "Marca o actualiza qué le falta a la orden completa («Falta información»); solo avisa, no bloquea nada",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       },
       "delete": {
         "operationId": "OrdersController_clearMissingInfo",
@@ -2275,9 +2021,7 @@
           }
         },
         "summary": "Quita «Falta información» cuando llegó lo que faltaba",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/reopen": {
@@ -2307,9 +2051,7 @@
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "note"
-                ]
+                "required": ["note"]
               }
             }
           }
@@ -2320,9 +2062,7 @@
           }
         },
         "summary": "Reabre una orden cancelada, con motivo",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/order-documents": {
@@ -2342,10 +2082,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "enum": [
-                      "WORK_ORDER",
-                      "PRICE_TICKET"
-                    ]
+                    "enum": ["WORK_ORDER", "PRICE_TICKET"]
                   }
                 }
               }
@@ -2358,9 +2095,7 @@
           }
         },
         "summary": "Sube un PDF (campo «file») y su clase (campo «kind»): se asocia por el número del nombre o queda pendiente de revisión",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/order-documents/pending": {
@@ -2373,9 +2108,7 @@
           }
         },
         "summary": "Cola de revisión: PDF sin asociar, con el motivo",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/order-documents/{id}/order": {
@@ -2406,9 +2139,7 @@
                     "maxLength": 10
                   }
                 },
-                "required": [
-                  "number"
-                ]
+                "required": ["number"]
               }
             }
           }
@@ -2419,9 +2150,7 @@
           }
         },
         "summary": "Asocia un PDF pendiente a la orden con ese número",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/order-documents/{id}/file": {
@@ -2445,9 +2174,7 @@
           }
         },
         "summary": "Descarga el PDF",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{id}/documents": {
@@ -2471,9 +2198,7 @@
           }
         },
         "summary": "PDF asociados a la orden (orden de trabajo y ticket de precios)",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/request": {
@@ -2497,9 +2222,7 @@
           }
         },
         "summary": "Observaciones, medio de pago elegido y datos del paciente",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       },
       "put": {
         "operationId": "OrderRequestController_save",
@@ -2530,10 +2253,7 @@
                   "paymentMethod": {
                     "nullable": true,
                     "type": "string",
-                    "enum": [
-                      "TRANSFER",
-                      "CASH"
-                    ]
+                    "enum": ["TRANSFER", "CASH"]
                   },
                   "patient": {
                     "nullable": true,
@@ -2550,21 +2270,14 @@
                         "maxLength": 40
                       }
                     },
-                    "required": [
-                      "name",
-                      "identification"
-                    ]
+                    "required": ["name", "identification"]
                   },
                   "consent": {
                     "default": false,
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "observations",
-                  "paymentMethod",
-                  "patient"
-                ]
+                "required": ["observations", "paymentMethod", "patient"]
               }
             }
           }
@@ -2575,9 +2288,7 @@
           }
         },
         "summary": "Guarda observaciones, medio de pago y paciente; escribir un paciente exige declarar su autorización",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/brief": {
@@ -2601,9 +2312,7 @@
           }
         },
         "summary": "Observaciones y archivos. El técnico solo los de sus órdenes, sin el nombre original del archivo",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/files": {
@@ -2643,9 +2352,7 @@
           }
         },
         "summary": "Sube un archivo del cliente (STL, PLY, OBJ, ZIP, PDF o foto), campo «file»",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/files/{fileId}/remove": {
@@ -2685,9 +2392,7 @@
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "reason"
-                ]
+                "required": ["reason"]
               }
             }
           }
@@ -2698,9 +2403,7 @@
           }
         },
         "summary": "Quita un archivo con motivo: se borra de verdad y queda el rastro",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/files/{fileId}/file": {
@@ -2734,9 +2437,7 @@
           }
         },
         "summary": "Descarga un archivo guardado en Vantia",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/clients": {
@@ -2749,9 +2450,7 @@
           }
         },
         "summary": "Lista los clientes por nombre, también apagados",
-        "tags": [
-          "clients"
-        ]
+        "tags": ["clients"]
       },
       "post": {
         "operationId": "ClientsController_create",
@@ -2770,10 +2469,7 @@
                   },
                   "type": {
                     "type": "string",
-                    "enum": [
-                      "DOCTOR",
-                      "DENTAL_TECHNICIAN"
-                    ]
+                    "enum": ["DOCTOR", "DENTAL_TECHNICIAN"]
                   },
                   "rethus": {
                     "default": null,
@@ -2802,10 +2498,7 @@
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   }
                 },
-                "required": [
-                  "name",
-                  "type"
-                ]
+                "required": ["name", "type"]
               }
             }
           }
@@ -2816,9 +2509,7 @@
           }
         },
         "summary": "Agrega un cliente (no necesita cuenta ni correo)",
-        "tags": [
-          "clients"
-        ]
+        "tags": ["clients"]
       }
     },
     "/api/clients/{id}": {
@@ -2842,9 +2533,7 @@
           }
         },
         "summary": "Consulta un cliente",
-        "tags": [
-          "clients"
-        ]
+        "tags": ["clients"]
       },
       "patch": {
         "operationId": "ClientsController_update",
@@ -2874,10 +2563,7 @@
                   },
                   "type": {
                     "type": "string",
-                    "enum": [
-                      "DOCTOR",
-                      "DENTAL_TECHNICIAN"
-                    ]
+                    "enum": ["DOCTOR", "DENTAL_TECHNICIAN"]
                   },
                   "rethus": {
                     "nullable": true,
@@ -2915,9 +2601,7 @@
           }
         },
         "summary": "Cambia los datos de un cliente, o lo apaga",
-        "tags": [
-          "clients"
-        ]
+        "tags": ["clients"]
       }
     },
     "/api/products": {
@@ -2930,9 +2614,7 @@
           }
         },
         "summary": "Lista el catálogo completo, por categoría",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       },
       "post": {
         "operationId": "ProductsController_create",
@@ -3039,9 +2721,7 @@
                             "type": "boolean"
                           }
                         },
-                        "required": [
-                          "name"
-                        ]
+                        "required": ["name"]
                       },
                       "DENTAL_TECHNICIAN": {
                         "type": "object",
@@ -3087,9 +2767,7 @@
                             "type": "boolean"
                           }
                         },
-                        "required": [
-                          "name"
-                        ]
+                        "required": ["name"]
                       },
                       "PUBLIC": {
                         "type": "object",
@@ -3135,17 +2813,12 @@
                             "type": "boolean"
                           }
                         },
-                        "required": [
-                          "name"
-                        ]
+                        "required": ["name"]
                       }
                     }
                   }
                 },
-                "required": [
-                  "category",
-                  "versions"
-                ]
+                "required": ["category", "versions"]
               }
             }
           }
@@ -3156,9 +2829,7 @@
           }
         },
         "summary": "Crea un producto con una o más versiones",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       }
     },
     "/api/products/{id}": {
@@ -3182,9 +2853,7 @@
           }
         },
         "summary": "Consulta un producto con sus versiones",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       },
       "patch": {
         "operationId": "ProductsController_update",
@@ -3263,9 +2932,7 @@
           }
         },
         "summary": "Cambia la categoría, las preguntas del pedido, el material o el nivel estético (estrellas)",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       }
     },
     "/api/products/{id}/versions/{audience}": {
@@ -3288,11 +2955,7 @@
             "in": "path",
             "schema": {
               "type": "string",
-              "enum": [
-                "doctor",
-                "dental-technician",
-                "public"
-              ]
+              "enum": ["doctor", "dental-technician", "public"]
             }
           }
         ],
@@ -3344,9 +3007,7 @@
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "name"
-                ]
+                "required": ["name"]
               }
             }
           }
@@ -3357,9 +3018,7 @@
           }
         },
         "summary": "Guarda la versión de un público (doctor, dental-technician, public): textos, precio y si se ofrece",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       }
     },
     "/api/products/{id}/photo": {
@@ -3399,9 +3058,7 @@
           }
         },
         "summary": "Sube o reemplaza la foto (PNG/JPEG), campo «file»",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       },
       "get": {
         "operationId": "ProductsController_photo",
@@ -3423,9 +3080,7 @@
           }
         },
         "summary": "Devuelve la foto del producto",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       },
       "delete": {
         "operationId": "ProductsController_removePhoto",
@@ -3447,9 +3102,7 @@
           }
         },
         "summary": "Quita la foto (el producto se conserva)",
-        "tags": [
-          "products"
-        ]
+        "tags": ["products"]
       }
     },
     "/api/orders/{orderId}/procedures/{procedureId}/verifications": {
@@ -3495,10 +3148,7 @@
                     "maximum": 999
                   }
                 },
-                "required": [
-                  "discId",
-                  "pieces"
-                ]
+                "required": ["discId", "pieces"]
               }
             }
           }
@@ -3509,9 +3159,7 @@
           }
         },
         "summary": "Confirma las piezas fresadas válidas de un procedimiento con un disco (advierte, sin bloquear, si el área no coincide)",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/procedures/{procedureId}/milling": {
@@ -3564,10 +3212,7 @@
                           "maximum": 999
                         }
                       },
-                      "required": [
-                        "discId",
-                        "pieces"
-                      ]
+                      "required": ["discId", "pieces"]
                     }
                   },
                   "milledOn": {
@@ -3579,9 +3224,7 @@
                     "maxLength": 500
                   }
                 },
-                "required": [
-                  "entries"
-                ]
+                "required": ["entries"]
               }
             }
           }
@@ -3592,9 +3235,7 @@
           }
         },
         "summary": "Confirma de una vez todos los discos con que se fresó un procedimiento, con la fecha de fresado y las observaciones (todos o ninguno)",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/procedures/{procedureId}/reprocess-milling": {
@@ -3656,18 +3297,11 @@
                           "maximum": 999
                         }
                       },
-                      "required": [
-                        "discId",
-                        "pieces"
-                      ]
+                      "required": ["discId", "pieces"]
                     }
                   }
                 },
-                "required": [
-                  "originalVerificationId",
-                  "reason",
-                  "entries"
-                ]
+                "required": ["originalVerificationId", "reason", "entries"]
               }
             }
           }
@@ -3678,9 +3312,7 @@
           }
         },
         "summary": "Registra de una vez un reproceso hecho con uno o varios discos (todos o ninguno)",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/procedures/{procedureId}/reprocesses": {
@@ -3751,9 +3383,7 @@
           }
         },
         "summary": "Registra un reproceso con motivo, enlazado al fresado original (que no se toca); no suma a las piezas válidas",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/verifications/{id}/revert": {
@@ -3793,9 +3423,7 @@
                     "maxLength": 1000
                   }
                 },
-                "required": [
-                  "reason"
-                ]
+                "required": ["reason"]
               }
             }
           }
@@ -3806,9 +3434,7 @@
           }
         },
         "summary": "Revierte una verificación con motivo: se conserva marcada y deja de contar (la corrección es confirmar de nuevo)",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/reprocesses/{id}/revert": {
@@ -3848,9 +3474,7 @@
                     "maxLength": 1000
                   }
                 },
-                "required": [
-                  "reason"
-                ]
+                "required": ["reason"]
               }
             }
           }
@@ -3861,9 +3485,7 @@
           }
         },
         "summary": "Revierte un reproceso con motivo: se conserva marcado y deja de contar",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/reprocesses": {
@@ -3887,9 +3509,7 @@
           }
         },
         "summary": "Reprocesos de la orden, en el orden en que se registraron",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/verification-status": {
@@ -3913,9 +3533,7 @@
           }
         },
         "summary": "Pedido vs fresado por procedimiento (faltan/sobran), avance y estado derivado de la orden",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/orders/{orderId}/verifications": {
@@ -3939,9 +3557,7 @@
           }
         },
         "summary": "Verificaciones de la orden, en el orden en que se confirmaron",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/discrepancies": {
@@ -3954,9 +3570,7 @@
           }
         },
         "summary": "Procedimientos con piezas válidas de menos o de más en todas las órdenes (se corrigen solos al confirmar lo que faltaba)",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/discrepancies/resolved": {
@@ -3969,9 +3583,7 @@
           }
         },
         "summary": "Discrepancias que ya se corrigieron, la más reciente primero, con las cantidades que tenían",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/verification/overview": {
@@ -3984,9 +3596,7 @@
           }
         },
         "summary": "Resumen para el Inicio: órdenes por estado de verificación y las que faltan por verificar, la más reciente primero",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/reprocesses": {
@@ -3999,9 +3609,7 @@
           }
         },
         "summary": "Todos los reprocesos, vigentes y revertidos, los más recientes primero, con su orden y su procedimiento",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/discs/{id}/milling": {
@@ -4025,9 +3633,7 @@
           }
         },
         "summary": "Ficha del disco: los fresados y los reprocesos hechos con él, vigentes y revertidos, los más recientes primero, con su orden",
-        "tags": [
-          "verification"
-        ]
+        "tags": ["verification"]
       }
     },
     "/api/production/board": {
@@ -4040,9 +3646,7 @@
           }
         },
         "summary": "Tablero: una tarjeta por procedimiento, agrupada por estado y ordenada por prioridad (Prime primero, luego la más antigua). Un técnico recibe solo sus órdenes",
-        "tags": [
-          "production"
-        ]
+        "tags": ["production"]
       }
     },
     "/api/production/technicians": {
@@ -4055,9 +3659,7 @@
           }
         },
         "summary": "Técnicos activos a los que se asigna una orden",
-        "tags": [
-          "production"
-        ]
+        "tags": ["production"]
       }
     },
     "/api/production/orders/{orderId}/technician": {
@@ -4088,9 +3690,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
-                "required": [
-                  "technicianId"
-                ]
+                "required": ["technicianId"]
               }
             }
           }
@@ -4101,9 +3701,7 @@
           }
         },
         "summary": "Asigna la orden completa a un técnico activo, o la pasa a otro mientras no se haya entregado completa",
-        "tags": [
-          "production"
-        ]
+        "tags": ["production"]
       }
     },
     "/api/production/orders/{orderId}/procedures/{procedureId}/state": {
@@ -4140,21 +3738,14 @@
                 "properties": {
                   "state": {
                     "type": "string",
-                    "enum": [
-                      "RECEIVED",
-                      "IN_PRODUCTION",
-                      "READY",
-                      "DELIVERED"
-                    ]
+                    "enum": ["RECEIVED", "IN_PRODUCTION", "READY", "DELIVERED"]
                   },
                   "reason": {
                     "type": "string",
                     "maxLength": 1000
                   }
                 },
-                "required": [
-                  "state"
-                ]
+                "required": ["state"]
               }
             }
           }
@@ -4165,9 +3756,7 @@
           }
         },
         "summary": "Mueve un procedimiento de estado. Edgar va y viene entre Recibida, En producción y Lista y entrega desde Lista; solo Camila reabre una Entregada, con motivo. Pendiente de cotización o rechazado no se mueven",
-        "tags": [
-          "production"
-        ]
+        "tags": ["production"]
       }
     },
     "/api/production/orders/{orderId}/cancel": {
@@ -4197,9 +3786,7 @@
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "reason"
-                ]
+                "required": ["reason"]
               }
             }
           }
@@ -4210,9 +3797,7 @@
           }
         },
         "summary": "Cancela la orden completa con motivo (Camila o Leidy). No se permite si algún trabajo ya se entregó: se rechazan los pendientes. Sus tarjetas salen del tablero; se reabre con POST /api/orders/:id/reopen",
-        "tags": [
-          "production"
-        ]
+        "tags": ["production"]
       }
     },
     "/api/production/history": {
@@ -4246,9 +3831,7 @@
           }
         },
         "summary": "Historial de un día (zona horaria del laboratorio) y, si se pide, de un usuario. Solo Camila: Edgar solo ve el tablero",
-        "tags": [
-          "production"
-        ]
+        "tags": ["production"]
       }
     },
     "/api/order-stages": {
@@ -4261,9 +3844,7 @@
           }
         },
         "summary": "Cuántas órdenes hay pendientes y por revisar",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/order-stages/{stage}/orders": {
@@ -4276,10 +3857,7 @@
             "in": "path",
             "schema": {
               "type": "string",
-              "enum": [
-                "PENDING",
-                "REVIEW"
-              ]
+              "enum": ["PENDING", "REVIEW"]
             }
           },
           {
@@ -4288,10 +3866,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "LAB",
-                "CLINIC"
-              ]
+              "enum": ["LAB", "CLINIC"]
             }
           },
           {
@@ -4300,10 +3875,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "NORMAL",
-                "PRIME"
-              ]
+              "enum": ["NORMAL", "PRIME"]
             }
           },
           {
@@ -4312,11 +3884,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "AUTHORIZED",
-                "PENDING_QUOTE",
-                "REJECTED"
-              ]
+              "enum": ["AUTHORIZED", "PENDING_QUOTE", "REJECTED"]
             }
           },
           {
@@ -4325,9 +3893,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "WAITING"
-              ]
+              "enum": ["WAITING"]
             }
           },
           {
@@ -4387,10 +3953,7 @@
             "schema": {
               "default": "recent",
               "type": "string",
-              "enum": [
-                "recent",
-                "urgency"
-              ]
+              "enum": ["recent", "urgency"]
             }
           },
           {
@@ -4422,9 +3985,7 @@
           }
         },
         "summary": "Órdenes de una etapa (`PENDING` o `REVIEW`), con los filtros y la paginación de GET /api/orders",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/order-stages/orders/{id}": {
@@ -4448,9 +4009,7 @@
           }
         },
         "summary": "Etapa de una orden, y qué trabajos se entregaron y tienen disco",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/procedures": {
@@ -4496,10 +4055,7 @@
                     "maxLength": 60
                   }
                 },
-                "required": [
-                  "workType",
-                  "pieces"
-                ]
+                "required": ["workType", "pieces"]
               }
             }
           }
@@ -4510,9 +4066,7 @@
           }
         },
         "summary": "Agrega un trabajo a la orden",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/procedures/{procedureId}": {
@@ -4568,10 +4122,7 @@
                     "maxLength": 60
                   }
                 },
-                "required": [
-                  "workType",
-                  "pieces"
-                ]
+                "required": ["workType", "pieces"]
               }
             }
           }
@@ -4582,9 +4133,7 @@
           }
         },
         "summary": "Cambia un trabajo que todavía no está listo; si ya se está haciendo, al técnico le sale marcado",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       },
       "delete": {
         "operationId": "OrderEditingController_remove",
@@ -4616,9 +4165,7 @@
           }
         },
         "summary": "Quita un trabajo que no está listo ni tiene disco; no se puede quitar el único de la orden",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/procedures/{procedureId}/quote": {
@@ -4663,9 +4210,7 @@
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "unitPrice"
-                ]
+                "required": ["unitPrice"]
               }
             }
           }
@@ -4676,9 +4221,7 @@
           }
         },
         "summary": "Escribe o corrige el valor por unidad; si ya se había aceptado pide motivo y vuelve a esperar respuesta",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/orders/{orderId}/procedures/{procedureId}/quote/answer": {
@@ -4715,20 +4258,14 @@
                 "properties": {
                   "answer": {
                     "type": "string",
-                    "enum": [
-                      "ACCEPTED",
-                      "APPROVED",
-                      "REJECTED"
-                    ]
+                    "enum": ["ACCEPTED", "APPROVED", "REJECTED"]
                   },
                   "reason": {
                     "type": "string",
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "answer"
-                ]
+                "required": ["answer"]
               }
             }
           }
@@ -4739,9 +4276,7 @@
           }
         },
         "summary": "Anota si el cliente aceptó o no, o la aprueba sin preguntarle (APPROVED, con motivo)",
-        "tags": [
-          "orders"
-        ]
+        "tags": ["orders"]
       }
     },
     "/api/payments/counts": {
@@ -4754,9 +4289,7 @@
           }
         },
         "summary": "Cuántas órdenes hay en cada grupo de cobro",
-        "tags": [
-          "payments"
-        ]
+        "tags": ["payments"]
       }
     },
     "/api/payments/{group}/orders": {
@@ -4774,7 +4307,8 @@
                 "PENDING",
                 "PARTIAL",
                 "PAID",
-                "REFUND"
+                "REFUND",
+                "TO_REVIEW"
               ]
             }
           },
@@ -4784,10 +4318,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "LAB",
-                "CLINIC"
-              ]
+              "enum": ["LAB", "CLINIC"]
             }
           },
           {
@@ -4796,10 +4327,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "NORMAL",
-                "PRIME"
-              ]
+              "enum": ["NORMAL", "PRIME"]
             }
           },
           {
@@ -4808,11 +4336,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "AUTHORIZED",
-                "PENDING_QUOTE",
-                "REJECTED"
-              ]
+              "enum": ["AUTHORIZED", "PENDING_QUOTE", "REJECTED"]
             }
           },
           {
@@ -4821,9 +4345,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "WAITING"
-              ]
+              "enum": ["WAITING"]
             }
           },
           {
@@ -4883,10 +4405,7 @@
             "schema": {
               "default": "recent",
               "type": "string",
-              "enum": [
-                "recent",
-                "urgency"
-              ]
+              "enum": ["recent", "urgency"]
             }
           },
           {
@@ -4917,10 +4436,8 @@
             "description": ""
           }
         },
-        "summary": "Órdenes por cobrar (`OWED`), por estado o por devolver (`REFUND`), con los filtros de GET /api/orders",
-        "tags": [
-          "payments"
-        ]
+        "summary": "Órdenes por cobrar (`OWED`), por estado, por devolver (`REFUND`) o con comprobantes por revisar (`TO_REVIEW`), con los filtros de GET /api/orders",
+        "tags": ["payments"]
       }
     },
     "/api/orders/{orderId}/payments": {
@@ -4944,9 +4461,7 @@
           }
         },
         "summary": "Abonos de una orden, también los anulados",
-        "tags": [
-          "payments"
-        ]
+        "tags": ["payments"]
       },
       "post": {
         "operationId": "PaymentsController_record",
@@ -4979,23 +4494,19 @@
                   },
                   "method": {
                     "type": "string",
-                    "enum": [
-                      "CASH",
-                      "TRANSFER",
-                      "CARD",
-                      "OTHER"
-                    ]
+                    "enum": ["CASH", "TRANSFER", "CARD", "OTHER"]
                   },
                   "reference": {
                     "type": "string",
                     "maxLength": 120
+                  },
+                  "clientReceiptId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
-                "required": [
-                  "amount",
-                  "paidOn",
-                  "method"
-                ]
+                "required": ["amount", "paidOn", "method"]
               }
             }
           }
@@ -5006,9 +4517,7 @@
           }
         },
         "summary": "Anota un abono; no puede pasar del saldo",
-        "tags": [
-          "payments"
-        ]
+        "tags": ["payments"]
       }
     },
     "/api/orders/{orderId}/payments/{paymentId}/void": {
@@ -5048,9 +4557,7 @@
                     "maxLength": 400
                   }
                 },
-                "required": [
-                  "reason"
-                ]
+                "required": ["reason"]
               }
             }
           }
@@ -5061,9 +4568,7 @@
           }
         },
         "summary": "Anula un abono con motivo: queda a la vista",
-        "tags": [
-          "payments"
-        ]
+        "tags": ["payments"]
       }
     },
     "/api/orders/{orderId}/payments/{paymentId}/receipt": {
@@ -5113,9 +4618,7 @@
           }
         },
         "summary": "Sube o reemplaza el comprobante (PDF/PNG/JPEG), campo «file»",
-        "tags": [
-          "payments"
-        ]
+        "tags": ["payments"]
       },
       "get": {
         "operationId": "PaymentsController_downloadReceipt",
@@ -5147,9 +4650,116 @@
           }
         },
         "summary": "Descarga el comprobante de un abono",
-        "tags": [
-          "payments"
-        ]
+        "tags": ["payments"]
+      }
+    },
+    "/api/orders/{orderId}/client-receipts": {
+      "get": {
+        "operationId": "ReceiptsController_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Comprobantes que subió el cliente, también los ya revisados",
+        "tags": ["payments"]
+      }
+    },
+    "/api/orders/{orderId}/client-receipts/{receiptId}/file": {
+      "get": {
+        "operationId": "ReceiptsController_download",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Archivo de un comprobante en espera o rechazado",
+        "tags": ["payments"]
+      }
+    },
+    "/api/orders/{orderId}/client-receipts/{receiptId}/reject": {
+      "post": {
+        "operationId": "ReceiptsController_reject",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 400
+                  }
+                },
+                "required": ["reason"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "No sirve, con el motivo que lee el cliente. Si sirve, se anota su abono",
+        "tags": ["payments"]
       }
     },
     "/api/orders/{orderId}/invoices": {
@@ -5173,9 +4783,7 @@
           }
         },
         "summary": "Facturas que se han sacado de la orden",
-        "tags": [
-          "order-papers"
-        ]
+        "tags": ["order-papers"]
       },
       "post": {
         "operationId": "PapersController_issue",
@@ -5197,9 +4805,7 @@
           }
         },
         "summary": "Saca una factura y la guarda tal como salió",
-        "tags": [
-          "order-papers"
-        ]
+        "tags": ["order-papers"]
       }
     },
     "/api/orders/{orderId}/invoices/{invoiceId}/file": {
@@ -5233,9 +4839,7 @@
           }
         },
         "summary": "PDF de una factura, en hoja carta",
-        "tags": [
-          "order-papers"
-        ]
+        "tags": ["order-papers"]
       }
     },
     "/api/orders/{orderId}/price-ticket": {
@@ -5259,9 +4863,7 @@
           }
         },
         "summary": "Ticket de 80 mm con precios, para el laboratorio",
-        "tags": [
-          "order-papers"
-        ]
+        "tags": ["order-papers"]
       }
     },
     "/api/orders/{orderId}/work-order": {
@@ -5285,9 +4887,7 @@
           }
         },
         "summary": "Orden de trabajo de 80 mm, sin precios ni nombre del cliente",
-        "tags": [
-          "order-papers"
-        ]
+        "tags": ["order-papers"]
       }
     },
     "/api/lab-profile": {
@@ -5300,9 +4900,7 @@
           }
         },
         "summary": "Nombre, contacto y nota de los papeles",
-        "tags": [
-          "lab-profile"
-        ]
+        "tags": ["lab-profile"]
       },
       "put": {
         "operationId": "LabProfileController_save",
@@ -5350,9 +4948,7 @@
                     "maxLength": 120
                   }
                 },
-                "required": [
-                  "name"
-                ]
+                "required": ["name"]
               }
             }
           }
@@ -5363,9 +4959,7 @@
           }
         },
         "summary": "Cambia los datos; valen para los papeles nuevos",
-        "tags": [
-          "lab-profile"
-        ]
+        "tags": ["lab-profile"]
       }
     },
     "/api/lab-profile/transfer-qr": {
@@ -5378,9 +4972,7 @@
           }
         },
         "summary": "Descarga el código QR para transferir",
-        "tags": [
-          "lab-profile"
-        ]
+        "tags": ["lab-profile"]
       },
       "put": {
         "operationId": "LabProfileController_setTransferQr",
@@ -5407,9 +4999,7 @@
           }
         },
         "summary": "Sube o reemplaza el código QR (PNG/JPEG), campo «file»",
-        "tags": [
-          "lab-profile"
-        ]
+        "tags": ["lab-profile"]
       }
     },
     "/api/lab-profile/logo": {
@@ -5422,9 +5012,7 @@
           }
         },
         "summary": "Descarga el logo",
-        "tags": [
-          "lab-profile"
-        ]
+        "tags": ["lab-profile"]
       },
       "put": {
         "operationId": "LabProfileController_setLogo",
@@ -5451,9 +5039,7 @@
           }
         },
         "summary": "Sube o reemplaza el logo (PNG/JPEG), campo «file»",
-        "tags": [
-          "lab-profile"
-        ]
+        "tags": ["lab-profile"]
       }
     },
     "/api/form-log/run": {
@@ -5466,9 +5052,7 @@
           }
         },
         "summary": "Encola los fresados verificados nuevos y envía lo pendiente a la hoja. Idempotente: se puede repetir",
-        "tags": [
-          "form-log"
-        ]
+        "tags": ["form-log"]
       }
     },
     "/api/form-log/status": {
@@ -5481,9 +5065,7 @@
           }
         },
         "summary": "Cuántas filas esperan, cuántas se enviaron, la más antigua pendiente y el último error",
-        "tags": [
-          "form-log"
-        ]
+        "tags": ["form-log"]
       }
     },
     "/api/portal/auth/register": {
@@ -5515,10 +5097,7 @@
                   },
                   "type": {
                     "type": "string",
-                    "enum": [
-                      "DOCTOR",
-                      "DENTAL_TECHNICIAN"
-                    ]
+                    "enum": ["DOCTOR", "DENTAL_TECHNICIAN"]
                   },
                   "rethus": {
                     "default": null,
@@ -5538,9 +5117,7 @@
                   },
                   "acceptsDataPolicy": {
                     "type": "boolean",
-                    "enum": [
-                      true
-                    ]
+                    "enum": [true]
                   }
                 },
                 "required": [
@@ -5562,9 +5139,7 @@
           }
         },
         "summary": "Crea la cuenta de un cliente y entra de una vez",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/auth/login": {
@@ -5590,10 +5165,7 @@
                     "maxLength": 200
                   }
                 },
-                "required": [
-                  "email",
-                  "password"
-                ]
+                "required": ["email", "password"]
               }
             }
           }
@@ -5604,9 +5176,7 @@
           }
         },
         "summary": "Un cliente entra con correo y contraseña",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/auth/refresh": {
@@ -5619,9 +5189,7 @@
           }
         },
         "summary": "Renueva la sesión de un cliente con su cookie",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/auth/logout": {
@@ -5634,9 +5202,7 @@
           }
         },
         "summary": "Cierra la sesión de un cliente",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me": {
@@ -5649,9 +5215,7 @@
           }
         },
         "summary": "Perfil del cliente que tiene la sesión",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       },
       "patch": {
         "operationId": "ClientAccountsController_updateMe",
@@ -5679,11 +5243,7 @@
                     "maxLength": 40
                   }
                 },
-                "required": [
-                  "name",
-                  "address",
-                  "phone"
-                ]
+                "required": ["name", "address", "phone"]
               }
             }
           }
@@ -5694,9 +5254,7 @@
           }
         },
         "summary": "El cliente cambia su nombre, celular o dirección",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me/email-confirmation": {
@@ -5709,9 +5267,7 @@
           }
         },
         "summary": "Vuelve a enviar el correo de confirmación",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me/confirm-email": {
@@ -5731,9 +5287,7 @@
                     "maxLength": 200
                   }
                 },
-                "required": [
-                  "token"
-                ]
+                "required": ["token"]
               }
             }
           }
@@ -5744,9 +5298,7 @@
           }
         },
         "summary": "Confirma el correo con el código del enlace",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/auth/forgot-password": {
@@ -5767,9 +5319,7 @@
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   }
                 },
-                "required": [
-                  "email"
-                ]
+                "required": ["email"]
               }
             }
           }
@@ -5780,9 +5330,7 @@
           }
         },
         "summary": "Envía el enlace para cambiar la contraseña",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/auth/reset-password": {
@@ -5807,10 +5355,7 @@
                     "maxLength": 72
                   }
                 },
-                "required": [
-                  "token",
-                  "password"
-                ]
+                "required": ["token", "password"]
               }
             }
           }
@@ -5821,9 +5366,7 @@
           }
         },
         "summary": "Cambia la contraseña con el código del enlace",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/products": {
@@ -5836,9 +5379,7 @@
           }
         },
         "summary": "Productos sin precio, para quien no ha entrado",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me/products": {
@@ -5851,9 +5392,7 @@
           }
         },
         "summary": "Productos con los precios del cliente que entró",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/products/{id}/photo": {
@@ -5877,9 +5416,7 @@
           }
         },
         "summary": "Foto de un producto del catálogo",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me/contact": {
@@ -5892,9 +5429,7 @@
           }
         },
         "summary": "Contacto de VANTIA y a dónde transferir",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/transfer-qr": {
@@ -5907,9 +5442,7 @@
           }
         },
         "summary": "Código QR para transferir a VANTIA",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/orders": {
@@ -5983,10 +5516,7 @@
                   },
                   "priority": {
                     "type": "string",
-                    "enum": [
-                      "NORMAL",
-                      "PRIME"
-                    ]
+                    "enum": ["NORMAL", "PRIME"]
                   },
                   "observations": {
                     "nullable": true,
@@ -5995,10 +5525,7 @@
                   },
                   "paymentMethod": {
                     "type": "string",
-                    "enum": [
-                      "TRANSFER",
-                      "CASH"
-                    ]
+                    "enum": ["TRANSFER", "CASH"]
                   },
                   "patient": {
                     "type": "object",
@@ -6014,22 +5541,15 @@
                         "maxLength": 40
                       }
                     },
-                    "required": [
-                      "name",
-                      "identification"
-                    ]
+                    "required": ["name", "identification"]
                   },
                   "patientConsent": {
                     "type": "boolean",
-                    "enum": [
-                      true
-                    ]
+                    "enum": [true]
                   },
                   "accepted": {
                     "type": "boolean",
-                    "enum": [
-                      true
-                    ]
+                    "enum": [true]
                   }
                 },
                 "required": [
@@ -6052,9 +5572,7 @@
           }
         },
         "summary": "Envía un pedido, que entra como orden. Repetir el mismo `requestKey` devuelve la misma orden",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/orders/{orderId}/files": {
@@ -6094,9 +5612,7 @@
           }
         },
         "summary": "Sube un escaneo o una foto a un pedido propio, campo «file»",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me/orders": {
@@ -6132,9 +5648,7 @@
           }
         },
         "summary": "Pedidos del cliente, los más recientes primero",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me/orders/{orderId}": {
@@ -6158,9 +5672,7 @@
           }
         },
         "summary": "Un pedido propio: avance de cada trabajo, pagos, archivos y factura",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
       }
     },
     "/api/portal/me/orders/{orderId}/invoice": {
@@ -6184,9 +5696,103 @@
           }
         },
         "summary": "PDF de la última factura de un pedido propio",
-        "tags": [
-          "portal"
-        ]
+        "tags": ["portal"]
+      }
+    },
+    "/api/portal/me/orders/{orderId}/receipts": {
+      "post": {
+        "operationId": "MyOrdersController_sendReceipt",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Sube el comprobante de un pago (PDF/PNG/JPEG), campo «file»; VANTIA lo revisa y anota el abono",
+        "tags": ["portal"]
+      }
+    },
+    "/api/portal/me/orders/{orderId}/works/{workId}/quote": {
+      "post": {
+        "operationId": "MyOrdersController_answerQuote",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "workId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": ["ACCEPTED", "REJECTED"]
+                  },
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["answer", "amount"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Acepta o no la cotización de un trabajo, por el valor que vio",
+        "tags": ["portal"]
       }
     },
     "/api/audit": {
@@ -6282,9 +5888,7 @@
           }
         },
         "summary": "Bitácora de auditoría, filtrable por usuario, acción, registro y días (hora del laboratorio). Más recientes primero",
-        "tags": [
-          "audit"
-        ]
+        "tags": ["audit"]
       }
     },
     "/api/reports/consolidated": {
@@ -6318,9 +5922,7 @@
           }
         },
         "summary": "Consolidado de piezas fresadas válidas entre dos días del laboratorio: total y agrupado por día, mes, área, material y procedimiento (un solo conteo)",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/stock": {
@@ -6354,9 +5956,7 @@
           }
         },
         "summary": "Existencias ahora por referencia (disponibles, en uso, retirados y aviso de stock bajo); filtra por material y referencia",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/in-use": {
@@ -6390,9 +5990,7 @@
           }
         },
         "summary": "Discos que están ahora en producción y desde cuándo (días en uso)",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/movements": {
@@ -6446,9 +6044,7 @@
           }
         },
         "summary": "Ingresos, entregas y devoluciones de discos en un periodo, en orden cronológico",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/usage-times": {
@@ -6502,9 +6098,7 @@
           }
         },
         "summary": "Duración de cada uso terminado en el periodo (por el día de la devolución), con promedios",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/purchases": {
@@ -6558,9 +6152,7 @@
           }
         },
         "summary": "Compras por proveedor en un periodo: facturas, discos y detalle por referencia",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/consolidated/export": {
@@ -6594,9 +6186,7 @@
           }
         },
         "summary": "Consolidado en .xlsx (los mismos datos que en pantalla)",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/stock/export": {
@@ -6630,9 +6220,7 @@
           }
         },
         "summary": "Existencias en .xlsx",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/in-use/export": {
@@ -6666,9 +6254,7 @@
           }
         },
         "summary": "Discos en uso en .xlsx",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/movements/export": {
@@ -6722,9 +6308,7 @@
           }
         },
         "summary": "Movimientos de discos en .xlsx",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/usage-times/export": {
@@ -6778,9 +6362,7 @@
           }
         },
         "summary": "Tiempos de uso en .xlsx",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/reports/inventory/purchases/export": {
@@ -6834,9 +6416,7 @@
           }
         },
         "summary": "Compras por proveedor en .xlsx",
-        "tags": [
-          "reports"
-        ]
+        "tags": ["reports"]
       }
     },
     "/api/charts": {
@@ -6849,9 +6429,7 @@
           }
         },
         "summary": "Mis gráficas, la editada más recientemente primero",
-        "tags": [
-          "charts"
-        ]
+        "tags": ["charts"]
       },
       "post": {
         "operationId": "ChartsController_create",
@@ -6870,10 +6448,7 @@
                   },
                   "metric": {
                     "type": "string",
-                    "enum": [
-                      "VALID_PIECES",
-                      "AVAILABLE_DISCS"
-                    ]
+                    "enum": ["VALID_PIECES", "AVAILABLE_DISCS"]
                   },
                   "dimension": {
                     "type": "string",
@@ -6900,12 +6475,7 @@
                     ]
                   }
                 },
-                "required": [
-                  "name",
-                  "metric",
-                  "dimension",
-                  "chartType"
-                ]
+                "required": ["name", "metric", "dimension", "chartType"]
               }
             }
           }
@@ -6916,9 +6486,7 @@
           }
         },
         "summary": "Guarda una gráfica (la agrupación tiene que ser de la métrica: CHART_INVALID_DIMENSION)",
-        "tags": [
-          "charts"
-        ]
+        "tags": ["charts"]
       }
     },
     "/api/charts/{id}": {
@@ -6950,10 +6518,7 @@
                   },
                   "metric": {
                     "type": "string",
-                    "enum": [
-                      "VALID_PIECES",
-                      "AVAILABLE_DISCS"
-                    ]
+                    "enum": ["VALID_PIECES", "AVAILABLE_DISCS"]
                   },
                   "dimension": {
                     "type": "string",
@@ -6990,9 +6555,7 @@
           }
         },
         "summary": "Edita una gráfica propia",
-        "tags": [
-          "charts"
-        ]
+        "tags": ["charts"]
       },
       "delete": {
         "operationId": "ChartsController_remove",
@@ -7014,9 +6577,7 @@
           }
         },
         "summary": "Borra una gráfica propia",
-        "tags": [
-          "charts"
-        ]
+        "tags": ["charts"]
       }
     },
     "/api/health": {
@@ -7029,9 +6590,7 @@
           }
         },
         "summary": "El proceso responde",
-        "tags": [
-          "health"
-        ]
+        "tags": ["health"]
       }
     },
     "/api/health/ready": {
@@ -7044,9 +6603,7 @@
           }
         },
         "summary": "El proceso responde y la base de datos contesta",
-        "tags": [
-          "health"
-        ]
+        "tags": ["health"]
       }
     }
   },

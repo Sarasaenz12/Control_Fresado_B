@@ -9,7 +9,8 @@ import type { ProductionLookup } from '../../production/index.js';
 export interface QuotedWork {
   orderId: string;
   procedureId: string;
-  changedById: string;
+  /** null = responde el cliente desde el catálogo. */
+  changedById: string | null;
 }
 
 /** Cotizar un trabajo sabiendo si ya se empezó: lo que está en producción no se detiene. */
