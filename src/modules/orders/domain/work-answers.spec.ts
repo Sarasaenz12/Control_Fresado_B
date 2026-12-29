@@ -4,6 +4,7 @@ describe('cleanAnswers', () => {
   it('drops what was not answered, and is null when nothing was', () => {
     expect(cleanAnswers({ notes: '  ', implantTeeth: [] }, null)).toBeNull();
     expect(cleanAnswers({ waitsForDesign: false }, null)).toBeNull();
+    expect(cleanAnswers({ secondAnodizing: 'Oro' }, null)).toBeNull();
     expect(cleanAnswers(null, null)).toBeNull();
     expect(cleanAnswers(undefined, null)).toBeNull();
     expect(
@@ -55,6 +56,26 @@ describe('describeAnswers', () => {
     );
     expect(describeAnswers({ colorPending: 'CLIENT' })).toBe(
       'Color por confirmar',
+    );
+  });
+});
+
+describe('implant services', () => {
+  it('reads both colors, how the implant information arrives and the scan body', () => {
+    const answers = cleanAnswers(
+      {
+        anodizing: ' 17 · Cian ',
+        secondAnodizing: '3 · Oro',
+        implantInfo: 'ANALOG',
+        scanBody: ' ABC-1 ',
+      },
+      null,
+    );
+    expect(describeAnswers(answers)).toBe(
+      'Anodizado: 17 · Cian y 3 · Oro · Información del implante: análoga · Scan body: ABC-1',
+    );
+    expect(describeAnswers({ implantInfo: 'DIGITAL' })).toBe(
+      'Información del implante: digital',
     );
   });
 });

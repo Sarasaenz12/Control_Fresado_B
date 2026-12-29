@@ -26,8 +26,8 @@ describe('nextSteps', () => {
   it('says once what each service needs from the client', () => {
     const steps = nextSteps({
       works: [
-        work('ABUTMENT'),
-        work('ABUTMENT'),
+        work('ABUTMENT', { implantInfo: 'ANALOG' }),
+        work('ABUTMENT', { implantInfo: 'ANALOG' }),
         work('MODEL_SCAN'),
         work('PATIENT_SCAN'),
         work('CROWN', { colorPending: 'CLIENT' }),
@@ -38,11 +38,42 @@ describe('nextSteps', () => {
       address: null,
     });
     expect(steps).toHaveLength(5);
-    expect(steps[0]).toContain('información de los implantes');
+    expect(steps[0]).toContain('sticker de cada implante');
     expect(steps[1]).toContain('modelos que vamos a escanear');
     expect(steps[2]).toContain('coordinar el escaneo');
     expect(steps[3]).toContain('confirma el color');
     expect(steps[4]).toContain('te envía el valor');
+  });
+});
+
+describe('nextSteps of the services', () => {
+  const steps = (...works: ReturnType<typeof work>[]) =>
+    nextSteps({ works, pendingCase: null, address: 'Calle 1' });
+
+  it('asks for the models only when the implant information is not digital', () => {
+    expect(
+      steps(
+        work('ABUTMENT', { implantInfo: 'DIGITAL' }),
+        work('IMPLANT_PARTS', { implantInfo: 'DIGITAL' }),
+      ),
+    ).toEqual([]);
+    expect(steps(work('IMPLANT_PARTS', { implantInfo: 'ANALOG' }))).toEqual([
+      'Para definir los aditamentos envía el montaje de los modelos articulados.',
+    ]);
+  });
+
+  it('waits for the impression and schedules the appointments', () => {
+    expect(
+      steps(
+        work('IMPRESSION_MODELS'),
+        work('COLOR_SERVICE'),
+        work('ASSISTANCE'),
+      ),
+    ).toEqual([
+      'Haz llegar la impresión a VANTIA: Calle 1.',
+      'VANTIA se comunica contigo para coordinar la cita de la toma de color.',
+      'VANTIA se comunica contigo para coordinar la asistencia.',
+    ]);
   });
 });
 

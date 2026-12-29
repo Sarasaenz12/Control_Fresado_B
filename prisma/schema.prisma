@@ -917,12 +917,24 @@ enum ProductQuestions {
   SUPPORT
   /// La encía adicional que se ofrece en las coronas: dientes y color.
   GINGIVA
-  /// Toma de color: se ofrece a quien no sabe el color.
+  /// Toma de color: se agenda. Se ofrece a quien no sabe el color.
   COLOR_SERVICE
-  /// Color del anodizado y cantidad.
+  /// Color del anodizado (barra).
   ANODIZING
-  /// Cantidad, con los requisitos que hay que llevar.
+  /// Dientes y uno o dos colores de anodizado; cada color se cobra.
+  ABUTMENT_COLOR
+  /// Información del implante digital o análoga, dientes y scan body.
   ABUTMENT
+  /// Cantidad e información del implante; con la análoga se ofrece la asistencia.
+  IMPLANT_PARTS
+  /// Cantidad. Se imprime desde un STL.
+  MODEL_PRINT
+  /// Nada más: se imprimen desde los STL.
+  ARTICULATED_MODELS
+  /// Cantidad. El cliente hace llegar la impresión.
+  IMPRESSION_MODELS
+  /// Asistencia: se agenda. Se ofrece con la información análoga del implante.
+  ASSISTANCE
   /// Cantidad de modelos e indicaciones.
   MODEL_SCAN
   /// Fecha en que le interesa.
