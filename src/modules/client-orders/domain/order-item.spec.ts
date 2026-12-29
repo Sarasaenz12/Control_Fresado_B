@@ -122,8 +122,12 @@ describe('a cart item as a work', () => {
     });
   });
 
-  it('an abutment is one per tooth', () => {
-    for (const questions of ['ABUTMENT', 'ABUTMENT_COLOR'] as const) {
+  it('an abutment and a service on teeth are one per tooth', () => {
+    for (const questions of [
+      'ABUTMENT',
+      'ABUTMENT_COLOR',
+      'TOOTH_SERVICE',
+    ] as const) {
       expect(toWork(item(), product(questions), 'DOCTOR')).toMatchObject({
         work: { pieces: 2, teeth: '11,21' },
       });
