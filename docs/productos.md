@@ -34,6 +34,7 @@ Al pedir un producto en el catálogo se pregunta lo mismo que en el formulario. 
 | `ANODIZING`          | Color del anodizado (barra)                                                                   |
 | `ABUTMENT_COLOR`     | Dientes y uno o dos colores de anodizado; cada color se cobra por abutment                    |
 | `ABUTMENT`           | Información del implante digital o análoga, dientes y scan body                               |
+| `TOOTH_SERVICE`      | Solo los dientes (caracterizaciones): cada uno se cobra como una unidad                       |
 | `IMPLANT_PARTS`      | Cantidad e información del implante; con la análoga se ofrece la asistencia                   |
 | `MODEL_PRINT`        | Cantidad. Exige STL                                                                           |
 | `ARTICULATED_MODELS` | Nada más. Exige STL                                                                           |

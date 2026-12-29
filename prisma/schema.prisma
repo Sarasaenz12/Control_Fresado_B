@@ -925,6 +925,8 @@ enum ProductQuestions {
   ABUTMENT_COLOR
   /// Información del implante digital o análoga, dientes y scan body.
   ABUTMENT
+  /// Solo los dientes (caracterizaciones); cada uno se cobra como una unidad.
+  TOOTH_SERVICE
   /// Cantidad e información del implante; con la análoga se ofrece la asistencia.
   IMPLANT_PARTS
   /// Cantidad. Se imprime desde un STL.
