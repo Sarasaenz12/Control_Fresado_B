@@ -6279,6 +6279,14 @@
                     "type": "string",
                     "maxLength": 2000
                   },
+                  "pendingCase": {
+                    "nullable": true,
+                    "type": "string",
+                    "enum": [
+                      "MODEL",
+                      "SCANS"
+                    ]
+                  },
                   "paymentMethod": {
                     "type": "string",
                     "enum": [
@@ -6323,6 +6331,7 @@
                   "items",
                   "priority",
                   "observations",
+                  "pendingCase",
                   "paymentMethod",
                   "patient",
                   "patientConsent",

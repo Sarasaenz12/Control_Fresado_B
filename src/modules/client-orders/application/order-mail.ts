@@ -8,6 +8,8 @@ export interface OrderMailInput {
   order: OrderView;
   paymentMethod: ChosenMethod | null;
   lab: LabProfileView;
+  /** Qué debe hacer o esperar ahora. */
+  steps: string[];
   /** Dirección pública de la imagen del QR. */
   qrUrl: string;
 }
@@ -34,7 +36,7 @@ function paymentLines({ order, paymentMethod, lab }: OrderMailInput): string[] {
 
 /** Resumen de lo pedido y cómo pagarlo. Nunca dice quién es el paciente: un correo se reenvía y se lee en cualquier lado. */
 export function orderMail(input: OrderMailInput): MailMessage {
-  const { to, order, paymentMethod, lab, qrUrl } = input;
+  const { to, order, paymentMethod, lab, qrUrl, steps } = input;
   const { pricing } = order;
   const rows: [string, string][] = [
     ...order.procedures.map((work): [string, string] => [
@@ -51,6 +53,7 @@ export function orderMail(input: OrderMailInput): MailMessage {
     `Entrega estimada: ${longDay(order.dueDate)}.`,
   ];
   const notes = [
+    ...steps,
     ...(pricing.toQuote > 0
       ? ['Lo que dice «A cotizar» no está sumado: VANTIA te confirma su valor.']
       : []),
