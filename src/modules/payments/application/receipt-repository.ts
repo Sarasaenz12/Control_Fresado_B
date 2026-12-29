@@ -30,6 +30,8 @@ export interface RejectReceiptInput {
 export abstract class ReceiptRepository {
   /** Los de una orden, del más antiguo al más reciente. */
   abstract listByOrder(orderId: string): Promise<ClientReceiptRecord[]>;
+  /** Los que esperan revisión en varias órdenes, del más reciente al más antiguo. */
+  abstract listWaiting(orderIds: string[]): Promise<ClientReceiptRecord[]>;
   /** `maxWaiting`: cuántos pueden esperar a la vez; si ya están, lanza `Conflict` (`TOO_MANY_RECEIPTS`). */
   abstract add(
     receipt: NewClientReceipt,

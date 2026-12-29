@@ -63,6 +63,15 @@ export class PrismaReceiptRepository extends ReceiptRepository {
     return rows.map(toRecord);
   }
 
+  async listWaiting(orderIds: string[]) {
+    const rows = await this.prisma.clientReceipt.findMany({
+      where: { orderId: { in: orderIds }, reviewedAt: null },
+      include: withReviewer,
+      orderBy: { sentAt: 'desc' },
+    });
+    return rows.map(toRecord);
+  }
+
   add({ orderId, file, at }: NewClientReceipt, maxWaiting: number) {
     return this.prisma.$transaction(async (tx) => {
       // La orden queda tomada: dos envíos a la vez se cuentan uno tras otro.

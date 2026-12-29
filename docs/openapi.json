@@ -6222,6 +6222,21 @@
         ]
       }
     },
+    "/api/portal/me/payments": {
+      "get": {
+        "operationId": "MyOrdersController_listPayments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "«Mis pagos»: los anotados, los comprobantes en revisión y lo que debe",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
     "/api/portal/me/orders": {
       "get": {
         "operationId": "MyOrdersController_list",

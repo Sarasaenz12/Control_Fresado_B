@@ -96,7 +96,21 @@ export interface MyOrdersPage {
   total: number;
 }
 
+/** «Mis pagos»: lo que VANTIA le anotó, lo que está en revisión y lo que debe, de todos sus pedidos. */
+export interface MyPayments {
+  /** Pedidos con saldo; `due` null = pagó una parte por fuera de Vantia y no se sabe cuánto falta. */
+  owing: { orderId: string; number: string; due: number | null }[];
+  payments: (MyOrder['payments'][number] & {
+    orderId: string;
+    number: string;
+  })[];
+  receipts: { id: string; sentAt: string; orderId: string; number: string }[];
+}
+
 type Progress = Map<string, WorkProgress>;
+
+/** Órdenes que se leen por página para «Mis pagos». */
+const ORDERS_AT_ONCE = 200;
 
 const stateOf = (progress: Progress, workId: string) =>
   progress.get(workId)?.state ?? 'RECEIVED';
@@ -164,12 +178,15 @@ export class MyOrdersService {
     private readonly orders: OrderListing,
     private readonly requests: OrderRequestLookup,
     private readonly production: ProductionLookup,
-    private readonly payments: Pick<PaymentsService, 'list'>,
+    private readonly payments: Pick<PaymentsService, 'list' | 'listActive'>,
     private readonly papers: Pick<
       PapersService,
       'listInvoices' | 'invoiceFile'
     >,
-    private readonly receipts: Pick<ClientReceiptsService, 'list' | 'send'>,
+    private readonly receipts: Pick<
+      ClientReceiptsService,
+      'list' | 'listWaiting' | 'send'
+    >,
     private readonly quoting: Pick<QuotingService, 'answer'>,
   ) {}
 
@@ -252,6 +269,36 @@ export class MyOrdersService {
     };
   }
 
+  async listPayments(accountId: string): Promise<MyPayments> {
+    const orders = await this.everyOrder(accountId);
+    const numbers = new Map(orders.map((o) => [o.id, o.number]));
+    const ids = [...numbers.keys()];
+    const [payments, receipts] = await Promise.all([
+      this.payments.listActive(ids),
+      this.receipts.listWaiting(ids),
+    ]);
+    const numberOf = (orderId: string) => numbers.get(orderId) ?? '';
+    return {
+      owing: orders
+        .filter((o) => !o.cancellation && dueOf(o) !== 0)
+        .map((o) => ({ orderId: o.id, number: o.number, due: dueOf(o) })),
+      payments: payments.map(({ id, amount, paidOn, method, orderId }) => ({
+        id,
+        amount,
+        paidOn,
+        method,
+        orderId,
+        number: numberOf(orderId),
+      })),
+      receipts: receipts.map(({ id, sentAt, orderId }) => ({
+        id,
+        sentAt,
+        orderId,
+        number: numberOf(orderId),
+      })),
+    };
+  }
+
   /** La última factura, tal como salió. */
   async invoice(accountId: string, orderId: string) {
     await this.own(accountId, orderId);
@@ -319,6 +366,21 @@ export class MyOrdersService {
       { orderId, procedureId: workId, changedById: null },
       { answer },
     );
+  }
+
+  /** Todas, de a una página: el saldo se calcula y no se puede pedir ya sumado. */
+  private async everyOrder(accountId: string): Promise<OrderView[]> {
+    const { clientId } = await this.profiles.buyer(accountId);
+    const orders: OrderView[] = [];
+    for (;;) {
+      const { items, total } = await this.orders.list({
+        clientId,
+        limit: ORDERS_AT_ONCE,
+        offset: orders.length,
+      });
+      orders.push(...items);
+      if (items.length === 0 || orders.length >= total) return orders;
+    }
   }
 
   /** La de otro cliente no existe para él. */

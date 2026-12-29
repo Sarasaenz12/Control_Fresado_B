@@ -27,14 +27,23 @@ import {
 
 const idSchema = z.uuid();
 
-/** «Mis pedidos» del catálogo: cada cliente ve solo lo suyo. */
+/** «Mis pedidos» y «Mis pagos» del catálogo: cada cliente ve solo lo suyo. */
 @ApiTags('portal')
 @ClientOnly()
-@Controller('portal/me/orders')
+@Controller('portal/me')
 export class MyOrdersController {
   constructor(private readonly orders: MyOrdersService) {}
 
-  @Get()
+  @Get('payments')
+  @ApiOperation({
+    summary:
+      '«Mis pagos»: los anotados, los comprobantes en revisión y lo que debe',
+  })
+  listPayments(@ClientAccountId() accountId: string) {
+    return this.orders.listPayments(accountId);
+  }
+
+  @Get('orders')
   @ApiOperation({ summary: 'Pedidos del cliente, los más recientes primero' })
   list(
     @ClientAccountId() accountId: string,
@@ -43,7 +52,7 @@ export class MyOrdersController {
     return this.orders.list(accountId, page);
   }
 
-  @Get(':orderId')
+  @Get('orders/:orderId')
   @ApiOperation({
     summary:
       'Un pedido propio: avance de cada trabajo, pagos, archivos y factura',
@@ -55,7 +64,7 @@ export class MyOrdersController {
     return this.orders.get(accountId, orderId);
   }
 
-  @Get(':orderId/invoice')
+  @Get('orders/:orderId/invoice')
   @ApiOperation({ summary: 'PDF de la última factura de un pedido propio' })
   async invoice(
     @ClientAccountId() accountId: string,
@@ -65,7 +74,7 @@ export class MyOrdersController {
     sendPdf(res, await this.orders.invoice(accountId, orderId));
   }
 
-  @Post(':orderId/receipts')
+  @Post('orders/:orderId/receipts')
   @ApiOperation({
     summary:
       'Sube el comprobante de un pago (PDF/PNG/JPEG), campo «file»; VANTIA lo revisa y anota el abono',
@@ -100,7 +109,7 @@ export class MyOrdersController {
     });
   }
 
-  @Post(':orderId/works/:workId/quote')
+  @Post('orders/:orderId/works/:workId/quote')
   @HttpCode(204)
   @ApiOperation({
     summary: 'Acepta o no la cotización de un trabajo, por el valor que vio',

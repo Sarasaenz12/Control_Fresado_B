@@ -160,6 +160,8 @@ const setup = (
         ),
     },
     {
+      listActive: (ids) =>
+        Promise.resolve(ids.map((orderId) => ({ ...payment('p1'), orderId }))),
       list: () =>
         Promise.resolve([
           payment('p1'),
@@ -167,7 +169,12 @@ const setup = (
         ]),
     },
     { listInvoices: () => Promise.resolve(invoices), invoiceFile },
-    { list: () => Promise.resolve(receipts), send },
+    {
+      list: () => Promise.resolve(receipts),
+      listWaiting: () =>
+        Promise.resolve(receipts.map((r) => ({ ...r, orderId: 'o1' }))),
+      send,
+    },
     { answer },
   );
   return { service, list, invoiceFile, answer, send };
@@ -263,6 +270,54 @@ describe('MyOrdersService', () => {
     expect(await due('PAID')).toBe(0);
     expect(await due('PARTIAL')).toBeNull();
     expect(await due('PENDING')).toBe(100_000);
+  });
+
+  it('gathers the payments, the receipts in review and what is owed', async () => {
+    const paid = { ...order().balance, due: 0 };
+    const reported = { ...order().balance, reported: true };
+    const { service } = setup(
+      [
+        order(),
+        order({ id: 'o2', number: 'D002', balance: paid }),
+        order({ id: 'o3', number: 'D003', balance: reported }),
+        order({
+          id: 'o4',
+          number: 'D004',
+          cancellation: { at: '', reason: 'No va' },
+        }),
+        order({ id: 'x', number: 'D009', clientId: 'c2' }),
+      ],
+      {},
+      [],
+      [receipt('r1')],
+    );
+    const seen = await service.listPayments('account');
+    expect(seen.owing).toEqual([
+      { orderId: 'o1', number: 'D001', due: 100_000 },
+      { orderId: 'o3', number: 'D003', due: null },
+    ]);
+    expect(seen.payments.map((p) => p.number)).toEqual([
+      'D001',
+      'D002',
+      'D003',
+      'D004',
+    ]);
+    expect(seen.payments[0]).toEqual({
+      id: 'p1',
+      amount: 90_000,
+      paidOn: '2026-12-28',
+      method: 'TRANSFER',
+      orderId: 'o1',
+      number: 'D001',
+    });
+    expect(seen.receipts).toEqual([
+      {
+        id: 'r1',
+        sentAt: '2026-12-29T15:00:00.000Z',
+        orderId: 'o1',
+        number: 'D001',
+      },
+    ]);
   });
 
   it('gives the last invoice, once there is one', async () => {
