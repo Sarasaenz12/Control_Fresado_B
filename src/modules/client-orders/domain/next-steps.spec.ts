@@ -15,17 +15,12 @@ describe('nextSteps', () => {
   });
 
   it('says how the case that is still missing arrives', () => {
-    const steps = (
-      pendingCase: 'MODEL' | 'SCANS',
-      address: string | null = null,
-    ) => nextSteps({ works: [work('CROWN')], pendingCase, address });
-    expect(steps('MODEL')).toEqual([
-      'Lleva o envía el modelo físico a VANTIA.',
-    ]);
-    expect(steps('MODEL', 'Calle 1 # 2-3')).toEqual([
+    const steps = (address: string | null) =>
+      nextSteps({ works: [work('CROWN')], pendingCase: 'MODEL', address });
+    expect(steps(null)).toEqual(['Lleva o envía el modelo físico a VANTIA.']);
+    expect(steps('Calle 1 # 2-3')).toEqual([
       'Lleva o envía el modelo físico a VANTIA: Calle 1 # 2-3.',
     ]);
-    expect(steps('SCANS')[0]).toContain('«Mis pedidos»');
   });
 
   it('says once what each service needs from the client', () => {
@@ -54,9 +49,7 @@ describe('withCaseNote', () => {
     expect(withCaseNote('Ajustar oclusión', 'MODEL')).toBe(
       'Ajustar oclusión\nCaso: envía el modelo físico.',
     );
-    expect(withCaseNote(null, 'SCANS')).toBe(
-      'Caso: envía los archivos STL después.',
-    );
+    expect(withCaseNote(null, 'MODEL')).toBe('Caso: envía el modelo físico.');
     expect(withCaseNote(null, null)).toBeNull();
   });
 });
