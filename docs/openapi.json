@@ -6283,8 +6283,7 @@
                     "nullable": true,
                     "type": "string",
                     "enum": [
-                      "MODEL",
-                      "SCANS"
+                      "MODEL"
                     ]
                   },
                   "paymentMethod": {

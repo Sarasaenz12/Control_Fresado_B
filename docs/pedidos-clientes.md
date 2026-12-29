@@ -37,7 +37,7 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
   orden de trabajo, no en la factura.
 - **Archivos**: suben después de crear la orden, con los límites de siempre. El técnico los ve con nombre neutro.
 - **Qué sigue** (`nextSteps`): lo que el cliente debe llevar o esperar según lo que pidió y lo que falta del caso
-  (`pendingCase`: el modelo físico o los STL). Es el mismo texto en la respuesta y en el correo; lo que falta queda también en
+  (`pendingCase`: solo el modelo físico; los STL van con el pedido, el catálogo no deja enviarlo sin ellos). Es el mismo texto en la respuesta y en el correo; lo que falta queda también en
   las observaciones, para el laboratorio.
 - **Correo**: resumen con precios y cómo pagar, una sola vez y sin el paciente. Si falla, la orden ya entró. Mientras no
   haya dominio queda en `outbox/`.

@@ -1,13 +1,12 @@
 import type { WorkAnswers } from '../../orders/index.js';
 import type { ProductView } from '../../products/index.js';
 
-/** Lo que falta para tener el caso: el modelo físico, o los STL que no subió con el pedido. */
-export const PENDING_CASES = ['MODEL', 'SCANS'] as const;
+/** Lo que falta para tener el caso: el modelo físico. Los STL nunca quedan pendientes, van con el pedido. */
+export const PENDING_CASES = ['MODEL'] as const;
 export type PendingCase = (typeof PENDING_CASES)[number];
 
 const CASE_NOTES: Record<PendingCase, string> = {
   MODEL: 'Caso: envía el modelo físico.',
-  SCANS: 'Caso: envía los archivos STL después.',
 };
 
 /** Cómo llega el caso, al final de las observaciones: ahí lo lee el laboratorio. */
@@ -36,10 +35,6 @@ export function nextSteps({
   const place = address ? `VANTIA: ${address}` : 'VANTIA';
   const steps: [boolean, string][] = [
     [pendingCase === 'MODEL', `Lleva o envía el modelo físico a ${place}.`],
-    [
-      pendingCase === 'SCANS',
-      'Sube tus archivos STL cuando los tengas: en «Mis pedidos», dentro de esta orden.',
-    ],
     [
       has('ABUTMENT'),
       'Para el abutment personalizado lleva a VANTIA el modelo superior, el modelo inferior, el registro de mordida y la información de los implantes.',
