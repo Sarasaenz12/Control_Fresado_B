@@ -24,12 +24,11 @@ function paymentLines({ order, paymentMethod, lab }: OrderMailInput): string[] {
       `Pagas en efectivo en la oficina de VANTIA${lab.address ? `: ${lab.address}` : ''}.`,
     ];
   }
-  const contact = contactOf(lab);
   return [
     lab.transferKey
       ? `Transfiere a: ${lab.transferKey}`
       : 'VANTIA te confirma a dónde transferir.',
-    `Pon el número de tu orden, ${order.number}, y envía el comprobante${contact ? ` a ${contact}` : ' a VANTIA'}.`,
+    `Pon el número de tu orden, ${order.number}, y después sube el comprobante en «Mis pedidos».`,
   ];
 }
 

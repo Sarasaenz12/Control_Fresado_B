@@ -48,7 +48,7 @@ describe('orderMail', () => {
   it('a transfer brings the key, the QR and where to send the receipt', () => {
     const { text, html } = mail();
     expect(text).toContain('Transfiere a: @llave-demo');
-    expect(text).toContain('envía el comprobante a 300 000 0000');
+    expect(text).toContain('sube el comprobante en «Mis pedidos»');
     expect(html).toContain('src="http://api/qr"');
   });
 
