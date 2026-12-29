@@ -29,6 +29,7 @@ const mail = (over: object = {}) =>
     order: order(),
     paymentMethod: 'TRANSFER',
     lab,
+    steps: ['Lleva el modelo.'],
     qrUrl: 'http://api/qr',
     ...over,
   });
@@ -42,6 +43,7 @@ describe('orderMail', () => {
     expect(text).toContain('Prime (+30 %): $ 153.000');
     expect(text).toContain('Total: $ 663.000');
     expect(text).toContain('no está sumado');
+    expect(text).toContain('Lleva el modelo.');
     expect(html).toContain('Corona &lt;Demo&gt;');
   });
 

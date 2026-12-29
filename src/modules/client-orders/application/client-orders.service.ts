@@ -14,7 +14,12 @@ import type {
 import type { Mailer } from '../../../common/mail/mailer.js';
 import type { LabProfileService, LabProfileView } from '../../billing/index.js';
 import type { ProductShelf } from '../../products/index.js';
-import { orderMail } from './order-mail.js';
+import { orderMail, type OrderMailInput } from './order-mail.js';
+import {
+  nextSteps,
+  withCaseNote,
+  type PendingCase,
+} from '../domain/next-steps.js';
 import {
   needsIdentification,
   toWork,
@@ -26,6 +31,7 @@ export interface SendOrderInput extends RequestDetails {
   requestKey: string;
   items: OrderItem[];
   priority: OrderPriority;
+  pendingCase: PendingCase | null;
 }
 
 /** Lo que el cliente ve de su orden: nada de la producción ni de quién la hace. */
@@ -37,6 +43,8 @@ export interface ClientOrderView {
   total: number;
   /** Hay trabajos por cotizar: el total puede cambiar. */
   mayChange: boolean;
+  /** Qué debe hacer o esperar ahora. */
+  nextSteps: string[];
 }
 
 export type LabContactView = Pick<
@@ -44,12 +52,13 @@ export type LabContactView = Pick<
   'phone' | 'email' | 'address' | 'transferKey' | 'hasTransferQr'
 >;
 
-const toView = (order: OrderView): ClientOrderView => ({
+const toView = (order: OrderView, steps: string[]): ClientOrderView => ({
   id: order.id,
   number: order.number,
   dueDate: order.dueDate,
   total: order.pricing.total,
   mayChange: order.pricing.toQuote > 0,
+  nextSteps: steps,
 });
 
 /** Los pedidos que un cliente envía desde el catálogo. Quién es lo dice su cuenta, nunca la petición. */
@@ -68,7 +77,7 @@ export class ClientOrdersService {
 
   async send(
     accountId: string,
-    { items, requestKey, priority, ...request }: SendOrderInput,
+    { items, requestKey, priority, pendingCase, ...request }: SendOrderInput,
   ): Promise<ClientOrderView> {
     const { clientId, email, name, type } =
       await this.profiles.buyer(accountId);
@@ -95,16 +104,38 @@ export class ClientOrdersService {
         'PRICES_CHANGED',
       );
     }
+    // Antes de crear la orden: después ya no puede fallar nada.
+    const lab = await this.lab.get();
     const { order, isNew } = await this.intake.place({
       requestKey,
       accountId,
       client: { id: clientId, name, type },
       priority,
       works,
-      request,
+      request: {
+        ...request,
+        observations: withCaseNote(request.observations, pendingCase),
+      },
     });
-    if (isNew) await this.mail(email, order, request.paymentMethod);
-    return toView(order);
+    const steps = nextSteps({
+      works: products.flatMap((product, i) =>
+        product
+          ? [{ questions: product.questions, answers: items[i].answers }]
+          : [],
+      ),
+      pendingCase,
+      address: lab.address,
+    });
+    if (isNew) {
+      await this.mail({
+        to: email,
+        order,
+        steps,
+        lab,
+        paymentMethod: request.paymentMethod,
+      });
+    }
+    return toView(order, steps);
   }
 
   /** Contacto de VANTIA y a dónde transferir, para mostrarlos al terminar el pedido. */
@@ -119,16 +150,9 @@ export class ClientOrdersService {
   }
 
   /** La orden ya entró: si el correo falla, el cliente tiene los mismos datos en pantalla. */
-  private async mail(
-    to: string,
-    order: OrderView,
-    paymentMethod: RequestDetails['paymentMethod'],
-  ) {
+  private async mail(input: Omit<OrderMailInput, 'qrUrl'>) {
     try {
-      const lab = await this.lab.get();
-      await this.mailer.send(
-        orderMail({ to, order, paymentMethod, lab, qrUrl: this.qrUrl }),
-      );
+      await this.mailer.send(orderMail({ ...input, qrUrl: this.qrUrl }));
     } catch (error) {
       this.onMailError(error);
     }

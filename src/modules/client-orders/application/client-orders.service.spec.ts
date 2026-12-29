@@ -34,6 +34,7 @@ const input = (over: Partial<SendOrderInput> = {}): SendOrderInput => ({
   items: [item('corona', 255_000)],
   priority: 'NORMAL',
   observations: null,
+  pendingCase: null,
   paymentMethod: 'CASH',
   patient: { name: 'Paciente Demo', identification: null },
   ...over,
@@ -116,6 +117,7 @@ describe('ClientOrdersService', () => {
       dueDate: '2026-12-31',
       total: 255_000,
       mayChange: false,
+      nextSteps: [],
     });
     expect(place).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -127,6 +129,19 @@ describe('ClientOrdersService', () => {
           patient: { name: 'Paciente Demo', identification: null },
         },
       }),
+    );
+  });
+
+  it('tells what is still missing in the answer, the mail and the observations', async () => {
+    const { service, place, mailer } = setup();
+    const { nextSteps } = await service.send(
+      'account',
+      input({ pendingCase: 'MODEL' }),
+    );
+    expect(nextSteps).toEqual(['Lleva o envía el modelo físico a VANTIA.']);
+    expect(mailer.sent[0].text).toContain(nextSteps[0]);
+    expect(place.mock.calls[0][0].request.observations).toBe(
+      'Caso: envía el modelo físico.',
     );
   });
 

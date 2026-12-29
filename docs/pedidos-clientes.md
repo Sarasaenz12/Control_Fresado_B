@@ -36,6 +36,9 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
   mano; nada es obligatorio. `details` es lo mismo en una línea: lo ven recepción, el técnico y el cliente, y sale en la
   orden de trabajo, no en la factura.
 - **Archivos**: suben después de crear la orden, con los límites de siempre. El técnico los ve con nombre neutro.
+- **Qué sigue** (`nextSteps`): lo que el cliente debe llevar o esperar según lo que pidió y lo que falta del caso
+  (`pendingCase`: el modelo físico o los STL). Es el mismo texto en la respuesta y en el correo; lo que falta queda también en
+  las observaciones, para el laboratorio.
 - **Correo**: resumen con precios y cómo pagar, una sola vez y sin el paciente. Si falla, la orden ya entró. Mientras no
   haya dominio queda en `outbox/`.
 - Para cambiar o cancelar, el cliente le escribe a VANTIA.

@@ -54,6 +54,7 @@ describe('Client orders (e2e)', () => {
     ],
     priority: 'PRIME',
     observations: 'Ajustar oclusión',
+    pendingCase: 'SCANS',
     paymentMethod: 'TRANSFER',
     patient: { name: 'Paciente Demo', identification: null },
     patientConsent: true,
@@ -161,11 +162,13 @@ describe('Client orders (e2e)', () => {
     const mails = mailer.sent.filter((m) => m.subject.includes('D001'));
     expect(mails).toHaveLength(1);
     expect(mails[0].text).toContain('@llave-demo');
+    expect(mails[0].text).toContain('Sube tus archivos STL');
     expect(mails[0].text).not.toContain('Paciente');
     expect(keysOf(first.body as object)).toEqual([
       'dueDate',
       'id',
       'mayChange',
+      'nextSteps',
       'number',
       'total',
     ]);
@@ -206,7 +209,7 @@ describe('Client orders (e2e)', () => {
     });
     const details = await e2e.asAdmin(api().get(`${path}/request`)).expect(200);
     expect(details.body).toMatchObject({
-      observations: 'Ajustar oclusión',
+      observations: 'Ajustar oclusión\nCaso: envía los archivos STL después.',
       paymentMethod: 'TRANSFER',
       patient: { name: 'Paciente Demo' },
       consent: { by: 'Dra. Prueba' },

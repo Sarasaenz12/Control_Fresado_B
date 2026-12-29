@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PENDING_CASES } from '../domain/next-steps.js';
 import {
   answersSchema,
   CHOSEN_METHODS,
@@ -34,6 +35,8 @@ export const sendOrderSchema = z.object({
   items: z.array(itemSchema).min(1).max(50),
   priority: z.enum(ORDER_PRIORITIES),
   observations: optionalText(MAX_OBSERVATIONS),
+  /** Lo que falta para tener el caso; null = ya va con el pedido, o no hace falta. */
+  pendingCase: z.enum(PENDING_CASES).nullable(),
   paymentMethod: z.enum(CHOSEN_METHODS),
   patient: z.object({
     name: z.string().trim().min(3).max(120),
