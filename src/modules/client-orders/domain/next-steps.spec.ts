@@ -32,15 +32,17 @@ describe('nextSteps', () => {
         work('PATIENT_SCAN'),
         work('CROWN', { colorPending: 'CLIENT' }),
         work('TOOTH', { colorPending: 'VANTIA' }),
+        work('GINGIVA', { waitsForDesign: true }),
       ],
       pendingCase: null,
       address: null,
     });
-    expect(steps).toHaveLength(4);
+    expect(steps).toHaveLength(5);
     expect(steps[0]).toContain('información de los implantes');
     expect(steps[1]).toContain('modelos que vamos a escanear');
     expect(steps[2]).toContain('coordinar el escaneo');
     expect(steps[3]).toContain('confirma el color');
+    expect(steps[4]).toContain('te envía el valor');
   });
 });
 
@@ -51,5 +53,11 @@ describe('withCaseNote', () => {
     );
     expect(withCaseNote(null, 'MODEL')).toBe('Caso: envía el modelo físico.');
     expect(withCaseNote(null, null)).toBeNull();
+    expect(withCaseNote(null, null, 'MILLING')).toBe(
+      'Los STL son para fresado.',
+    );
+    expect(withCaseNote(null, 'MODEL', 'DESIGN')).toBe(
+      'Caso: envía el modelo físico.\nLos STL son para diseño.',
+    );
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PENDING_CASES } from '../domain/next-steps.js';
+import { PENDING_CASES, SCAN_USES } from '../domain/next-steps.js';
 import {
   answersSchema,
   CHOSEN_METHODS,
@@ -37,6 +37,8 @@ export const sendOrderSchema = z.object({
   observations: optionalText(MAX_OBSERVATIONS),
   /** Lo que falta para tener el caso; null = ya va con el pedido, o no hace falta. */
   pendingCase: z.enum(PENDING_CASES).nullable(),
+  /** Para qué son los STL; null = no manda, o no lo dice. */
+  scanUse: z.enum(SCAN_USES).nullable().default(null),
   paymentMethod: z.enum(CHOSEN_METHODS),
   patient: z.object({
     name: z.string().trim().min(3).max(120),

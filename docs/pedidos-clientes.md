@@ -30,11 +30,14 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
 - **Enviar dos veces no crea dos órdenes**: `requestKey` identifica el envío.
 - **Paciente**: el nombre es obligatorio; la identificación solo si se pide el escaneo al paciente
   (`PATIENT_IDENTIFICATION_REQUIRED`). Sin marcar la autorización no se recibe, y queda como declarada por el cliente.
-- **Cada apoyo y cada toma de color es un procedimiento aparte.** Lo que no cabe en dientes ni color (sobre diente o
+- **Cada apoyo, encía adicional y toma de color es un procedimiento aparte.** Lo que no cabe en dientes ni color (sobre diente o
   implante, color por confirmar, anodizado, día del escaneo, indicaciones) va en `answers`, respuesta por respuesta.
   Recepción y Camila lo cambian en la orden como cualquier otro dato del trabajo, y también lo escriben en las hechas a
   mano; nada es obligatorio. `details` es lo mismo en una línea: lo ven recepción, el técnico y el cliente, y sale en la
   orden de trabajo, no en la factura.
+- **Esperar el diseño** (`answers.waitsForDesign`): los apoyos y la encía adicional pueden quedar para que VANTIA los defina
+  en el diseño. Van sin dientes y «A cotizar»; Leidy o Camila les ponen el valor y el cliente lo acepta o no.
+- **Para qué son los STL** (`scanUse`): diseño o fresado. Queda en las observaciones, donde lo lee el técnico.
 - **Archivos**: suben después de crear la orden, con los límites de siempre. El técnico los ve con nombre neutro.
 - **Qué sigue** (`nextSteps`): lo que el cliente debe llevar o esperar según lo que pidió y lo que falta del caso
   (`pendingCase`: solo el modelo físico; los STL van con el pedido, el catálogo no deja enviarlo sin ellos). Es el mismo texto en la respuesta y en el correo; lo que falta queda también en

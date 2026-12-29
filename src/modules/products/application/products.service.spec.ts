@@ -49,7 +49,10 @@ describe('ProductsService.create', () => {
           ...over,
         })
       ).questions;
-    expect(await asked({ category: 'VENEER' }, 'Carilla')).toBe('TOOTH');
+    expect(await asked({ category: 'VENEER' }, 'Carilla')).toBe('PER_TOOTH');
+    expect(await asked({ category: 'PROVISIONAL' }, 'PMMA')).toBe(
+      'PROVISIONAL',
+    );
     expect(await asked({ category: 'SERVICE' }, 'Asesoría')).toBe('QUANTITY');
     expect(await asked({ questions: 'SUPPORT' }, 'Apoyo')).toBe('SUPPORT');
   });

@@ -12,6 +12,8 @@ export interface WorkAnswers {
   implantTeeth?: number[];
   colorPending?: (typeof COLOR_PENDING)[number];
   anodizing?: string;
+  /** Cuántos van se define en el diseño: queda a cotizar. */
+  waitsForDesign?: boolean;
   /** Hora del laboratorio, sin zona: `2027-01-15T09:00`. */
   preferredDate?: string;
   /** Indicaciones para quien lo hace. */
@@ -26,7 +28,7 @@ export function cleanAnswers(
   color: string | null,
 ): WorkAnswers | null {
   if (!answers) return null;
-  const { mounting, colorPending, preferredDate } = answers;
+  const { mounting, colorPending, preferredDate, waitsForDesign } = answers;
   const anodizing = clean(answers.anodizing);
   const notes = clean(answers.notes);
   const implantTeeth =
@@ -38,6 +40,7 @@ export function cleanAnswers(
     ...(implantTeeth.length > 0 && { implantTeeth }),
     ...(colorPending && !color && { colorPending }),
     ...(anodizing && { anodizing }),
+    ...(waitsForDesign && { waitsForDesign }),
     ...(preferredDate && { preferredDate }),
     ...(notes && { notes }),
   };
@@ -60,13 +63,15 @@ const dateLabel = (date: string) =>
 /** En una línea, como la leen recepción, el técnico y el cliente; null = nada. */
 export function describeAnswers(answers: WorkAnswers | null | undefined) {
   if (!answers) return null;
-  const { colorPending, anodizing, preferredDate, notes } = answers;
+  const { colorPending, anodizing, waitsForDesign, preferredDate, notes } =
+    answers;
   return (
     [
       mountingText(answers),
       colorPending &&
         `Color por confirmar${colorPending === 'VANTIA' ? ': VANTIA hace la toma' : ''}`,
       anodizing && `Anodizado: ${anodizing}`,
+      waitsForDesign && 'Esperar el diseño',
       preferredDate && `Día que le interesa: ${dateLabel(preferredDate)}`,
       notes,
     ]

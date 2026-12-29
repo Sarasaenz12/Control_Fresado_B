@@ -6,11 +6,11 @@ Módulo `products` (paso 2 del portal de pedidos). Lo que VANTIA ofrece a sus cl
 
 Un **producto** tiene una sola ficha (categoría, material, nivel estético y foto) y una **versión por público**:
 
-| Público (`versions.*`) | Segmento en la URL | Quién es | Precio |
-|---|---|---|---|
-| `DOCTOR` | `doctor` | Doctor | Sí, o «A cotizar» |
-| `DENTAL_TECHNICIAN` | `dental-technician` | Técnico-cliente, que compra con su lista. No es el técnico del laboratorio (`TECHNICIAN`) | Sí, o «A cotizar» |
-| `PUBLIC` | `public` | Pacientes | Nunca |
+| Público (`versions.*`) | Segmento en la URL  | Quién es                                                                                  | Precio            |
+| ---------------------- | ------------------- | ----------------------------------------------------------------------------------------- | ----------------- |
+| `DOCTOR`               | `doctor`            | Doctor                                                                                    | Sí, o «A cotizar» |
+| `DENTAL_TECHNICIAN`    | `dental-technician` | Técnico-cliente, que compra con su lista. No es el técnico del laboratorio (`TECHNICIAN`) | Sí, o «A cotizar» |
+| `PUBLIC`               | `public`            | Pacientes                                                                                 | Nunca             |
 
 Cada versión tiene `name`, `summary` (la frase corta de la tarjeta), `description`, `note`, `facts` (detalles cortos) y `active`. Un producto puede tener solo algunas versiones; la que falta sale como `null`.
 
@@ -20,32 +20,34 @@ Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `
 
 ## Qué se le pregunta al cliente (`questions`)
 
-Al pedir un producto en el catálogo se pregunta lo mismo que en el formulario. Cada producto dice cuál juego de preguntas lleva; Camila lo elige en la ficha y, si no lo dice al crearlo, sale de la categoría (coronas → `CROWN`; carillas, incrustaciones y provisionales → `TOOTH`; lo demás → `QUANTITY`).
+Al pedir un producto en el catálogo se pregunta lo mismo que en el formulario. Cada producto dice cuál juego de preguntas lleva; Camila lo elige en la ficha y, si no lo dice al crearlo, sale de la categoría (coronas → `CROWN`; carillas e incrustaciones → `PER_TOOTH`; provisionales → `PROVISIONAL`; lo demás → `QUANTITY`).
 
-| Valor | Qué pregunta |
-|---|---|
-| `CROWN` | Dientes, si va sobre diente o sobre implante, apoyos y color |
-| `TOOTH` | Dientes, apoyos y color |
-| `PER_TOOTH` | Dientes y color (integración gingival) |
-| `SUPPORT` | Dientes y color. Es un apoyo adicional: se ofrece dentro de `CROWN` y `TOOTH` |
-| `COLOR_SERVICE` | Cantidad. Es la toma de color: se ofrece a quien no sabe el color |
-| `ANODIZING` | Color del anodizado y cantidad |
-| `ABUTMENT` | Cantidad, con los requisitos que hay que llevar |
-| `MODEL_SCAN` | Cantidad de modelos e indicaciones |
-| `PATIENT_SCAN` | Día en que le interesa |
-| `QUANTITY` | Cantidad |
+| Valor           | Qué pregunta                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `CROWN`         | Dientes, si va sobre diente o sobre implante, encía adicional, apoyos y color                 |
+| `TOOTH`         | Dientes, apoyos y color (cofias)                                                              |
+| `PER_TOOTH`     | Dientes y color (carillas, incrustaciones, integración gingival)                              |
+| `PROVISIONAL`   | Dientes, apoyos y color entre A1, A2, A3 y B1                                                 |
+| `SUPPORT`       | Dientes y color. Es un apoyo adicional: se ofrece dentro de `CROWN`, `TOOTH` y `PROVISIONAL`  |
+| `GINGIVA`       | Dientes y color. Es la encía adicional que se ofrece dentro de `CROWN`: la CAD/CAM por diente |
+| `COLOR_SERVICE` | Cantidad. Es la toma de color: se ofrece a quien no sabe el color                             |
+| `ANODIZING`     | Color del anodizado y cantidad                                                                |
+| `ABUTMENT`      | Cantidad, con los requisitos que hay que llevar                                               |
+| `MODEL_SCAN`    | Cantidad de modelos e indicaciones                                                            |
+| `PATIENT_SCAN`  | Día en que le interesa                                                                        |
+| `QUANTITY`      | Cantidad                                                                                      |
 
 ## Endpoints
 
-| Endpoint | Qué hace |
-|---|---|
-| `GET /api/products` | Catálogo completo, por categoría y nombre, con lo apagado incluido |
-| `GET /api/products/:id` | Un producto |
-| `POST /api/products` | `{ category, questions?, material?, aestheticLevel?, versions: { DOCTOR?, DENTAL_TECHNICIAN?, PUBLIC? } }`, con al menos una versión |
-| `PATCH /api/products/:id` | `{ category?, questions?, material?, aestheticLevel? }` |
-| `PUT /api/products/:id/versions/:audience` | Guarda la versión completa de un público (la crea si no existía) |
-| `PUT /api/products/:id/photo` | Sube o reemplaza la foto (campo `file`, PNG o JPEG, máximo `MAX_UPLOAD_BYTES`) |
-| `GET /api/products/:id/photo` · `DELETE …/photo` | Devuelve o quita la foto |
+| Endpoint                                         | Qué hace                                                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/products`                              | Catálogo completo, por categoría y nombre, con lo apagado incluido                                                                   |
+| `GET /api/products/:id`                          | Un producto                                                                                                                          |
+| `POST /api/products`                             | `{ category, questions?, material?, aestheticLevel?, versions: { DOCTOR?, DENTAL_TECHNICIAN?, PUBLIC? } }`, con al menos una versión |
+| `PATCH /api/products/:id`                        | `{ category?, questions?, material?, aestheticLevel? }`                                                                              |
+| `PUT /api/products/:id/versions/:audience`       | Guarda la versión completa de un público (la crea si no existía)                                                                     |
+| `PUT /api/products/:id/photo`                    | Sube o reemplaza la foto (campo `file`, PNG o JPEG, máximo `MAX_UPLOAD_BYTES`)                                                       |
+| `GET /api/products/:id/photo` · `DELETE …/photo` | Devuelve o quita la foto                                                                                                             |
 
 ## Reglas
 

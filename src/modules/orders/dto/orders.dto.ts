@@ -44,6 +44,8 @@ export const answersSchema = z.object({
   /** Falta el color: lo dice el cliente (`CLIENT`) o lo toma VANTIA. Con color no se guarda. */
   colorPending: z.enum(COLOR_PENDING).optional(),
   anodizing: z.string().trim().max(60).optional(),
+  /** Cuántos van se define en el diseño: queda a cotizar. */
+  waitsForDesign: z.boolean().optional(),
   /** Hora del laboratorio, sin zona: `2027-01-15T09:00`. */
   preferredDate: z.iso.datetime({ local: true, precision: -1 }).optional(),
   notes: z.string().trim().max(500).optional(),

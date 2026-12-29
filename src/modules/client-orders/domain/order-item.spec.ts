@@ -71,6 +71,45 @@ describe('a cart item as a work', () => {
     });
   });
 
+  it('what waits for the design goes without teeth and to quote', () => {
+    const waiting = item({
+      teeth: [],
+      price: null,
+      color: null,
+      answers: { waitsForDesign: true },
+    });
+    for (const questions of ['SUPPORT', 'GINGIVA'] as const) {
+      expect(toWork(waiting, product(questions), 'DOCTOR')).toMatchObject({
+        priceChanged: false,
+        work: {
+          pieces: 1,
+          teeth: null,
+          unitPrice: null,
+          answers: { waitsForDesign: true },
+        },
+      });
+    }
+    // Una corona no puede esperar: sin dientes no hay trabajo, y con ellos se cobra.
+    expect(toWork(waiting, product('CROWN'), 'DOCTOR')).toMatchObject({
+      code: 'TEETH_REQUIRED',
+    });
+    const crown = toWork(
+      { ...waiting, teeth: [11] },
+      product('CROWN'),
+      'DOCTOR',
+    );
+    expect(crown).toMatchObject({
+      priceChanged: true,
+      work: { unitPrice: 255_000, answers: null },
+    });
+  });
+
+  it('the additional gum is charged per tooth', () => {
+    expect(toWork(item(), product('GINGIVA'), 'DOCTOR')).toMatchObject({
+      work: { pieces: 2, teeth: '11,21', unitPrice: 255_000 },
+    });
+  });
+
   it('a service goes by quantity, without teeth, and may be to quote', () => {
     const service = product('ABUTMENT', { DOCTOR: version('Abutment', null) });
     expect(

@@ -9,13 +9,24 @@ const CASE_NOTES: Record<PendingCase, string> = {
   MODEL: 'Caso: envía el modelo físico.',
 };
 
+/** Para qué son los STL: VANTIA diseña con ellos, o ya traen el diseño listo para fresar. */
+export const SCAN_USES = ['DESIGN', 'MILLING'] as const;
+export type ScanUse = (typeof SCAN_USES)[number];
+
+const SCAN_NOTES: Record<ScanUse, string> = {
+  DESIGN: 'Los STL son para diseño.',
+  MILLING: 'Los STL son para fresado.',
+};
+
 /** Cómo llega el caso, al final de las observaciones: ahí lo lee el laboratorio. */
 export const withCaseNote = (
   observations: string | null,
   pending: PendingCase | null,
+  scanUse: ScanUse | null = null,
 ): string | null =>
-  [observations, pending && CASE_NOTES[pending]].filter(Boolean).join('\n') ||
-  null;
+  [observations, pending && CASE_NOTES[pending], scanUse && SCAN_NOTES[scanUse]]
+    .filter(Boolean)
+    .join('\n') || null;
 
 export interface NextStepsInput {
   works: { questions: ProductView['questions']; answers: WorkAnswers | null }[];
@@ -50,6 +61,10 @@ export function nextSteps({
     [
       works.some((w) => w.answers?.colorPending === 'CLIENT'),
       'VANTIA confirma el color contigo.',
+    ],
+    [
+      works.some((w) => w.answers?.waitsForDesign),
+      'VANTIA define en el diseño lo que dejaste por esperar y te envía el valor para que lo apruebes.',
     ],
   ];
   return steps.filter(([applies]) => applies).map(([, text]) => text);
