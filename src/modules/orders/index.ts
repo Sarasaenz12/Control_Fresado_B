@@ -32,6 +32,7 @@ export { normalizeStatusNote } from './domain/order-status.js';
 export { editableOrder } from './application/order-access.js';
 // La fecha comprometida se calcula igual en la orden y en el tablero de producción.
 export { dueDay } from './domain/due-date.js';
+export { OrderRequestLookup } from './application/order-request-lookup.js';
 export { OrderListing } from './application/order-listing.js';
 export {
   answerQuoteSchema,

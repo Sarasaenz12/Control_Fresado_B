@@ -2,14 +2,28 @@ import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Mailer } from '../../common/mail/mailer.js';
 import type { Env } from '../../config/env.js';
-import { BillingModule, LabProfileService } from '../billing/index.js';
+import {
+  BillingModule,
+  LabProfileService,
+  PapersService,
+} from '../billing/index.js';
 import {
   ClientAccountsModule,
   ClientProfiles,
 } from '../client-accounts/index.js';
-import { OrderIntake, OrdersLookup, OrdersModule } from '../orders/index.js';
+import {
+  OrderIntake,
+  OrderListing,
+  OrderRequestLookup,
+  OrdersLookup,
+  OrdersModule,
+} from '../orders/index.js';
+import { PaymentsModule, PaymentsService } from '../payments/index.js';
+import { ProductionLookup, ProductionModule } from '../production/index.js';
 import { ProductShelf, ProductsModule } from '../products/index.js';
 import { ClientOrdersService } from './application/client-orders.service.js';
+import { MyOrdersService } from './application/my-orders.service.js';
+import { MyOrdersController } from './my-orders.controller.js';
 import {
   ClientOrdersController,
   TRANSFER_QR_PATH,
@@ -17,11 +31,31 @@ import {
 
 const logger = new Logger('ClientOrders');
 
-/** Módulo ClientOrders: el pedido que un cliente envía desde el catálogo. Las órdenes las guarda `orders`. */
+/** Módulo ClientOrders: los pedidos que un cliente envía desde el catálogo y cómo van. Las órdenes las guarda `orders`. */
 @Module({
-  imports: [ClientAccountsModule, ProductsModule, OrdersModule, BillingModule],
-  controllers: [ClientOrdersController],
+  imports: [
+    ClientAccountsModule,
+    ProductsModule,
+    OrdersModule,
+    BillingModule,
+    PaymentsModule,
+    ProductionModule,
+  ],
+  controllers: [ClientOrdersController, MyOrdersController],
   providers: [
+    {
+      provide: MyOrdersService,
+      inject: [
+        ClientProfiles,
+        OrderListing,
+        OrderRequestLookup,
+        ProductionLookup,
+        PaymentsService,
+        PapersService,
+      ],
+      useFactory: (...deps: ConstructorParameters<typeof MyOrdersService>) =>
+        new MyOrdersService(...deps),
+    },
     {
       provide: ClientOrdersService,
       inject: [

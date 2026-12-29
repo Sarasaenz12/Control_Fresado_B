@@ -238,6 +238,43 @@ describe('Client orders (e2e)', () => {
     ]);
   });
 
+  it('each client follows only their own orders', async () => {
+    const mine = '/api/portal/me/orders';
+    await api().get(mine).expect(401);
+    await e2e.asAdmin(api().get(mine)).expect(401);
+    const list = await as(doctor, api().get(mine)).expect(200);
+    expect(list.body.total).toBe(3);
+    expect((await as(other, api().get(mine))).body.total).toBe(1);
+
+    const path = `${mine}/${orderId}`;
+    await as(other, api().get(path)).expect(404);
+    await as(other, api().get(`${path}/invoice`)).expect(404);
+    await e2e
+      .asAdmin(api().post(`/api/orders/${orderId}/payments`))
+      .send({ amount: 163_000, paidOn: '2026-12-01', method: 'CASH' })
+      .expect(201);
+    await as(doctor, api().get(`${path}/invoice`)).expect(404);
+    await e2e
+      .asAdmin(api().post(`/api/orders/${orderId}/invoices`))
+      .expect(201);
+
+    const seen = await as(doctor, api().get(path)).expect(200);
+    expect(seen.body).toMatchObject({
+      number: 'D001',
+      state: 'RECEIVED',
+      patient: { name: 'Paciente Demo' },
+      total: 663_000,
+      paid: 163_000,
+      due: 500_000,
+      payments: [{ amount: 163_000, method: 'CASH' }],
+      files: [{ name: 'Paciente.stl' }],
+      invoice: { version: 1, total: 663_000 },
+    });
+    expect(JSON.stringify(seen.body)).not.toContain('Tech');
+    const pdf = await as(doctor, api().get(`${path}/invoice`)).expect(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+  });
+
   it('the log says it came from the catalog, never who the patient is', async () => {
     const log = await e2e.prisma.auditEntry.findMany({
       where: { entityId: orderId },

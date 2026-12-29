@@ -39,6 +39,14 @@ export class InMemoryOrderRequests extends OrderRequestRepository {
     return Promise.resolve(this.files.get(orderId) ?? []);
   }
 
+  patientNames(orderIds: string[]) {
+    const named = orderIds.flatMap((id): [string, string][] => {
+      const name = this.requests.get(id)?.patient?.name;
+      return name ? [[id, name]] : [];
+    });
+    return Promise.resolve(new Map(named));
+  }
+
   addFile({ orderId, key, name, size, uploadedById, at }: NewOrderFile) {
     if (this.failOnAdd) return Promise.reject(new Error('sin base'));
     return Promise.resolve(
