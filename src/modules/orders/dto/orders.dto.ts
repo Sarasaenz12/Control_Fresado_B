@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { MAX_WORKS } from '../application/orders.service.js';
 import { QUOTE_FILTERS } from '../application/order-repository.js';
-import { COLOR_PENDING, MOUNTINGS } from '../domain/work-answers.js';
+import {
+  COLOR_PENDING,
+  IMPLANT_INFO,
+  MOUNTINGS,
+} from '../domain/work-answers.js';
 import { QUOTE_ANSWERS } from '../domain/quote.js';
 import {
   AUTHORIZATIONS,
@@ -44,6 +48,12 @@ export const answersSchema = z.object({
   /** Falta el color: lo dice el cliente (`CLIENT`) o lo toma VANTIA. Con color no se guarda. */
   colorPending: z.enum(COLOR_PENDING).optional(),
   anodizing: z.string().trim().max(60).optional(),
+  /** Bicolor: el otro color. Cada color se cobra. */
+  secondAnodizing: z.string().trim().max(60).optional(),
+  /** Información del implante: archivos (`DIGITAL`) o modelos con análogos (`ANALOG`). */
+  implantInfo: z.enum(IMPLANT_INFO).optional(),
+  /** Referencia del scan body. */
+  scanBody: z.string().trim().max(100).optional(),
   /** Cuántos van se define en el diseño: queda a cotizar. */
   waitsForDesign: z.boolean().optional(),
   /** Hora del laboratorio, sin zona: `2027-01-15T09:00`. */

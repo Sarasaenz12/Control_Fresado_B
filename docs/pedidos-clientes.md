@@ -37,6 +37,7 @@ nada propio: las órdenes son de `orders` y se crean con su API pública `OrderI
   orden de trabajo, no en la factura.
 - **Esperar el diseño** (`answers.waitsForDesign`): los apoyos y la encía adicional pueden quedar para que VANTIA los defina
   en el diseño. Van sin dientes y «A cotizar»; Leidy o Camila les ponen el valor y el cliente lo acepta o no.
+- **Dos colores** (`answers.secondAnodizing`): un abutment bicolor se cobra dos veces, una por color.
 - **Para qué son los STL** (`scanUse`): diseño o fresado. Queda en las observaciones, donde lo lee el técnico.
 - **Archivos**: suben después de crear la orden, con los límites de siempre. El técnico los ve con nombre neutro.
 - **Qué sigue** (`nextSteps`): lo que el cliente debe llevar o esperar según lo que pidió y lo que falta del caso

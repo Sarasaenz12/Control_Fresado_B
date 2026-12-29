@@ -4,6 +4,7 @@ import type {
   OrderPriority,
   ProcedureRecord,
 } from './order.js';
+import { colorsOf, type WorkAnswers } from './work-answers.js';
 
 /** Recargo Prime sobre todos los trabajos, el mismo del Apps Script. */
 export const PRIME_PERCENT = 30;
@@ -39,11 +40,12 @@ export interface OrderPricing {
 export const countTeeth = (teeth: string | null): number =>
   new Set(teeth?.match(/\d{2}/g)).size;
 
-/** Se cobra por diente; si la orden no los dice, por pieza. */
+/** Se cobra por diente; si la orden no los dice, por pieza. Un trabajo bicolor, una vez por color. */
 export const autoUnits = (work: {
   pieces: number;
   teeth: string | null;
-}): number => countTeeth(work.teeth) || work.pieces;
+  answers?: WorkAnswers | null;
+}): number => (countTeeth(work.teeth) || work.pieces) * colorsOf(work.answers);
 
 export function workPrice(work: ProcedureRecord): WorkPrice {
   const { unitPrice, toQuote, units: corrected } = work.charge ?? NO_CHARGE;

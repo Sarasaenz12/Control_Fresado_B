@@ -43,13 +43,22 @@ export function nextSteps({
 }: NextStepsInput): string[] {
   const has = (questions: ProductView['questions']) =>
     works.some((w) => w.questions === questions);
+  const analog = (questions: ProductView['questions']) =>
+    works.some(
+      (w) => w.questions === questions && w.answers?.implantInfo === 'ANALOG',
+    );
   const place = address ? `VANTIA: ${address}` : 'VANTIA';
   const steps: [boolean, string][] = [
     [pendingCase === 'MODEL', `Lleva o envía el modelo físico a ${place}.`],
     [
-      has('ABUTMENT'),
-      'Para el abutment personalizado lleva a VANTIA el modelo superior, el modelo inferior, el registro de mordida y la información de los implantes.',
+      analog('ABUTMENT'),
+      'Para el abutment personalizado envía los modelos superior e inferior con análogos, el registro oclusal y el sticker de cada implante.',
     ],
+    [
+      analog('IMPLANT_PARTS'),
+      'Para definir los aditamentos envía el montaje de los modelos articulados.',
+    ],
+    [has('IMPRESSION_MODELS'), `Haz llegar la impresión a ${place}.`],
     [
       has('MODEL_SCAN'),
       'Lleva o envía a VANTIA los modelos que vamos a escanear.',
@@ -57,6 +66,14 @@ export function nextSteps({
     [
       has('PATIENT_SCAN'),
       'VANTIA se comunica contigo para coordinar el escaneo al paciente.',
+    ],
+    [
+      has('COLOR_SERVICE'),
+      'VANTIA se comunica contigo para coordinar la cita de la toma de color.',
+    ],
+    [
+      has('ASSISTANCE'),
+      'VANTIA se comunica contigo para coordinar la asistencia.',
     ],
     [
       works.some((w) => w.answers?.colorPending === 'CLIENT'),

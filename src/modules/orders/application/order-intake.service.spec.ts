@@ -95,4 +95,14 @@ describe('OrderIntakeService', () => {
     await service.addFile('o1', file);
     expect(addFile).toHaveBeenCalledWith('o1', file, null);
   });
+
+  it('charges a two-color abutment once per color', async () => {
+    const { service } = setup();
+    const answers = { anodizing: '17 · Cian', secondAnodizing: '3 · Oro' };
+    const { order } = await service.place(
+      placed({ priority: 'NORMAL', works: [work({ color: null, answers })] }),
+    );
+    expect(order.pricing.total).toBe(400_000);
+    expect(order.procedures[0]).toMatchObject({ pieces: 2 });
+  });
 });

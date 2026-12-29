@@ -46,6 +46,12 @@ describe('autoUnits', () => {
     expect(autoUnits({ pieces: 1, teeth: '11,12,13' })).toBe(3);
     expect(autoUnits({ pieces: 4, teeth: null })).toBe(4);
   });
+
+  it('charges each color of a two-color work', () => {
+    const answers = { anodizing: '17 · Cian', secondAnodizing: '3 · Oro' };
+    expect(autoUnits({ pieces: 2, teeth: '11,12', answers })).toBe(4);
+    expect(autoUnits({ pieces: 3, teeth: null, answers })).toBe(6);
+  });
 });
 
 describe('workPrice', () => {

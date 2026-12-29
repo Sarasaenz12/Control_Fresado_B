@@ -13,8 +13,9 @@ export const PRODUCT_CATEGORIES = [
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 
 /**
- * Qué se le pregunta al cliente al pedirlo (lo mismo que el formulario). `SUPPORT`, `GINGIVA` y `COLOR_SERVICE` dicen además cuáles
- * productos se ofrecen dentro de otro: los apoyos, la encía adicional y la toma de color para quien no sabe cuál es.
+ * Qué se le pregunta al cliente al pedirlo (lo mismo que el formulario). `SUPPORT`, `GINGIVA`, `COLOR_SERVICE` y
+ * `ASSISTANCE` dicen además cuáles productos se ofrecen dentro de otro: los apoyos, la encía adicional, la toma de color
+ * para quien no sabe cuál es y la asistencia.
  */
 export const PRODUCT_QUESTIONS = [
   'CROWN',
@@ -25,7 +26,13 @@ export const PRODUCT_QUESTIONS = [
   'GINGIVA',
   'COLOR_SERVICE',
   'ANODIZING',
+  'ABUTMENT_COLOR',
   'ABUTMENT',
+  'IMPLANT_PARTS',
+  'MODEL_PRINT',
+  'ARTICULATED_MODELS',
+  'IMPRESSION_MODELS',
+  'ASSISTANCE',
   'MODEL_SCAN',
   'PATIENT_SCAN',
   'QUANTITY',

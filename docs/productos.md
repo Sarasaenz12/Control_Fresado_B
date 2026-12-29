@@ -22,20 +22,26 @@ Categorías: `CROWN` (coronas), `VENEER` (carillas), `INLAY` (incrustaciones), `
 
 Al pedir un producto en el catálogo se pregunta lo mismo que en el formulario. Cada producto dice cuál juego de preguntas lleva; Camila lo elige en la ficha y, si no lo dice al crearlo, sale de la categoría (coronas → `CROWN`; carillas e incrustaciones → `PER_TOOTH`; provisionales → `PROVISIONAL`; lo demás → `QUANTITY`).
 
-| Valor           | Qué pregunta                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------- |
-| `CROWN`         | Dientes, si va sobre diente o sobre implante, encía adicional, apoyos y color                 |
-| `TOOTH`         | Dientes, apoyos y color (cofias)                                                              |
-| `PER_TOOTH`     | Dientes y color (carillas, incrustaciones, integración gingival)                              |
-| `PROVISIONAL`   | Dientes, apoyos y color entre A1, A2, A3 y B1                                                 |
-| `SUPPORT`       | Dientes y color. Es un apoyo adicional: se ofrece dentro de `CROWN`, `TOOTH` y `PROVISIONAL`  |
-| `GINGIVA`       | Dientes y color. Es la encía adicional que se ofrece dentro de `CROWN`: la CAD/CAM por diente |
-| `COLOR_SERVICE` | Cantidad. Es la toma de color: se ofrece a quien no sabe el color                             |
-| `ANODIZING`     | Color del anodizado y cantidad                                                                |
-| `ABUTMENT`      | Cantidad, con los requisitos que hay que llevar                                               |
-| `MODEL_SCAN`    | Cantidad de modelos e indicaciones                                                            |
-| `PATIENT_SCAN`  | Día en que le interesa                                                                        |
-| `QUANTITY`      | Cantidad                                                                                      |
+| Valor                | Qué pregunta                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `CROWN`              | Dientes, si va sobre diente o sobre implante, encía adicional, apoyos y color                 |
+| `TOOTH`              | Dientes, apoyos y color (cofias)                                                              |
+| `PER_TOOTH`          | Dientes y color (carillas, incrustaciones, integración gingival)                              |
+| `PROVISIONAL`        | Dientes, apoyos y color entre A1, A2, A3 y B1                                                 |
+| `SUPPORT`            | Dientes y color. Es un apoyo adicional: se ofrece dentro de `CROWN`, `TOOTH` y `PROVISIONAL`  |
+| `GINGIVA`            | Dientes y color. Es la encía adicional que se ofrece dentro de `CROWN`: la CAD/CAM por diente |
+| `COLOR_SERVICE`      | Nada: se agenda la cita. Es la toma de color: se ofrece a quien no sabe el color              |
+| `ANODIZING`          | Color del anodizado (barra)                                                                   |
+| `ABUTMENT_COLOR`     | Dientes y uno o dos colores de anodizado; cada color se cobra por abutment                    |
+| `ABUTMENT`           | Información del implante digital o análoga, dientes y scan body                               |
+| `IMPLANT_PARTS`      | Cantidad e información del implante; con la análoga se ofrece la asistencia                   |
+| `MODEL_PRINT`        | Cantidad. Exige STL                                                                           |
+| `ARTICULATED_MODELS` | Nada más. Exige STL                                                                           |
+| `IMPRESSION_MODELS`  | Cantidad. El cliente hace llegar la impresión                                                 |
+| `ASSISTANCE`         | Nada: se agenda. Se ofrece dentro de `IMPLANT_PARTS`                                          |
+| `MODEL_SCAN`         | Cantidad de modelos e indicaciones                                                            |
+| `PATIENT_SCAN`       | Día en que le interesa                                                                        |
+| `QUANTITY`           | Cantidad                                                                                      |
 
 ## Endpoints
 

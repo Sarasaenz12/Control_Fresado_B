@@ -111,13 +111,26 @@ describe('a cart item as a work', () => {
   });
 
   it('a service goes by quantity, without teeth, and may be to quote', () => {
-    const service = product('ABUTMENT', { DOCTOR: version('Abutment', null) });
+    const service = product('IMPLANT_PARTS', {
+      DOCTOR: version('Abutment', null),
+    });
     expect(
       toWork(item({ quantity: 3, price: null }), service, 'DOCTOR'),
     ).toMatchObject({
       priceChanged: false,
       work: { pieces: 3, teeth: null, unitPrice: null },
     });
+  });
+
+  it('an abutment is one per tooth', () => {
+    for (const questions of ['ABUTMENT', 'ABUTMENT_COLOR'] as const) {
+      expect(toWork(item(), product(questions), 'DOCTOR')).toMatchObject({
+        work: { pieces: 2, teeth: '11,21' },
+      });
+      expect(
+        toWork(item({ teeth: [] }), product(questions), 'DOCTOR'),
+      ).toMatchObject({ code: 'TEETH_REQUIRED' });
+    }
   });
 
   it('refuses what is not offered to that client, and works without teeth', () => {

@@ -1848,6 +1848,21 @@
                               "type": "string",
                               "maxLength": 60
                             },
+                            "secondAnodizing": {
+                              "type": "string",
+                              "maxLength": 60
+                            },
+                            "implantInfo": {
+                              "type": "string",
+                              "enum": [
+                                "DIGITAL",
+                                "ANALOG"
+                              ]
+                            },
+                            "scanBody": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
                             "waitsForDesign": {
                               "type": "boolean"
                             },
@@ -3012,7 +3027,13 @@
                       "GINGIVA",
                       "COLOR_SERVICE",
                       "ANODIZING",
+                      "ABUTMENT_COLOR",
                       "ABUTMENT",
+                      "IMPLANT_PARTS",
+                      "MODEL_PRINT",
+                      "ARTICULATED_MODELS",
+                      "IMPRESSION_MODELS",
+                      "ASSISTANCE",
                       "MODEL_SCAN",
                       "PATIENT_SCAN",
                       "QUANTITY"
@@ -3277,7 +3298,13 @@
                       "GINGIVA",
                       "COLOR_SERVICE",
                       "ANODIZING",
+                      "ABUTMENT_COLOR",
                       "ABUTMENT",
+                      "IMPLANT_PARTS",
+                      "MODEL_PRINT",
+                      "ARTICULATED_MODELS",
+                      "IMPRESSION_MODELS",
+                      "ASSISTANCE",
                       "MODEL_SCAN",
                       "PATIENT_SCAN",
                       "QUANTITY"
@@ -4576,6 +4603,21 @@
                         "type": "string",
                         "maxLength": 60
                       },
+                      "secondAnodizing": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "implantInfo": {
+                        "type": "string",
+                        "enum": [
+                          "DIGITAL",
+                          "ANALOG"
+                        ]
+                      },
+                      "scanBody": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
                       "waitsForDesign": {
                         "type": "boolean"
                       },
@@ -4692,6 +4734,21 @@
                       "anodizing": {
                         "type": "string",
                         "maxLength": 60
+                      },
+                      "secondAnodizing": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "implantInfo": {
+                        "type": "string",
+                        "enum": [
+                          "DIGITAL",
+                          "ANALOG"
+                        ]
+                      },
+                      "scanBody": {
+                        "type": "string",
+                        "maxLength": 100
                       },
                       "waitsForDesign": {
                         "type": "boolean"
@@ -6253,6 +6310,21 @@
                             "anodizing": {
                               "type": "string",
                               "maxLength": 60
+                            },
+                            "secondAnodizing": {
+                              "type": "string",
+                              "maxLength": 60
+                            },
+                            "implantInfo": {
+                              "type": "string",
+                              "enum": [
+                                "DIGITAL",
+                                "ANALOG"
+                              ]
+                            },
+                            "scanBody": {
+                              "type": "string",
+                              "maxLength": 100
                             },
                             "waitsForDesign": {
                               "type": "boolean"

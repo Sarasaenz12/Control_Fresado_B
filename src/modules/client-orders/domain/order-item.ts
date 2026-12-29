@@ -29,6 +29,8 @@ const ON_TEETH: Questions[] = [
   'PROVISIONAL',
   'SUPPORT',
   'GINGIVA',
+  'ABUTMENT_COLOR',
+  'ABUTMENT',
 ];
 /** Los que pueden esperar a que VANTIA los defina en el diseño: van sin dientes y a cotizar. */
 const BY_DESIGN: Questions[] = ['SUPPORT', 'GINGIVA'];
