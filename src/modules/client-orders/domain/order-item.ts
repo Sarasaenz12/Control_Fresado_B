@@ -22,7 +22,16 @@ export interface OrderItem {
 
 type Questions = ProductView['questions'];
 /** Trabajos que van en dientes: sin ellos no se pueden hacer. */
-const ON_TEETH: Questions[] = ['CROWN', 'TOOTH', 'PER_TOOTH', 'SUPPORT'];
+const ON_TEETH: Questions[] = [
+  'CROWN',
+  'TOOTH',
+  'PER_TOOTH',
+  'PROVISIONAL',
+  'SUPPORT',
+  'GINGIVA',
+];
+/** Los que pueden esperar a que VANTIA los defina en el diseño: van sin dientes y a cotizar. */
+const BY_DESIGN: Questions[] = ['SUPPORT', 'GINGIVA'];
 
 export type ItemResult =
   | { ok: true; work: PlacedWork; priceChanged: boolean }
@@ -49,7 +58,10 @@ export function toWork(
   }
   const teeth = [...new Set(item.teeth)];
   const onTeeth = ON_TEETH.includes(product.questions);
-  if (onTeeth && teeth.length === 0) {
+  const waits =
+    Boolean(item.answers?.waitsForDesign) &&
+    BY_DESIGN.includes(product.questions);
+  if (onTeeth && !waits && teeth.length === 0) {
     return problem('TEETH_REQUIRED', `Elige los dientes de «${offer.name}».`);
   }
   const isSupport = product.questions === 'SUPPORT';
@@ -59,16 +71,19 @@ export function toWork(
       'Hay más dientes marcados que apoyos pedidos.',
     );
   }
-  const unitPrice = offer.price ?? null;
+  const unitPrice = waits ? null : (offer.price ?? null);
   return {
     ok: true,
     priceChanged: unitPrice !== item.price,
     work: {
       workType: offer.name,
-      pieces: onTeeth && !isSupport ? teeth.length : item.quantity,
-      teeth: onTeeth ? teeth.join(',') : null,
+      pieces: onTeeth && !isSupport && !waits ? teeth.length : item.quantity,
+      teeth: teeth.length > 0 && onTeeth ? teeth.join(',') : null,
       color: item.color,
-      answers: cleanAnswers(item.answers, item.color),
+      answers: cleanAnswers(
+        { ...item.answers, waitsForDesign: waits },
+        item.color,
+      ),
       unitPrice,
     },
   };

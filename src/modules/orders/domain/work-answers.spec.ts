@@ -3,6 +3,7 @@ import { cleanAnswers, describeAnswers } from './work-answers.js';
 describe('cleanAnswers', () => {
   it('drops what was not answered, and is null when nothing was', () => {
     expect(cleanAnswers({ notes: '  ', implantTeeth: [] }, null)).toBeNull();
+    expect(cleanAnswers({ waitsForDesign: false }, null)).toBeNull();
     expect(cleanAnswers(null, null)).toBeNull();
     expect(cleanAnswers(undefined, null)).toBeNull();
     expect(
@@ -37,11 +38,12 @@ describe('describeAnswers', () => {
         implantTeeth: [12],
         colorPending: 'VANTIA',
         anodizing: '17 · Cian',
+        waitsForDesign: true,
         preferredDate: '2027-01-15T09:00',
         notes: 'Con cuidado',
       }),
     ).toBe(
-      'Sobre implante: 12, los demás sobre diente · Color por confirmar: VANTIA hace la toma · Anodizado: 17 · Cian · Día que le interesa: 15/01/2027, 09:00 · Con cuidado',
+      'Sobre implante: 12, los demás sobre diente · Color por confirmar: VANTIA hace la toma · Anodizado: 17 · Cian · Esperar el diseño · Día que le interesa: 15/01/2027, 09:00 · Con cuidado',
     );
   });
 

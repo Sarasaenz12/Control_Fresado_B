@@ -1848,6 +1848,9 @@
                               "type": "string",
                               "maxLength": 60
                             },
+                            "waitsForDesign": {
+                              "type": "boolean"
+                            },
                             "preferredDate": {
                               "type": "string",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?:Z)|(?:[01]\\d|2[0-3]):[0-5]\\d)$"
@@ -3004,7 +3007,9 @@
                       "CROWN",
                       "TOOTH",
                       "PER_TOOTH",
+                      "PROVISIONAL",
                       "SUPPORT",
+                      "GINGIVA",
                       "COLOR_SERVICE",
                       "ANODIZING",
                       "ABUTMENT",
@@ -3267,7 +3272,9 @@
                       "CROWN",
                       "TOOTH",
                       "PER_TOOTH",
+                      "PROVISIONAL",
                       "SUPPORT",
+                      "GINGIVA",
                       "COLOR_SERVICE",
                       "ANODIZING",
                       "ABUTMENT",
@@ -4569,6 +4576,9 @@
                         "type": "string",
                         "maxLength": 60
                       },
+                      "waitsForDesign": {
+                        "type": "boolean"
+                      },
                       "preferredDate": {
                         "type": "string",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?:Z)|(?:[01]\\d|2[0-3]):[0-5]\\d)$"
@@ -4682,6 +4692,9 @@
                       "anodizing": {
                         "type": "string",
                         "maxLength": 60
+                      },
+                      "waitsForDesign": {
+                        "type": "boolean"
                       },
                       "preferredDate": {
                         "type": "string",
@@ -6241,6 +6254,9 @@
                               "type": "string",
                               "maxLength": 60
                             },
+                            "waitsForDesign": {
+                              "type": "boolean"
+                            },
                             "preferredDate": {
                               "type": "string",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?:Z)|(?:[01]\\d|2[0-3]):[0-5]\\d)$"
@@ -6284,6 +6300,15 @@
                     "type": "string",
                     "enum": [
                       "MODEL"
+                    ]
+                  },
+                  "scanUse": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "enum": [
+                      "DESIGN",
+                      "MILLING"
                     ]
                   },
                   "paymentMethod": {

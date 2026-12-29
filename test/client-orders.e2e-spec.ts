@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type request from 'supertest';
 import { Mailer } from '../src/common/mail/mailer.js';
 import { RecordingMailer } from '../src/common/mail/testing/recording-mailer.js';
@@ -414,5 +415,51 @@ describe('Client orders (e2e)', () => {
     expect(log.map((l) => l.action)).toContain('ORDER_CREATED');
     expect(JSON.stringify(log)).toContain('CATALOG');
     expect(JSON.stringify(log)).not.toContain('Paciente');
+  });
+
+  it('takes the gum that waits for the design as a work to quote', async () => {
+    const text = { summary: '', description: '', note: null, facts: [] };
+    const gum = await e2e
+      .asAdmin(api().post('/api/products'))
+      .send({
+        category: 'CROWN',
+        questions: 'GINGIVA',
+        material: null,
+        aestheticLevel: null,
+        versions: {
+          DENTAL_TECHNICIAN: {
+            ...text,
+            name: 'Encía Demo',
+            price: 45_000,
+            active: true,
+          },
+        },
+      })
+      .expect(201);
+    const sent = await send(
+      other,
+      order({
+        requestKey: randomUUID(),
+        scanUse: 'MILLING',
+        pendingCase: null,
+        items: [
+          {
+            productId: gum.body.id,
+            teeth: [],
+            quantity: 1,
+            color: null,
+            answers: { waitsForDesign: true },
+            price: null,
+          },
+        ],
+      }),
+    ).expect(201);
+    expect(sent.body).toMatchObject({ total: 0, mayChange: true });
+    const seen = await e2e.asAdmin(api().get(`/api/orders/${sent.body.id}`));
+    expect(JSON.stringify(seen.body)).toContain('Esperar el diseño');
+    const details = await e2e.asAdmin(
+      api().get(`/api/orders/${sent.body.id}/request`),
+    );
+    expect(details.body.observations).toContain('Los STL son para fresado.');
   });
 });

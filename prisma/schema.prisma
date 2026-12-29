@@ -905,14 +905,18 @@ enum ProductAudience {
 
 /// Qué se le pregunta al cliente al pedir un producto. Los apoyos y la toma de color, además, se ofrecen dentro de otros.
 enum ProductQuestions {
-  /// Dientes, sobre diente o implante, apoyos y color.
+  /// Dientes, sobre diente o implante, encía adicional, apoyos y color.
   CROWN
   /// Dientes, apoyos y color.
   TOOTH
   /// Dientes y color.
   PER_TOOTH
+  /// Provisional: dientes, apoyos y sus cuatro colores.
+  PROVISIONAL
   /// Un apoyo adicional: dientes y color.
   SUPPORT
+  /// La encía adicional que se ofrece en las coronas: dientes y color.
+  GINGIVA
   /// Toma de color: se ofrece a quien no sabe el color.
   COLOR_SERVICE
   /// Color del anodizado y cantidad.

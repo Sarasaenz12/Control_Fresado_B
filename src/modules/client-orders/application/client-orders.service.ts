@@ -19,6 +19,7 @@ import {
   nextSteps,
   withCaseNote,
   type PendingCase,
+  type ScanUse,
 } from '../domain/next-steps.js';
 import {
   needsIdentification,
@@ -32,6 +33,7 @@ export interface SendOrderInput extends RequestDetails {
   items: OrderItem[];
   priority: OrderPriority;
   pendingCase: PendingCase | null;
+  scanUse: ScanUse | null;
 }
 
 /** Lo que el cliente ve de su orden: nada de la producción ni de quién la hace. */
@@ -77,7 +79,14 @@ export class ClientOrdersService {
 
   async send(
     accountId: string,
-    { items, requestKey, priority, pendingCase, ...request }: SendOrderInput,
+    {
+      items,
+      requestKey,
+      priority,
+      pendingCase,
+      scanUse,
+      ...request
+    }: SendOrderInput,
   ): Promise<ClientOrderView> {
     const { clientId, email, name, type } =
       await this.profiles.buyer(accountId);
@@ -114,7 +123,7 @@ export class ClientOrdersService {
       works,
       request: {
         ...request,
-        observations: withCaseNote(request.observations, pendingCase),
+        observations: withCaseNote(request.observations, pendingCase, scanUse),
       },
     });
     const steps = nextSteps({

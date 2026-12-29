@@ -35,6 +35,7 @@ const input = (over: Partial<SendOrderInput> = {}): SendOrderInput => ({
   priority: 'NORMAL',
   observations: null,
   pendingCase: null,
+  scanUse: null,
   paymentMethod: 'CASH',
   patient: { name: 'Paciente Demo', identification: null },
   ...over,
