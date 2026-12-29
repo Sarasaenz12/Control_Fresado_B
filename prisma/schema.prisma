@@ -46,6 +46,7 @@ model User {
   assignedOrders        Order[]               @relation("OrderTechnician")
   payments              Payment[]             @relation("PaymentCreator")
   voidedPayments        Payment[]             @relation("PaymentVoider")
+  reviewedReceipts      ClientReceipt[]
   issuedInvoices        Invoice[]             @relation("InvoiceIssuer")
   declaredConsents      OrderRequest[]        @relation("ConsentDeclarer")
   uploadedOrderFiles    OrderFile[]           @relation("OrderFileUploader")
@@ -413,6 +414,7 @@ model Order {
   productionStates  ProcedureProduction[]
   productionChanges ProductionChange[]
   payments          Payment[]
+  clientReceipts    ClientReceipt[]
   invoices          Invoice[]
   request           OrderRequest?
   files             OrderFile[]
@@ -452,11 +454,36 @@ model Payment {
   receiptName String?
   receiptMime String?
 
-  order     Order @relation(fields: [orderId], references: [id])
-  createdBy User  @relation("PaymentCreator", fields: [createdById], references: [id])
-  voidedBy  User? @relation("PaymentVoider", fields: [voidedById], references: [id])
+  order         Order          @relation(fields: [orderId], references: [id])
+  createdBy     User           @relation("PaymentCreator", fields: [createdById], references: [id])
+  voidedBy      User?          @relation("PaymentVoider", fields: [voidedById], references: [id])
+  /// El que subió el cliente, si el abono se anotó con él.
+  clientReceipt ClientReceipt?
 
   @@index([orderId])
+}
+
+/// Comprobante que subió el cliente desde el catálogo. No es un abono: espera (`reviewedAt` nulo) hasta que recepción
+/// anota el abono (`paymentId`) o dice por qué no sirve (`rejectReason`).
+model ClientReceipt {
+  id           String    @id @default(uuid())
+  orderId      String
+  /// Nulo cuando el archivo pasó a ser el comprobante del abono.
+  fileKey      String?   @unique
+  name         String
+  mimeType     String
+  sentAt       DateTime  @default(now())
+  paymentId    String?   @unique
+  rejectReason String?
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  order      Order    @relation(fields: [orderId], references: [id])
+  payment    Payment? @relation(fields: [paymentId], references: [id])
+  reviewedBy User?    @relation(fields: [reviewedById], references: [id])
+
+  @@index([orderId])
+  @@index([reviewedAt])
 }
 
 /// Lo que pide el cliente además de los trabajos. Va aparte de `Order` para que los datos del paciente (de salud) no
@@ -523,15 +550,15 @@ model Invoice {
 
 /// Datos de VANTIA que salen en los papeles. Una sola fila.
 model LabProfile {
-  id         Int     @id @default(1)
-  name       String
-  phone      String?
-  email      String?
-  address    String?
+  id            Int     @id @default(1)
+  name          String
+  phone         String?
+  email         String?
+  address       String?
   /// Nota al pie de la factura del cliente.
-  footerNote String?
+  footerNote    String?
   /// Clave del logo en el almacenamiento.
-  logoKey    String?
+  logoKey       String?
   /// Llave o cuenta a la que transfieren los clientes.
   transferKey   String?
   /// Clave de la imagen de su código QR en el almacenamiento.
@@ -582,11 +609,12 @@ model AuthorizationChange {
   procedureId String
   fromStatus  Authorization
   toStatus    Authorization
-  changedById String
+  /// Nulo = lo respondió el cliente desde el catálogo.
+  changedById String?
   changedAt   DateTime      @default(now())
 
   procedure OrderProcedure @relation(fields: [procedureId], references: [id])
-  changedBy User           @relation(fields: [changedById], references: [id])
+  changedBy User?          @relation(fields: [changedById], references: [id], onDelete: Restrict)
 
   @@index([procedureId])
 }

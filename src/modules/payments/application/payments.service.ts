@@ -1,14 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import {
   BusinessRuleViolation,
   NotFound,
 } from '../../../common/errors/domain-error.js';
 import type { FileStorage } from '../../../common/storage/file-storage.js';
-import {
-  detectFileType,
-  findAttachmentProblem,
-  safeFileName,
-} from '../../../common/storage/file-type.js';
 import { localDay } from '../../../common/time/day-range.js';
 import {
   balanceOf,
@@ -25,6 +19,8 @@ import {
 } from '../domain/collection.js';
 import { findPaymentProblem, type PaymentMethod } from '../domain/payment.js';
 import type { PaymentRecord, PaymentRepository } from './payment-repository.js';
+import { saveReceiptFile } from './receipt-file.js';
+import type { ReceiptRepository } from './receipt-repository.js';
 
 export interface PaymentView {
   id: string;
@@ -60,6 +56,7 @@ const toView = (p: PaymentRecord): PaymentView => ({
 export class PaymentsService {
   constructor(
     private readonly payments: PaymentRepository,
+    private readonly receipts: Pick<ReceiptRepository, 'ordersToReview'>,
     private readonly orders: OrdersLookup,
     private readonly listing: OrderListing,
     private readonly storage: FileStorage,
@@ -81,6 +78,7 @@ export class PaymentsService {
       paidOn: string;
       method: PaymentMethod;
       reference?: string;
+      clientReceiptId?: string;
     },
     createdById: string,
   ): Promise<PaymentView> {
@@ -103,6 +101,7 @@ export class PaymentsService {
         ...payment,
         orderId,
         paidBefore: paid,
+        clientReceiptId: input.clientReceiptId ?? null,
         createdById,
         at: now,
       }),
@@ -141,21 +140,12 @@ export class PaymentsService {
     file: { name: string; bytes: Buffer },
   ): Promise<PaymentView> {
     const payment = await this.requirePayment(orderId, paymentId);
-    const problem = findAttachmentProblem(file.bytes, this.maxBytes);
-    if (problem) throw new BusinessRuleViolation(problem.message, problem.code);
-    const receipt = {
-      key: randomUUID(),
-      name: safeFileName(file.name, 'comprobante'),
-      mimeType: detectFileType(file.bytes)!, // ya validado arriba
-    };
-    await this.storage.save(receipt.key, file.bytes);
-    let saved: PaymentRecord;
-    try {
-      saved = await this.payments.setReceipt(payment, receipt);
-    } catch (error) {
-      await this.storage.remove(receipt.key); // no dejar un archivo huérfano
-      throw error;
-    }
+    const saved = await saveReceiptFile(
+      this.storage,
+      this.maxBytes,
+      file,
+      (receipt) => this.payments.setReceipt(payment, receipt),
+    );
     if (payment.receipt) await this.storage.remove(payment.receipt.key);
     return toView(saved);
   }
@@ -189,6 +179,7 @@ export class PaymentsService {
       PARTIAL: [],
       PAID: [],
       REFUND: [],
+      TO_REVIEW: await this.receipts.ordersToReview(),
     };
     for (const order of await this.orders.listAll()) {
       const cancelled = order.cancellation !== null;

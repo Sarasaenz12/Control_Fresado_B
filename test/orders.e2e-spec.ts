@@ -315,7 +315,7 @@ describe('Orders (e2e)', () => {
         fromStatus: 'AUTHORIZED',
         toStatus: 'PENDING_QUOTE',
       });
-      expect(trail[0].changedBy.email).toBe('admin@test.lab');
+      expect(trail[0].changedBy?.email).toBe('admin@test.lab');
       expect(trail[0].changedAt).toBeInstanceOf(Date);
     });
 
@@ -416,7 +416,7 @@ describe('Orders (e2e)', () => {
       });
       expect(trail).toHaveLength(1);
       expect(trail[0]).toMatchObject({ fromArea: 'LAB', toArea: 'CLINIC' });
-      expect(trail[0].changedBy.email).toBe('admin@test.lab');
+      expect(trail[0].changedBy?.email).toBe('admin@test.lab');
       expect(trail[0].changedAt).toBeInstanceOf(Date);
       // los reportes y filtros cuentan por el área vigente
       expect(

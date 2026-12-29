@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { Conflict } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { writeAudit } from '../../audit/index.js';
+import { alreadyReviewed } from './prisma-receipt-repository.js';
 import {
   PaymentRepository,
   type PaymentRecord,
@@ -72,6 +73,9 @@ export class PrismaPaymentRepository extends PaymentRepository {
           'PAYMENTS_CHANGED',
         );
       }
+      const receipt = input.clientReceiptId
+        ? await this.takeReceipt(tx, input.clientReceiptId, input)
+        : null;
       const row = await tx.payment.create({
         data: {
           orderId,
@@ -81,6 +85,7 @@ export class PrismaPaymentRepository extends PaymentRepository {
           reference,
           createdById,
           createdAt: input.at,
+          ...receipt,
         },
         include: withPeople,
       });
@@ -92,6 +97,28 @@ export class PrismaPaymentRepository extends PaymentRepository {
       });
       return toRecord(row);
     });
+  }
+
+  /** El archivo que subió el cliente pasa a ser el del abono, y su comprobante deja de esperar. */
+  private async takeReceipt(
+    tx: Prisma.TransactionClient,
+    id: string,
+    { orderId, createdById, at }: RecordPaymentInput,
+  ) {
+    const waiting = await tx.clientReceipt.findFirst({
+      where: { id, orderId, reviewedAt: null },
+    });
+    if (!waiting) throw alreadyReviewed();
+    await tx.clientReceipt.update({
+      where: { id },
+      data: { fileKey: null, reviewedAt: at, reviewedById: createdById },
+    });
+    return {
+      receiptKey: waiting.fileKey,
+      receiptName: waiting.name,
+      receiptMime: waiting.mimeType,
+      clientReceipt: { connect: { id } },
+    };
   }
 
   void({ payment, reason, voidedById, at }: VoidPaymentInput) {

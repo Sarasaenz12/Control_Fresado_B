@@ -1,13 +1,23 @@
-import { NotFound } from '../../../common/errors/domain-error.js';
+import {
+  BusinessRuleViolation,
+  Conflict,
+  NotFound,
+} from '../../../common/errors/domain-error.js';
 import type { PapersService } from '../../billing/index.js';
 import type { ClientProfiles } from '../../client-accounts/index.js';
+import type { QuotingService } from '../../order-tracking/index.js';
 import {
   PRIME_PERCENT,
   type OrderListing,
   type OrderRequestLookup,
   type OrderView,
 } from '../../orders/index.js';
-import type { PaymentsService, PaymentView } from '../../payments/index.js';
+import type {
+  ClientReceiptsService,
+  ClientReceiptView,
+  PaymentsService,
+  PaymentView,
+} from '../../payments/index.js';
 import type {
   ProductionLookup,
   ProductionState,
@@ -64,12 +74,21 @@ export interface MyOrder extends MyOrderSummary {
   /** Lo que VANTIA le devuelve: pagó de más o la orden se canceló. */
   toReturn: number;
   payments: Pick<PaymentView, 'id' | 'amount' | 'paidOn' | 'method'>[];
+  /** Comprobantes que subió y no son un pago todavía: en revisión (`rejection` nulo) o con el porqué de que no sirva. */
+  receipts: MyReceipt[];
   patient: { name: string | null; identification: string | null } | null;
   observations: string | null;
   /** Nombre null = llegó del formulario. */
   files: { id: string; position: number; name: string | null }[];
   /** La última que sacó VANTIA; null = todavía no hay. */
   invoice: { version: number; total: number; issuedAt: string } | null;
+}
+
+export interface MyReceipt {
+  id: string;
+  name: string;
+  sentAt: string;
+  rejection: string | null;
 }
 
 export interface MyOrdersPage {
@@ -126,6 +145,18 @@ const quoteOf = (
   return { amount: amount + prime };
 };
 
+const toReceipt = ({
+  id,
+  name,
+  sentAt,
+  rejection,
+}: ClientReceiptView): MyReceipt => ({
+  id,
+  name,
+  sentAt,
+  rejection: rejection?.reason ?? null,
+});
+
 /** «Mis pedidos»: las órdenes unidas a la ficha del cliente, también las del formulario y las hechas a mano. */
 export class MyOrdersService {
   constructor(
@@ -138,6 +169,8 @@ export class MyOrdersService {
       PapersService,
       'listInvoices' | 'invoiceFile'
     >,
+    private readonly receipts: Pick<ClientReceiptsService, 'list' | 'send'>,
+    private readonly quoting: Pick<QuotingService, 'answer'>,
   ) {}
 
   async list(
@@ -160,13 +193,15 @@ export class MyOrdersService {
 
   async get(accountId: string, orderId: string): Promise<MyOrder> {
     const order = await this.own(accountId, orderId);
-    const [progress, request, files, payments, invoices] = await Promise.all([
-      this.production.progress(),
-      this.requests.find(orderId),
-      this.requests.listFiles(orderId),
-      this.payments.list(orderId),
-      this.papers.listInvoices(orderId),
-    ]);
+    const [progress, request, files, payments, invoices, receipts] =
+      await Promise.all([
+        this.production.progress(),
+        this.requests.find(orderId),
+        this.requests.listFiles(orderId),
+        this.payments.list(orderId),
+        this.papers.listInvoices(orderId),
+        this.receipts.list(orderId),
+      ]);
     const patient = request?.patient ?? null;
     const invoice = invoices.at(-1);
     return {
@@ -198,6 +233,8 @@ export class MyOrdersService {
           paidOn,
           method,
         })),
+      // El que ya se anotó sale como pago.
+      receipts: receipts.filter((r) => r.state !== 'RECORDED').map(toReceipt),
       patient,
       observations: request?.observations ?? null,
       files: files.map(({ id, position, stored }) => ({
@@ -226,6 +263,62 @@ export class MyOrdersService {
       );
     }
     return this.papers.invoiceFile(orderId, last.id);
+  }
+
+  /** Sube el comprobante de un pago; VANTIA lo revisa y anota el abono. */
+  async sendReceipt(
+    accountId: string,
+    orderId: string,
+    file: { name: string; bytes: Buffer },
+  ): Promise<MyReceipt> {
+    await this.own(accountId, orderId);
+    return toReceipt(await this.receipts.send(orderId, file));
+  }
+
+  /** Responde una cotización por el valor que vio: si ya es otro, lo mira de nuevo antes de responder. */
+  async answerQuote(
+    accountId: string,
+    orderId: string,
+    workId: string,
+    { answer, amount }: { answer: 'ACCEPTED' | 'REJECTED'; amount: number },
+  ): Promise<void> {
+    const order = await this.own(accountId, orderId);
+    if (order.cancellation) {
+      throw new BusinessRuleViolation(
+        'La orden está cancelada.',
+        'ORDER_CANCELLED',
+      );
+    }
+    const work = order.procedures.find((p) => p.id === workId);
+    if (!work) {
+      throw new NotFound('Ese trabajo no existe.', 'PROCEDURE_NOT_FOUND');
+    }
+    const quote = quoteOf(work, order.priority);
+    if (!quote) {
+      throw new BusinessRuleViolation(
+        'Esa cotización no está esperando respuesta.',
+        'QUOTE_NOT_WAITING',
+      );
+    }
+    if (quote.amount !== amount) {
+      throw new Conflict(
+        'VANTIA cambió el valor de la cotización. Míralo de nuevo.',
+        'QUOTE_CHANGED',
+      );
+    }
+    if (
+      answer === 'REJECTED' &&
+      stateOf(await this.production.progress(), workId) !== 'RECEIVED'
+    ) {
+      throw new BusinessRuleViolation(
+        'Ese trabajo ya se está haciendo. Escríbele a VANTIA.',
+        'QUOTE_ALREADY_STARTED',
+      );
+    }
+    await this.quoting.answer(
+      { orderId, procedureId: workId, changedById: null },
+      { answer },
+    );
   }
 
   /** La de otro cliente no existe para él. */

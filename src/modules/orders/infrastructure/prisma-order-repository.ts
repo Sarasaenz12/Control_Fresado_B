@@ -584,7 +584,12 @@ export class PrismaOrderRepository extends OrderRepository {
       return answer
         ? {
             action: 'ORDER_QUOTE_ANSWERED',
-            after: { work, quote: to.charge.unitPrice, answer },
+            after: {
+              work,
+              quote: to.charge.unitPrice,
+              answer,
+              ...(changedById === null && { origin: 'CATALOG' }),
+            },
             reason: reason ?? undefined,
           }
         : {

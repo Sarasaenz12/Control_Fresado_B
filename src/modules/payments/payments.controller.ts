@@ -27,10 +27,11 @@ import { PaymentsService } from './application/payments.service.js';
 import { COLLECTIONS, type Collection } from './domain/collection.js';
 import {
   recordPaymentSchema,
-  voidPaymentSchema,
+  reviewReasonSchema,
   type RecordPaymentDto,
-  type VoidPaymentDto,
+  type ReviewReasonDto,
 } from './dto/payments.dto.js';
+import { sendReceipt } from './send-receipt.js';
 
 const idSchema = z.string().uuid();
 const collectionSchema = z.enum(COLLECTIONS);
@@ -56,7 +57,7 @@ export class PaymentsController {
   @Get('payments/:group/orders')
   @ApiOperation({
     summary:
-      'Órdenes por cobrar (`OWED`), por estado o por devolver (`REFUND`), con los filtros de GET /api/orders',
+      'Órdenes por cobrar (`OWED`), por estado, por devolver (`REFUND`) o con comprobantes por revisar (`TO_REVIEW`), con los filtros de GET /api/orders',
   })
   collection(
     @Param('group', { schema: collectionSchema }) group: Collection,
@@ -87,7 +88,7 @@ export class PaymentsController {
   void(
     @Param('orderId', { schema: idSchema }) orderId: string,
     @Param('paymentId', { schema: idSchema }) paymentId: string,
-    @Body({ schema: voidPaymentSchema }) body: VoidPaymentDto,
+    @Body({ schema: reviewReasonSchema }) body: ReviewReasonDto,
     @Req() req: AuthenticatedRequest,
   ) {
     return this.payments.void(
@@ -139,14 +140,6 @@ export class PaymentsController {
     @Param('paymentId', { schema: idSchema }) paymentId: string,
     @Res() res: Response,
   ) {
-    const file = await this.payments.downloadReceipt(orderId, paymentId);
-    res
-      .setHeader('Content-Type', file.mimeType)
-      .setHeader(
-        'Content-Disposition',
-        `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-      )
-      .setHeader('X-Content-Type-Options', 'nosniff')
-      .send(file.bytes);
+    sendReceipt(res, await this.payments.downloadReceipt(orderId, paymentId));
   }
 }

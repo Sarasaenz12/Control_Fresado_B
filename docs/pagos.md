@@ -11,6 +11,16 @@ Decidido por Sara el 26-dic-2026. Lo llevan `ADMIN` (Camila) y `RECEPTION` (Leid
 - **No se cobra de más:** un abono no pasa del saldo. Si hay trabajos sin cotizar o sin precio no hay tope, porque el total puede subir; por lo mismo, la orden no queda pagada hasta que todo tenga precio.
 - **Por devolver** (`toReturn`): lo abonado de más si el total bajó después, o todo lo abonado si la orden se canceló. Al devolverlo, se anula el abono con ese motivo. Una orden cancelada no recibe abonos.
 
+## Comprobantes del cliente
+
+El cliente sube el comprobante desde «Mis pedidos» (28-dic-2026). **No es un abono:** espera hasta que Leidy o Camila lo revisan.
+
+- **Sirve:** se anota el abono con `clientReceiptId`; el archivo pasa a ser el comprobante de ese abono, en la misma transacción.
+- **No sirve:** se rechaza con un motivo, que es lo que lee el cliente.
+- Cada uno se revisa una sola vez (`RECEIPT_ALREADY_REVIEWED`) y una orden tiene hasta 5 en espera (`TOO_MANY_RECEIPTS`). No se reciben en una orden cancelada o pagada.
+- El grupo `TO_REVIEW` trae las órdenes con alguno en espera, también las canceladas.
+- La bitácora dice que llegó uno, nunca el nombre del archivo: lo escribió el cliente y podría nombrar al paciente.
+
 ## El saldo se calcula
 
 `orders/domain/order-balance.ts` (`balanceOf`) lo saca del precio de la orden y de sus abonos vigentes; no se guarda, así que sigue a cualquier cambio de precio. Estados: `PENDING` (nada), `PARTIAL` (algo) y `PAID` (todo).
@@ -22,11 +32,14 @@ Decidido por Sara el 26-dic-2026. Lo llevan `ADMIN` (Camila) y `RECEPTION` (Leid
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/payments/counts` | Cuántas órdenes hay en cada grupo |
-| `GET /api/payments/:group/orders` | Órdenes de `OWED` (pendientes y parciales), `PENDING`, `PARTIAL`, `PAID` o `REFUND`, con los filtros de `GET /api/orders` |
+| `GET /api/payments/:group/orders` | Órdenes de `OWED` (pendientes y parciales), `PENDING`, `PARTIAL`, `PAID`, `REFUND` o `TO_REVIEW`, con los filtros de `GET /api/orders` |
 | `GET /api/orders/:id/payments` | Abonos de la orden, también los anulados |
 | `POST /api/orders/:id/payments` | Anota un abono |
 | `POST /api/orders/:id/payments/:paymentId/void` | Lo anula, con motivo |
 | `PUT` / `GET …/:paymentId/receipt` | Sube (o reemplaza) y descarga el comprobante |
+| `GET /api/orders/:id/client-receipts` | Los que subió el cliente, también los revisados |
+| `GET …/client-receipts/:receiptId/file` | Descarga uno en espera o rechazado |
+| `POST …/client-receipts/:receiptId/reject` | No sirve, con motivo |
 
 La orden (`GET /api/orders/:id`) trae `paymentStatus` ya calculado y `balance`.
 

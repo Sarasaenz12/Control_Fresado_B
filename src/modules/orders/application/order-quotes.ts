@@ -5,7 +5,8 @@ export interface QuoteTarget {
   orderId: string;
   procedureId: string;
   started: boolean;
-  changedById: string;
+  /** null = responde el cliente desde el catálogo. */
+  changedById: string | null;
 }
 
 /**

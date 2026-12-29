@@ -198,7 +198,14 @@ describe('Payments (e2e)', () => {
     ]);
     expect(
       (await leidy(api().get('/api/payments/counts')).expect(200)).body,
-    ).toEqual({ OWED: 4, PENDING: 1, PARTIAL: 3, PAID: 2, REFUND: 1 });
+    ).toEqual({
+      OWED: 4,
+      PENDING: 1,
+      PARTIAL: 3,
+      PAID: 2,
+      REFUND: 1,
+      TO_REVIEW: 0,
+    });
   });
 
   it('refuses a future date, an unexplained method and bad amounts', async () => {

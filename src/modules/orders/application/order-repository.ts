@@ -117,7 +117,8 @@ export interface QuoteChangeInput {
   /** null = se escribió o corrigió el valor. */
   answer: QuoteAnswer | null;
   reason: string | null;
-  changedById: string;
+  /** null = responde el cliente desde el catálogo. */
+  changedById: string | null;
   at: Date;
 }
 

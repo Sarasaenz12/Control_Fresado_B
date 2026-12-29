@@ -21,6 +21,7 @@ import { QuotingController } from './quoting.controller.js';
 /** Módulo OrderTracking: lee de los demás por su API pública y no tiene tablas propias. */
 @Module({
   imports: [OrdersModule, ProductionModule, VerificationModule],
+  exports: [QuotingService],
   controllers: [
     OrderTrackingController,
     OrderEditingController,
