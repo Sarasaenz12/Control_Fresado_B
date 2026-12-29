@@ -71,6 +71,16 @@ export class PaymentsService {
     return (await this.payments.listByOrder(orderId)).map(toView);
   }
 
+  /** Los vigentes de varias órdenes, del más reciente al más antiguo, cada uno con su orden. */
+  async listActive(
+    orderIds: string[],
+  ): Promise<(PaymentView & { orderId: string })[]> {
+    return (await this.payments.listActive(orderIds)).map((p) => ({
+      ...toView(p),
+      orderId: p.orderId,
+    }));
+  }
+
   async record(
     orderId: string,
     input: {

@@ -42,6 +42,8 @@ export interface VoidPaymentInput {
 export abstract class PaymentRepository {
   /** Los de una orden, también los anulados, del más antiguo al más reciente. */
   abstract listByOrder(orderId: string): Promise<PaymentRecord[]>;
+  /** Los vigentes de varias órdenes, del más reciente al más antiguo. */
+  abstract listActive(orderIds: string[]): Promise<PaymentRecord[]>;
   /**
    * Lanza `Conflict` (`PAYMENTS_CHANGED`) si entró o se anuló otro abono mientras tanto: así no se cobra de más.
    * Y `RECEIPT_ALREADY_REVIEWED` si el comprobante del cliente ya se revisó.

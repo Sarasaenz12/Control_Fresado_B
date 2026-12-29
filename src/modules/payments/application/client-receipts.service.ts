@@ -84,6 +84,16 @@ export class ClientReceiptsService {
     return (await this.receipts.listByOrder(orderId)).map(toView);
   }
 
+  /** Los que esperan revisión en varias órdenes, cada uno con su orden. */
+  async listWaiting(
+    orderIds: string[],
+  ): Promise<(ClientReceiptView & { orderId: string })[]> {
+    return (await this.receipts.listWaiting(orderIds)).map((r) => ({
+      ...toView(r),
+      orderId: r.orderId,
+    }));
+  }
+
   /** No sirve: el motivo lo lee el cliente. */
   async reject(
     orderId: string,

@@ -15,6 +15,7 @@ const setup = (order: Partial<OrderRecord> | null = {}) => {
   const storage = new InMemoryFileStorage();
   const receipts = {
     listByOrder: () => Promise.resolve(saved),
+    listWaiting: () => Promise.resolve(saved),
     add: vi.fn(({ orderId, file: meta, at }) => {
       const record: ClientReceiptRecord = {
         ...meta,

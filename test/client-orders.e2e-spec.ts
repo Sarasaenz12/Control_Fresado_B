@@ -330,6 +330,24 @@ describe('Client orders (e2e)', () => {
     expect(counts.body.TO_REVIEW).toBe(0);
   });
 
+  it('my payments gathers all the orders of the client, and only theirs', async () => {
+    const path = '/api/portal/me/payments';
+    await api().get(path).expect(401);
+    const { body } = await as(doctor, api().get(path)).expect(200);
+    expect(body.payments).toMatchObject([
+      { number: 'D001', amount: 100_000 },
+      { number: 'D001', amount: 163_000 },
+    ]);
+    expect(body.owing).toContainEqual({
+      orderId,
+      number: 'D001',
+      due: 400_000,
+    });
+    expect(JSON.stringify(body)).not.toMatch(/Paciente|Demo/);
+    const theirs = await as(other, api().get(path)).expect(200);
+    expect(theirs.body.payments).toEqual([]);
+  });
+
   it('holds only a few receipts at a time', async () => {
     const send = () =>
       as(doctor, api().post(`/api/portal/me/orders/${orderId}/receipts`))

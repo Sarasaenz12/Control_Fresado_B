@@ -58,6 +58,15 @@ export class PrismaPaymentRepository extends PaymentRepository {
     return rows.map(toRecord);
   }
 
+  async listActive(orderIds: string[]) {
+    const rows = await this.prisma.payment.findMany({
+      where: { orderId: { in: orderIds }, voidedAt: null },
+      include: withPeople,
+      orderBy: [{ paidOn: 'desc' }, { createdAt: 'desc' }],
+    });
+    return rows.map(toRecord);
+  }
+
   record(input: RecordPaymentInput) {
     const { orderId, amount, method, reference, createdById } = input;
     return this.prisma.$transaction(async (tx) => {
