@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
+  answersSchema,
   CHOSEN_METHODS,
   MAX_OBSERVATIONS,
   ORDER_PRIORITIES,
+  toothSchema,
 } from '../../orders/index.js';
 
 const optionalText = (max: number) =>
@@ -13,18 +15,14 @@ const optionalText = (max: number) =>
     .nullable()
     .transform((t) => t || null);
 
-/** Dientes definitivos en numeración FDI: del 11 al 18, 21 al 28, 31 al 38 y 41 al 48. */
-const tooth = z
-  .int()
-  .refine((n) => /^[1-4][1-8]$/.test(String(n)), 'No es un número de diente.');
-
 const itemSchema = z.object({
   productId: z.uuid(),
-  teeth: z.array(tooth).max(32),
+  teeth: z.array(toothSchema).max(32),
   /** Apoyos o servicios; en lo demás la dicen los dientes. */
   quantity: z.int().min(1).max(99).default(1),
   color: optionalText(60),
-  details: optionalText(500),
+  /** Lo que respondió y no cabe en dientes ni color. */
+  answers: answersSchema.nullable(),
   /** El precio por unidad que vio el cliente; null = «A cotizar». */
   price: z.int().min(0).nullable(),
 });

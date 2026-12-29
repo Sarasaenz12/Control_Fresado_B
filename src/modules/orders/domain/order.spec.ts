@@ -6,6 +6,7 @@ const proc = (over: Partial<ProcedureRecord> = {}): ProcedureRecord => ({
   pieces: 2,
   teeth: null,
   color: null,
+  answers: null,
   authorization: 'AUTHORIZED',
   ...over,
 });

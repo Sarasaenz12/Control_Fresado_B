@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  describeAnswers,
   OrderAssignment,
   OrderCancellation,
   OrdersLookup,
@@ -23,7 +24,7 @@ const toSnapshot = (o: OrderRecord): OrderSnapshot => ({
     pieces: p.pieces,
     teeth: p.teeth,
     color: p.color,
-    details: p.details,
+    details: describeAnswers(p.answers),
     edit: p.edit,
     authorization: p.authorization,
   })),

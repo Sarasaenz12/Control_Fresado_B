@@ -1,4 +1,5 @@
 import type { Cancellation } from './order-status.js';
+import type { WorkAnswers } from './work-answers.js';
 
 export const ORDER_AREAS = ['LAB', 'CLINIC'] as const;
 export type OrderArea = (typeof ORDER_AREAS)[number];
@@ -52,8 +53,8 @@ export interface ProcedureRecord {
   teeth: string | null;
   /** Color tal como lo dice la orden (`VITA B3`); nulo si no lo dice. */
   color: string | null;
-  /** Lo que el cliente respondió y no cabe en dientes ni color; sin él, nada. */
-  details?: string | null;
+  /** Lo que se pregunta y no cabe en dientes ni color; null = nada. */
+  answers: WorkAnswers | null;
   authorization: Authorization;
   /** Último cambio hecho mientras se producía; sin él, no lo hubo. */
   edit?: { at: Date; summary: string } | null;

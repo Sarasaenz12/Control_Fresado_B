@@ -103,6 +103,7 @@ export class InMemoryOrders extends OrderRepository {
         id: `proc-${this.rows.length + 1}-${i + 1}`,
         teeth: null,
         color: null,
+        answers: null,
         ...p,
         authorization: startingAuthorization(p.charge),
       })),

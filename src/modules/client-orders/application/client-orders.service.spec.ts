@@ -26,7 +26,7 @@ const item = (productId: string, price: number | null) => ({
   teeth: [11],
   quantity: 1,
   color: null,
-  details: null,
+  answers: null,
   price,
 });
 const input = (over: Partial<SendOrderInput> = {}): SendOrderInput => ({

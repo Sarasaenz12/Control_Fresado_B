@@ -60,6 +60,7 @@ const order = (
       pieces: 2,
       teeth: null,
       color: null,
+      answers: null,
       authorization: 'AUTHORIZED',
     },
   ],
@@ -83,6 +84,7 @@ describe('OrdersService', () => {
             pieces: 2,
             teeth: null,
             color: null,
+            answers: null,
             authorization: 'AUTHORIZED',
           },
           {
@@ -91,6 +93,7 @@ describe('OrdersService', () => {
             pieces: 3,
             teeth: null,
             color: null,
+            answers: null,
             authorization: 'PENDING_QUOTE',
           },
           {
@@ -99,6 +102,7 @@ describe('OrdersService', () => {
             pieces: 4,
             teeth: null,
             color: null,
+            answers: null,
             authorization: 'REJECTED',
           },
         ],
@@ -133,6 +137,7 @@ describe('OrdersService', () => {
           pieces: 2,
           teeth: null,
           color: null,
+          answers: null,
           details: null,
           authorization: 'AUTHORIZED',
           price: {
@@ -149,6 +154,7 @@ describe('OrdersService', () => {
           pieces: 3,
           teeth: null,
           color: null,
+          answers: null,
           details: null,
           authorization: 'PENDING_QUOTE',
           price: {
@@ -165,6 +171,7 @@ describe('OrdersService', () => {
           pieces: 4,
           teeth: null,
           color: null,
+          answers: null,
           details: null,
           authorization: 'REJECTED',
           price: {
@@ -211,6 +218,7 @@ describe('OrdersService', () => {
             pieces: 1,
             teeth: null,
             color: null,
+            answers: null,
             authorization: 'PENDING_QUOTE',
           },
         ],
@@ -337,6 +345,7 @@ describe('OrdersService.create', () => {
         pieces: 2,
         teeth: null,
         color: null,
+        answers: null,
         authorization: 'AUTHORIZED',
       }),
     ]);
@@ -393,6 +402,7 @@ describe('OrdersService.setAuthorization', () => {
           pieces: 2,
           teeth: null,
           color: null,
+          answers: null,
           authorization: 'AUTHORIZED',
         },
         {
@@ -401,6 +411,7 @@ describe('OrdersService.setAuthorization', () => {
           pieces: 3,
           teeth: null,
           color: null,
+          answers: null,
           authorization: 'AUTHORIZED',
         },
       ],

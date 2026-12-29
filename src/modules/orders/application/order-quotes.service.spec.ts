@@ -23,6 +23,7 @@ const setup = (over: Partial<OrderRecord> = {}) => {
         pieces: 2,
         teeth: null,
         color: null,
+        answers: null,
         authorization: 'PENDING_QUOTE',
         charge: { ...NO_CHARGE, toQuote: true },
       },

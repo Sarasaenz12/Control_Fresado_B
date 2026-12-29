@@ -31,6 +31,7 @@ import {
 } from '../application/order-repository.js';
 import { nextOrderNumber } from '../domain/order-number.js';
 import { NO_CHARGE } from '../domain/order-price.js';
+import type { WorkAnswers } from '../domain/work-answers.js';
 import { describeWork, type Work } from '../domain/work-edit.js';
 import { startingAuthorization } from '../domain/quote.js';
 import type { OrderStatus } from '../domain/order-status.js';
@@ -48,7 +49,7 @@ const withProcedures = {
       pieces: true,
       teeth: true,
       color: true,
-      details: true,
+      answers: true,
       authorization: true,
       unitPrice: true,
       toQuote: true,
@@ -93,6 +94,8 @@ const toRecord = (row: OrderRow): OrderRecord => ({
   procedures: row.procedures.map(
     ({ editedAt, editSummary, unitPrice, toQuote, units, quoted, ...p }) => ({
       ...p,
+      // Solo se escribe lo que ya pasó por `cleanAnswers`.
+      answers: p.answers as WorkAnswers | null,
       edit:
         editedAt && editSummary ? { at: editedAt, summary: editSummary } : null,
       charge: { unitPrice, toQuote, units, quoted },
@@ -125,6 +128,16 @@ const orderByFor = (
   sort === 'urgency'
     ? [{ priority: 'desc' }, { receivedAt: 'asc' }, { number: 'asc' }]
     : [{ receivedAt: 'desc' }, { number: 'asc' }];
+
+/** Las respuestas en su columna: un JSON vacío se escribe y se busca como nulo de la base. */
+const answersColumn = (answers: WorkAnswers | null | undefined) =>
+  answers ? { ...answers } : Prisma.DbNull;
+
+/** Un trabajo tal como se lee, para no pisar el cambio de otra persona. */
+const sameWork = ({ answers, ...work }: Work) => ({
+  ...work,
+  answers: { equals: answersColumn(answers) },
+});
 
 /** Un trabajo en la bitácora, con el precio que quedó si lo tiene. */
 const logWork = (work: Work, charge: Charge = NO_CHARGE): AuditData => ({
@@ -282,6 +295,7 @@ export class PrismaOrderRepository extends OrderRepository {
         procedures: {
           create: order.procedures.map(({ charge, ...work }) => ({
             ...work,
+            answers: answersColumn(work.answers),
             ...(charge ?? NO_CHARGE),
             authorization: startingAuthorization(charge),
           })),
@@ -454,6 +468,7 @@ export class PrismaOrderRepository extends OrderRepository {
         data: {
           orderId,
           ...work,
+          answers: answersColumn(work.answers),
           ...charge,
           authorization: startingAuthorization(charge),
         },
@@ -474,9 +489,15 @@ export class PrismaOrderRepository extends OrderRepository {
     return this.logged(orderId, async (tx) => {
       const { count } = await tx.orderProcedure.updateMany({
         // Los datos leídos son el candado: si otra persona lo cambió antes, no se pisa su cambio.
-        where: { id: procedureId, orderId, removedAt: null, ...before },
+        where: {
+          id: procedureId,
+          orderId,
+          removedAt: null,
+          ...sameWork(before),
+        },
         data: {
           ...after,
+          answers: answersColumn(after.answers),
           ...charge.to,
           authorization,
           ...(notice && { editedAt: notice.at, editSummary: notice.summary }),
@@ -498,7 +519,7 @@ export class PrismaOrderRepository extends OrderRepository {
   ) {
     return this.logged(orderId, async (tx) => {
       const { count } = await tx.orderProcedure.updateMany({
-        where: { id, orderId, removedAt: null, ...work },
+        where: { id, orderId, removedAt: null, ...sameWork(work) },
         data: { removedAt: at },
       });
       if (count === 0) throw workChanged();

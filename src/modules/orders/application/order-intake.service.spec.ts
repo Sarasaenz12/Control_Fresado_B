@@ -7,7 +7,7 @@ const work = (over: Partial<PlacedWork> = {}): PlacedWork => ({
   pieces: 2,
   teeth: '11,21',
   color: 'VITA A2',
-  details: 'Sobre diente',
+  answers: { mounting: 'TOOTH' },
   unitPrice: 100_000,
   ...over,
 });

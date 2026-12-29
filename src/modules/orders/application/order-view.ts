@@ -11,6 +11,7 @@ import {
   type OrderRecord,
   type ProcedureRecord,
 } from '../domain/order.js';
+import { describeAnswers } from '../domain/work-answers.js';
 import {
   hasPendingQuote,
   quoteStatusOf,
@@ -18,11 +19,8 @@ import {
 } from '../domain/quote.js';
 
 /** Un trabajo con su precio: sin los datos internos de cómo se guarda. */
-export type ProcedureView = Omit<
-  ProcedureRecord,
-  'edit' | 'charge' | 'details'
-> & {
-  /** Lo que el cliente respondió en el catálogo y no cabe en dientes ni color; null = nada. */
+export type ProcedureView = Omit<ProcedureRecord, 'edit' | 'charge'> & {
+  /** `answers` en una línea, para leer; null = nada. */
   details: string | null;
   price: WorkPrice;
   /** En qué va su cotización; null = no se cotiza. */
@@ -84,7 +82,7 @@ export const toView = (o: OrderRecord, timeZone: string): OrderView => ({
     const { edit: _edit, charge: _charge, ...work } = p;
     return {
       ...work,
-      details: p.details ?? null,
+      details: describeAnswers(p.answers),
       price: workPrice(p),
       quote: quoteStatusOf(p),
     };

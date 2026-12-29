@@ -1,4 +1,5 @@
 import type { ClientType } from '../../clients/index.js';
+import type { WorkAnswers } from '../domain/work-answers.js';
 import type { OrderPriority } from '../domain/order.js';
 import type { RequestDetails } from '../domain/order-request.js';
 import type { OrderView } from './order-view.js';
@@ -9,8 +10,8 @@ export interface PlacedWork {
   pieces: number;
   teeth: string | null;
   color: string | null;
-  /** Lo que respondió y no cabe en dientes ni color: «Sobre implante: 12». */
-  details: string | null;
+  /** Lo que respondió y no cabe en dientes ni color. */
+  answers: WorkAnswers | null;
   /** Pesos por unidad; null = a cotizar. */
   unitPrice: number | null;
 }

@@ -25,6 +25,7 @@ const order = (id: string, cancelled: boolean): OrderRecord => ({
       pieces: 2,
       teeth: null,
       color: null,
+      answers: null,
       authorization: 'AUTHORIZED',
     },
   ],

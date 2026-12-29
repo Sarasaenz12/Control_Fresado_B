@@ -47,7 +47,7 @@ describe('Client orders (e2e)', () => {
         productId,
         teeth: [11, 21],
         color: 'VITA A2',
-        details: 'Sobre implante: 11',
+        answers: { mounting: 'BOTH', implantTeeth: [11] },
         price: 255_000,
         ...item,
       },
@@ -199,7 +199,8 @@ describe('Client orders (e2e)', () => {
           pieces: 2,
           teeth: '11,21',
           color: 'VITA A2',
-          details: 'Sobre implante: 11',
+          answers: { mounting: 'BOTH', implantTeeth: [11] },
+          details: 'Sobre implante: 11, los demás sobre diente',
         },
       ],
     });

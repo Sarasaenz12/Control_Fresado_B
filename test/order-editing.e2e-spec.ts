@@ -131,6 +131,53 @@ describe('Editing the works of an order (e2e)', () => {
     expect((await card(crown()))?.changed).toBeNull();
   });
 
+  it('the answers of a work are written, changed and removed with it', async () => {
+    const base = { workType: 'Barra', pieces: 1, teeth: '11,12' };
+    const barOf = (body: unknown) =>
+      (body as Order).procedures.find((p) => p.workType === 'Barra')!;
+    const added = await leidy(api().post(works()))
+      .send({
+        ...base,
+        answers: { mounting: 'BOTH', implantTeeth: [12], notes: ' Pulir ' },
+      })
+      .expect(201);
+    const bar = barOf(added.body);
+    expect(bar).toMatchObject({
+      answers: { mounting: 'BOTH', implantTeeth: [12], notes: 'Pulir' },
+      details: 'Sobre implante: 12, los demás sobre diente · Pulir',
+    });
+
+    await move(bar.id, 'IN_PRODUCTION');
+    const url = `${works()}/${bar.id}`;
+    const answers = { mounting: 'IMPLANT', colorPending: 'CLIENT' };
+    const edited = await leidy(api().put(url))
+      .send({ ...base, answers })
+      .expect(200);
+    expect(barOf(edited.body)).toMatchObject({ answers });
+    expect(await card(bar.id)).toMatchObject({
+      details: 'Sobre implante · Color por confirmar',
+      changed:
+        'detalles: Sobre implante: 12, los demás sobre diente · Pulir → Sobre implante · Color por confirmar',
+    });
+    // Lo mismo otra vez no es un cambio.
+    await leidy(api().put(url))
+      .send({ ...base, answers })
+      .expect(422);
+    // Con el color ya no hay nada por confirmar.
+    const colored = await leidy(api().put(url))
+      .send({ ...base, color: 'VITA A2', answers })
+      .expect(200);
+    expect(barOf(colored.body)).toMatchObject({
+      answers: { mounting: 'IMPLANT' },
+    });
+    await leidy(api().put(url))
+      .send({ ...base, answers: { implantTeeth: [99] } })
+      .expect(400);
+    const cleared = await leidy(api().put(url)).send(base).expect(200);
+    expect(barOf(cleared.body)).toMatchObject({ answers: null, details: null });
+    await leidy(api().delete(url)).expect(200);
+  });
+
   it('rejects a finished work, the last one, an unchanged one and a cancelled order', async () => {
     const put = (pieces = 1) =>
       leidy(api().put(`${works()}/${crown()}`)).send({

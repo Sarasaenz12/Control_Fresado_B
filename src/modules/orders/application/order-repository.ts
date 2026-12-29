@@ -10,6 +10,7 @@ import type {
 } from '../domain/order.js';
 import type { RequestDetails } from '../domain/order-request.js';
 import type { QuoteAnswer, QuoteState } from '../domain/quote.js';
+import type { WorkAnswers } from '../domain/work-answers.js';
 import type { Work } from '../domain/work-edit.js';
 import type { OrderStatus, StatusEvent } from '../domain/order-status.js';
 
@@ -31,7 +32,7 @@ export interface NewOrder {
     pieces: number;
     teeth?: string | null;
     color?: string | null;
-    details?: string | null;
+    answers?: WorkAnswers | null;
     /** Sin él, el trabajo queda sin precio registrado. */
     charge?: Charge;
   }[];

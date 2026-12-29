@@ -20,6 +20,7 @@ const work = (over: Partial<ProcedureRecord> = {}): ProcedureRecord => ({
   pieces: 2,
   teeth: '22,23',
   color: 'VITA B3',
+  answers: null,
   authorization: 'AUTHORIZED',
   charge: { unitPrice: 285_000, toQuote: false, units: null, quoted: false },
   ...over,
